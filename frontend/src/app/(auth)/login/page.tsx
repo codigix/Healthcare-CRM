@@ -1,5 +1,6 @@
 "use client";
 
+import { localStaffLogin } from "@/data/localAuth";
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { authAPI, API_URL } from "@/lib/api";
@@ -103,6 +104,23 @@ export default function LoginPage() {
         setLoading(true);
         setError("");
         setSuccess("");
+
+        // Doctors and nurses created in Hospital Administration sign in with the login set there (browser data, no server).
+        const local = localStaffLogin(emailToUse, passwordToUse);
+        if (local.ok) {
+            localStorage.setItem("token", local.token);
+            setAuth(local.user, local.token);
+            setSuccess("Logged in successfully! Redirecting...");
+            setTimeout(() => router.push("/dashboard"), 800);
+            setLoading(false);
+            return;
+        }
+        const reason = (local as { reason?: string }).reason;
+        if (reason !== 'no-account') {
+            setError(reason === 'wrong-password' ? "Invalid credentials. Please try again." : reason === 'disabled' ? "This login has been switched off. Ask the administrator." : "This staff member is marked Inactive. Ask the administrator.");
+            setLoading(false);
+            return;
+        }
 
         try {
             const response = await authAPI.login(emailToUse, passwordToUse);

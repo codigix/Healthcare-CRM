@@ -200,7 +200,7 @@ const STAFF_TYPES = ['Doctor', 'Nurse', 'Technician', 'Administrative', 'Support
 export const staffDef: Def = {
   columns: [
     { header: 'Employee ID', key: 'employeeId' }, { header: 'Name', key: 'name' }, { header: 'Type', key: 'staffType' }, { header: 'Department', value: (r, db) => nameOf(db, 'departments', r.departmentId) },
-    { header: 'Designation', key: 'designation' }, { header: 'Role', key: 'role' }, { header: 'Phone', key: 'phone' }, status(),
+    { header: 'Designation', key: 'designation' }, { header: 'Role', key: 'role' }, { header: 'Phone', key: 'phone' }, { header: 'Login', value: (r) => (r.loginEnabled === 'Yes' ? 'Enabled' : r.passwordHash ? 'Switched off' : '-') }, status(),
   ],
   fields: [
     { name: 'h1', label: 'Identity', type: 'heading' },

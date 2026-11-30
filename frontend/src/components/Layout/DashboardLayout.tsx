@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import Sidebar from "./Sidebar";
 import Topbar from "./Topbar";
 import DashboardTour from "@/components/DashboardTour";
+import { LOCAL_TOKEN_PREFIX, localUserFromToken } from "@/data/localAuth";
 
 export default function DashboardLayout({ children }: { children: ReactNode }) {
     const router = useRouter();
@@ -15,6 +16,14 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
         const storedToken = localStorage.getItem("token");
         if (!token && !storedToken) {
             router.push("/login");
+            return;
+        }
+
+        // A staff login created in Hospital Administration lives in the browser data: rebuild the user from it, no server call.
+        if (storedToken && !user && storedToken.startsWith(LOCAL_TOKEN_PREFIX)) {
+            const local = localUserFromToken(storedToken);
+            if (local) setAuth(local, storedToken);
+            else { localStorage.removeItem("token"); logout(); router.push("/login"); }
             return;
         }
 
