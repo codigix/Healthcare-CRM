@@ -1,7 +1,7 @@
 // The connected doctor consultation: one Encounter ID ties together examination, diagnosis, prescription, PDF, pharmacy and the patient record.
 // Frontend-only: every step is saved in the browser JSON. Nothing here approves or prescribes on the doctor's behalf.
 import { create, update, transaction, getDb, DbError, type Db, type Row } from './db';
-import { callPatient, completeVisit, fullName } from './receptionActions';
+import { bookAppointment, callPatient, checkIn, completeVisit, fullName } from './receptionActions';
 import { todayStr } from './slots';
 
 export const ENC_STATUS = ['WAITING', 'IN_CONSULTATION', 'EXAMINATION_COMPLETED', 'DIAGNOSIS_COMPLETED', 'PRESCRIPTION_DRAFT', 'PRESCRIPTION_APPROVED', 'PRESCRIPTION_GENERATED', 'SENT_TO_PHARMACY', 'PARTIALLY_DISPENSED', 'DISPENSED', 'CONSULTATION_COMPLETED'] as const;
@@ -70,6 +70,27 @@ export function startConsultation(appointmentId: string): Row {
   return out!;
 }
 
+/** "Add" from a consultation list: starts or continues a consultation for any registered patient the doctor chooses.
+ *  Uses today's appointment with this doctor when there is one (checking the patient in if needed); otherwise records an unscheduled (walk-in) visit. */
+export function startManualConsultation(patientId: string, doctorId: string, reason = ''): { encounter: Row; how: string } {
+  const db = getDb(); const t = todayStr();
+  const p = db.patients.find((x) => x.id === patientId); if (!p) throw new DbError('Choose the patient');
+  if (!doctorId) throw new DbError('Your login is not linked to a doctor in Staff master, so a consultation cannot be started');
+  if (p.status === 'Inactive') throw new DbError('This patient is marked Inactive. Make the patient Active first.');
+  const open = db.encounters.find((e) => e.patientId === patientId && e.doctorId === doctorId && isActive(e));
+  if (open) return { encounter: open, how: 'This patient already has a consultation in progress. It was opened.' };
+  const todays = db.appointments.filter((a) => a.patientId === patientId && a.doctorId === doctorId && a.date === t && !['Cancelled', 'No-show', 'Completed'].includes(a.status));
+  const live = todays.find((a) => a.status === 'In consultation') || todays.find((a) => a.status === 'Checked-in') || todays[0];
+  if (live) {
+    const pre = encounterForAppointment(db, live.id);
+    if (pre) return { encounter: pre, how: 'Consultation opened.' };
+    let how = 'Consultation started from today\'s appointment.';
+    if (live.status === 'Booked') { checkIn(live.id); how = 'The patient was booked for today. They were checked in and the consultation started.'; }
+    return { encounter: startConsultation(live.id), how };
+  }
+  const a = bookAppointment({ patientId, doctorId, date: t, visitType: 'Walk-in', source: 'Walk-in', reason: reason.trim() });
+  return { encounter: startConsultation(a.id), how: 'No appointment today, so an unscheduled (walk-in) visit was recorded and the consultation started.' };
+}
 // ---------------------------------------------------------------- vitals
 export interface VitalsInput { bp: string; pulse: string; temperature: string; spo2: string; respiratoryRate: string; weight: string; height: string }
 export function saveVitals(encId: string, v: VitalsInput, recordedBy: string): Row {
@@ -132,6 +153,18 @@ export function ensureDraft(encId: string): Row {
   return out!;
 }
 
+/** Another prescription in the same consultation (for example a second set of medicines). Reuses an open draft instead of piling up blank ones. */
+export function newDraft(encId: string): Row {
+  const db = getDb(); const e = needEnc(db, encId);
+  if (!e.diagnosisSavedAt) throw new DbError('Save the diagnosis first. The prescription is prepared from it.');
+  const open = db.prescriptions.find((r) => r.encounterId === e.id && r.status === 'Draft'); if (open) return open;
+  let out: Row | undefined;
+  transaction((tx) => {
+    out = tx.create('prescriptions', { patientId: e.patientId, doctorId: e.doctorId, encounterId: e.id, appointmentId: e.appointmentId, status: 'Draft', diagnosis: diagnosisText(e.diagnoses || []), items: [blankLine()], advice: '', investigationAdvice: '', followUpDate: '', rxNo: '' });
+    tx.update('encounters', e.id, { rxStatus: 'Draft' });
+  });
+  return out!;
+}
 export interface DraftInput { items: RxLine[]; advice: string; investigationAdvice: string; followUpDate: string }
 export function saveDraft(rxId: string, x: DraftInput): Row {
   const db = getDb(); const rx = db.prescriptions.find((r) => r.id === rxId); if (!rx) throw new DbError('This prescription no longer exists');

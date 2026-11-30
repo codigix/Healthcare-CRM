@@ -1,5 +1,5 @@
 "use client";
 
-import ConsultationResolver from '@/features/consultation/ConsultationResolver';
+import CreatePrescription from '@/features/consultation/CreatePrescription';
 
-export default function Page() { return <ConsultationResolver step="prescription" />; }
+export default function Page() { return <CreatePrescription />; }

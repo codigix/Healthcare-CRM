@@ -29,13 +29,14 @@ export const doctorMenu: NavItem[] = [
       {
         icon: ClipboardList,
         label: "Consultation",
-        href: "/doctor/consultation/clinical-notes",
+        href: "/doctor/consultations",
         subItems: [
+          { label: "All Consultations", href: "/doctor/consultations" },
           { label: "Patient Examination", href: "/doctor/consultation/examination" },
           { label: "Clinical Notes", href: "/doctor/consultation/clinical-notes" },
           { label: "Diagnosis", href: "/doctor/consultation/diagnosis" },
           { label: "Vital Signs", href: "/doctor/vitals/patient" },
-          { label: "Treatment Plan", href: "/doctor/ipd/treatment-plan" },
+          { label: "Treatment Plan", href: "/doctor/consultation/treatment-plan" },
           { label: "Follow-up Advice", href: "/doctor/consultation/follow-up-advice" },
         ]
       },

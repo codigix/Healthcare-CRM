@@ -1,5 +1,5 @@
 "use client";
 
-import ConsultationResolver from '@/features/consultation/ConsultationResolver';
+import ConsultationRecords from '@/features/consultation/ConsultationRecords';
 
-export default function Page() { return <ConsultationResolver step="diagnosis" />; }
+export default function Page() { return <ConsultationRecords kind="diagnosis" />; }

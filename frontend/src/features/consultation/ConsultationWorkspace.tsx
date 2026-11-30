@@ -10,7 +10,7 @@ import { ageOf, dateTimeOf, doctorsOf, fullName, patientOf, staffName, tokenLabe
 import { todayStr } from '@/data/slots';
 import {
   DX_STATUS, DX_TYPES, FOOD, ROUTES, approvePrescription, blankDx, blankLine, calcQuantity, cancelPrescription, completeConsultation, dispatchApproved, encounterOf, ensureDraft,
-  isActive, latestVitals, prescriptionOfEncounter, saveDiagnosis, saveDraft, saveExamination, saveVitals, stockFor, type Dx, type RxLine,
+  isActive, latestVitals, newDraft, prescriptionOfEncounter, saveDiagnosis, saveDraft, saveExamination, saveVitals, stockFor, type Dx, type RxLine,
 } from '@/data/consultation';
 import { FREQUENCIES } from '@/data/clinical';
 import { buildPrescriptionPdf, downloadPdf, printPdf, viewPdf } from '@/data/prescriptionPdf';
@@ -100,7 +100,7 @@ export default function ConsultationWorkspace({ id }: { id: string }) {
         <div className="min-w-0">
           {step === 'exam' && <ExamStep enc={enc} vit={vit} readOnly={readOnly} doctorName={doctor?.name || ''} onSaved={() => go('diagnosis', 'Examination saved. Diagnosis is now open.')} />}
           {step === 'diagnosis' && <DiagnosisStep enc={enc} readOnly={readOnly} onSaved={() => go('prescription', 'Diagnosis saved. The prescription draft has been prepared for your review.')} />}
-          {step === 'prescription' && <PrescriptionStep enc={enc} rx={rx} readOnly={readOnly} onOrder={() => setOrderOpen(true)} onApproved={(m) => go('pharmacy', m)} />}
+          {step === 'prescription' && <PrescriptionStep enc={enc} rx={rx} readOnly={readOnly} wantNew={params.get('new') === '1'} onOrder={() => setOrderOpen(true)} onApproved={(m) => go('pharmacy', m)} />}
           {step === 'pharmacy' && <PharmacyStep enc={enc} rx={rx} order={order} />}
           {step === 'complete' && <CompleteStep enc={enc} rx={rx} order={order} readOnly={readOnly} onDone={() => router.push('/doctor/appointments/today')} />}
         </div>
@@ -181,10 +181,12 @@ function DiagnosisStep({ enc, readOnly, onSaved }: { enc: Row; readOnly: boolean
 }
 
 // ================================================================= step 3
-function PrescriptionStep({ enc, rx, readOnly, onOrder, onApproved }: { enc: Row; rx?: Row; readOnly: boolean; onOrder: () => void; onApproved: (m: string) => void }) {
+function PrescriptionStep({ enc, rx, readOnly, wantNew, onOrder, onApproved }: { enc: Row; rx?: Row; readOnly: boolean; wantNew?: boolean; onOrder: () => void; onApproved: (m: string) => void }) {
   const db = useDb();
-  const created = useRef(false);
+  const created = useRef(false); const asked = useRef(false);
   useEffect(() => { if (!rx && !readOnly && enc.diagnosisSavedAt && !created.current) { created.current = true; try { ensureDraft(enc.id); } catch { /* shown by the empty state below */ } } }, [rx, readOnly, enc.id, enc.diagnosisSavedAt]);
+  // Arrived through "Create Prescription": start a fresh draft instead of showing the previous prescription.
+  useEffect(() => { if (wantNew && rx && rx.status !== 'Draft' && !readOnly && enc.diagnosisSavedAt && !asked.current) { asked.current = true; try { newDraft(enc.id); } catch { /* the approved view stays */ } } }, [wantNew, rx?.id, rx?.status, readOnly, enc.id, enc.diagnosisSavedAt]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!rx) return <div className={`${card} p-8 text-center text-sm text-gray-500`}>{readOnly ? 'No prescription was written for this consultation.' : 'Preparing the prescription draft...'}</div>;
   return rx.status === 'Draft' && !readOnly ? <DraftEditor key={rx.id} enc={enc} rx={rx} onOrder={onOrder} onApproved={onApproved} /> : <ApprovedView enc={enc} rx={rx} db={db} readOnly={readOnly} onRetryDone={onApproved} />;
 }
@@ -275,6 +277,7 @@ function ApprovedView({ enc, rx, db, readOnly, onRetryDone }: { enc: Row; rx: Ro
       {err && <p className="text-sm text-red-500 bg-red-500/10 border border-red-500/30 rounded-lg px-3 py-2" role="alert" data-testid="step-error">{err}</p>}
       {rx.status !== 'Cancelled' && !readOnly && (cancelling ? <div className="flex flex-wrap gap-2 items-center"><input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Reason for cancelling" className={`${inputCls} !w-72`} data-testid="cancel-reason" /><button type="button" onClick={cancel} className={btnPrimary} data-testid="cancel-confirm">Confirm cancel</button><button type="button" onClick={() => setCancelling(false)} className={btnGhost}>Keep</button></div>
         : <button type="button" onClick={() => setCancelling(true)} className="text-xs text-red-500 underline" data-testid="cancel-rx">Cancel this prescription</button>)}
+      {rx.status !== 'Cancelled' && !readOnly && <button type="button" onClick={() => { try { newDraft(enc.id); } catch (x) { setErr(errText(x)); } }} className={btnGhost} data-testid="rx-another"><Plus size={15} /> Write another prescription</button>}
       {rx.status === 'Cancelled' && !readOnly && <p className="text-sm text-gray-500">To prescribe again, open this step once more: a new draft is prepared from the diagnosis.</p>}
       {rx.status === 'Cancelled' && !readOnly && <button type="button" onClick={() => { try { ensureDraft(enc.id); } catch (x) { setErr(errText(x)); } }} className={btnGhost}>Write a new prescription</button>}
     </div>
