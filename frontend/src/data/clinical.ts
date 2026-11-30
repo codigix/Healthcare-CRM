@@ -38,7 +38,17 @@ export function careTimeline(db: Db, patientId: string): TimelineEvent[] {
     if (a.status === 'Completed' && a.completedAt) ev.push({ at: String(a.completedAt), title: `Consultation completed by ${doc}`, detail: [a.notes, a.followUpDate ? `Follow-up on ${a.followUpDate}` : ''].filter(Boolean).join('. ') || 'Visit finished', tone: 'green', kind: 'Consultation' });
     if (a.status === 'Cancelled' || a.status === 'No-show') ev.push({ at: String(a.updatedAt || a.bookedAt), title: a.status === 'Cancelled' ? 'Appointment cancelled' : 'Did not arrive (no-show)', detail: a.cancelReason || `${a.date} with ${doc}`, tone: 'red', kind: 'Appointment' });
   });
-  db.prescriptions.filter((r) => r.patientId === patientId).forEach((r) => ev.push({ at: String(r.issuedAt || r.createdAt), title: `Prescription by ${staffName(db, r.doctorId)}`, detail: `${r.diagnosis}: ${(r.items || []).map((m: any) => m.medicine).join(', ')}`, tone: 'teal', kind: 'Prescription' }));
+  db.encounters.filter((e) => e.patientId === patientId).forEach((e) => {
+    ev.push({ at: String(e.startedAt), title: `Consultation started with ${staffName(db, e.doctorId)}`, detail: `Encounter ${e.encounterNo}`, tone: 'teal', kind: 'Consultation' });
+    if (e.examinationSavedAt) ev.push({ at: String(e.examinationSavedAt), title: 'Examination recorded', detail: e.chiefComplaint ? `Chief complaint: ${e.chiefComplaint}` : '', tone: 'teal', kind: 'Examination' });
+    if (e.diagnosisSavedAt) ev.push({ at: String(e.diagnosisSavedAt), title: 'Diagnosis recorded', detail: (e.diagnoses || []).map((d: any) => `${d.name}${d.icd10 ? ` (${d.icd10})` : ''}`).join('; '), tone: 'teal', kind: 'Diagnosis' });
+    if (e.status === 'CONSULTATION_COMPLETED' && e.completedAt) ev.push({ at: String(e.completedAt), title: `Consultation completed (${e.encounterNo})`, detail: e.summaryNotes || '', tone: 'green', kind: 'Consultation' });
+  });
+  db.prescriptions.filter((r) => r.patientId === patientId && r.status !== 'Draft').forEach((r) => ev.push({ at: String(r.approvedAt || r.issuedAt || r.createdAt), title: r.status === 'Cancelled' ? `Prescription ${r.rxNo || ''} cancelled` : `Prescription ${r.rxNo || ''} by ${staffName(db, r.doctorId)}`, detail: `${r.diagnosis}: ${(r.items || []).map((m: any) => m.medicine).join(', ')}`, tone: r.status === 'Cancelled' ? 'red' : 'teal', kind: 'Prescription' }));
+  db.pharmacyOrders.filter((o) => o.patientId === patientId).forEach((o) => {
+    ev.push({ at: String(o.sentAt), title: `Sent to pharmacy: ${o.rxNo}`, detail: `${o.lines.length} medicine(s)`, tone: 'amber', kind: 'Pharmacy' });
+    if (o.dispensedAt) ev.push({ at: String(o.dispensedAt), title: `Pharmacy: ${o.status}`, detail: `${o.billNo ? `Bill ${o.billNo}, Rs. ${o.billAmount}. ` : ''}${o.lines.filter((l: any) => l.dispensedQty > 0).map((l: any) => `${l.medicine} x${l.dispensedQty}`).join(', ')}`, tone: 'green', kind: 'Pharmacy' });
+  });
   db.diagnosticOrders.filter((o) => o.patientId === patientId).forEach((o) => {
     ev.push({ at: String(o.orderedAt || o.createdAt), title: `${o.category} test ordered: ${o.testName}`, detail: `By ${staffName(db, o.doctorId)} · ${o.priority}`, tone: 'amber', kind: o.category });
     if (o.status === 'Completed' && o.completedAt) ev.push({ at: String(o.completedAt), title: `Report ready: ${o.testName}`, detail: o.result || o.fileName, tone: 'green', kind: o.category });

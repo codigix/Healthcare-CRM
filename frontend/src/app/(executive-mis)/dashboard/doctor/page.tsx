@@ -5,11 +5,13 @@ import Link from 'next/link';
 import { Activity, AlertCircle, BedDouble, CalendarDays, Timer, Calendar, CheckCircle2, ClipboardList, Clock, IndianRupee, Stethoscope, TrendingUp, Users } from 'lucide-react';
 import { useAuthStore } from '@/lib/store';
 import { useDb, type Row } from '@/data/db';
-import { callPatient, doctorsOf, followUps, fullName, patientOf, queueOrder, tokenLabel } from '@/data/receptionActions';
+import { useRouter } from 'next/navigation';
+import { startConsultation, encounterForAppointment } from '@/data/consultation';
+import { doctorsOf, followUps, fullName, patientOf, queueOrder, tokenLabel } from '@/data/receptionActions';
 import { WEEKDAYS, addDays, computeSlots, leaveOn, sessionsOn, todayStr, weekdayOf } from '@/data/slots';
 import { fmtDate } from '@/data/actions';
 import { Tabs, useMounted } from '@/features/admin/ui';
-import { Alert, CompleteVisitModal, Pill, SmallBtn, errMsg } from '@/features/reception/parts';
+import { Alert, Pill, SmallBtn, errMsg } from '@/features/reception/parts';
 import { myDoctorId } from '@/features/doctor/DoctorAppointments';
 
 const card = 'bg-dark-secondary border border-gray-800 rounded-2xl';
@@ -31,7 +33,7 @@ export default function DoctorDashboard() {
   const mounted = useMounted();
   const user = useAuthStore((s) => s.user);
   const [msg, setMsg] = useState<{ k: 'ok' | 'err'; t: string } | null>(null);
-  const [completing, setCompleting] = useState<Row | null>(null);
+  const router = useRouter();
   if (!mounted) return <div className="py-16 text-center text-sm text-gray-400">Loading...</div>;
 
   const t = todayStr();
@@ -53,7 +55,7 @@ export default function DoctorDashboard() {
   db.admissions.filter((a) => !mine || a.doctorId === mine).forEach((a) => { if (!patientMap.has(a.patientId)) patientMap.set(a.patientId, { id: a.patientId, visits: 0, last: '' }); });
   const myPatients = [...patientMap.values()].filter((x) => patientOf(db, x.id)).sort((a, b) => b.last.localeCompare(a.last));
 
-  const call = (a: Row) => { try { callPatient(a.id); setMsg({ k: 'ok', t: `${tokenLabel(a.tokenNo)} ${fullName(patientOf(db, a.patientId))} called in` }); } catch (e) { setMsg({ k: 'err', t: errMsg(e) }); } };
+  const call = (a: Row) => { try { const enc = startConsultation(a.id); router.push(`/doctor/consultation/workspace/${enc.id}`); } catch (e) { setMsg({ k: 'err', t: errMsg(e) }); } };
   const revenue = db.appointments.filter((a) => a.status === 'Completed').reduce((n, a) => n + (Number(a.fee) || 0), 0);
 
   // ---- today's overview, agenda, last 7 days, week
@@ -146,8 +148,8 @@ export default function DoctorDashboard() {
               <div className="min-w-0 flex-1"><Link href={`/front-office/profile/${a.patientId}`} className="font-semibold text-white hover:underline truncate block">{fullName(p)}</Link>
                 <p className="text-xs text-gray-500 flex items-center gap-1"><Clock size={12} />{to12(a.time)} · {tokenLabel(a.tokenNo)} · {a.reason || a.visitType}</p></div>
               <Pill value={a.status} />
-              {a.status === 'Checked-in' && <SmallBtn onClick={() => call(a)} disabled={!!inRoom}>Call in</SmallBtn>}
-              {a.status === 'In consultation' && <SmallBtn tone="green" onClick={() => setCompleting(a)}>Complete</SmallBtn>}
+              {a.status === 'Checked-in' && <SmallBtn onClick={() => call(a)} disabled={!!inRoom}>Start consultation</SmallBtn>}
+              {a.status === 'In consultation' && <SmallBtn tone="green" onClick={() => call(a)}>{encounterForAppointment(db, a.id) ? 'Open consultation' : 'Start consultation'}</SmallBtn>}
             </li>); })}
           {!today.length && <li className="text-sm text-gray-500 py-6 text-center">No appointments booked for today.</li>}
         </ul>
@@ -213,7 +215,6 @@ export default function DoctorDashboard() {
       </div>
 
       <Tabs tabs={[{ id: 'overview', label: 'Today\'s overview', node: overview }, { id: 'schedule', label: 'Schedule', node: schedule }, { id: 'week', label: 'My week', node: weekTab }, { id: 'patients', label: 'Patients', node: patientsTab }, { id: 'tasks', label: 'Tasks', node: tasksTab }, { id: 'stats', label: 'Hospital stats', node: statsTab }]} />
-      <CompleteVisitModal appt={completing} onClose={() => setCompleting(null)} onDone={(m) => setMsg({ k: 'ok', t: m })} />
     </div>
   );
 }

@@ -14,7 +14,8 @@ import { Panel, Tabs, useMounted } from '@/features/admin/ui';
 import { openDataUrl } from '@/features/reception/parts';
 import { careTimeline } from '@/data/clinical';
 import { myDoctorId } from '@/features/doctor/DoctorAppointments';
-import { OrderTestModal, PrescriptionModal, ResultModal } from '@/features/clinical/ClinicalForms';
+import { OrderTestModal, ResultModal } from '@/features/clinical/ClinicalForms';
+import { downloadPdf, printPdf, viewPdf } from '@/data/prescriptionPdf';
 import PatientForm from '@/features/reception/PatientForm';
 import { Alert, Pill, SmallBtn, Table, Td, Tr, btnGhost, btnPrimary } from '@/features/reception/parts';
 
@@ -30,7 +31,7 @@ export default function PatientProfilePage() {
   const role = useAuthStore((s) => s.user?.role);
   const readOnly = role === 'doctor' || role === 'nurse';
   const [editing, setEditing] = useState(false);
-  const [rxOpen, setRxOpen] = useState(false); const [orderOpen, setOrderOpen] = useState(false); const [resultFor, setResultFor] = useState<Row | null>(null);
+  const [orderOpen, setOrderOpen] = useState(false); const [resultFor, setResultFor] = useState<Row | null>(null);
   const authUser = useAuthStore((s) => s.user);
   const [msg, setMsg] = useState<{ k: 'ok' | 'err'; t: string } | null>(null);
   const p = db.patients.find((x) => x.id === id);
@@ -124,21 +125,23 @@ export default function PatientProfilePage() {
       </ol>
     </section>
   );
+  const activeEnc = db.encounters.find((e) => e.patientId === p.id && e.status !== 'CONSULTATION_COMPLETED' && (!myId || e.doctorId === myId));
   const rxTab = (
     <div className="space-y-4" data-testid="rx-list">
-      <div className="flex items-center justify-between"><h2 className="text-base font-semibold text-white">{rxs.length} prescription{rxs.length === 1 ? '' : 's'}</h2>
-        {isDoctor && <button type="button" onClick={() => setRxOpen(true)} className={btnPrimary} data-testid="write-rx"><Plus size={15} /> Write prescription</button>}</div>
-      {rxs.map((r) => (
+      <div className="flex flex-wrap items-center justify-between gap-2"><h2 className="text-base font-semibold text-white">{rxs.filter((r) => r.status !== 'Draft' || isDoctor).length} prescription{rxs.length === 1 ? '' : 's'}</h2>
+        {isDoctor && activeEnc && <Link href={`/doctor/consultation/workspace/${activeEnc.id}?step=prescription`} className={btnPrimary} data-testid="open-consultation"><Plus size={15} /> Open consultation ({activeEnc.encounterNo})</Link>}</div>
+      {rxs.filter((r) => r.status !== 'Draft' || isDoctor).map((r) => { const o = db.pharmacyOrders.find((x) => x.prescriptionId === r.id); const st = r.status === 'Issued' ? 'Approved' : r.status; return (
         <section key={r.id} className="bg-dark-secondary border border-gray-800 rounded-2xl p-5" data-rx={r.id}>
-          <div className="flex flex-wrap items-center justify-between gap-2 mb-3"><div><p className="font-semibold text-white">{r.diagnosis}</p><p className="text-xs text-gray-500">{staffName(db, r.doctorId)} · {dateTimeOf(r.issuedAt)}</p></div><Pill value="Completed" label={r.status || 'Issued'} /></div>
-          <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="text-left">{['Medicine', 'Dosage', 'How often', 'Days', 'Note'].map((h) => <th key={h} className="px-3 py-2">{h}</th>)}</tr></thead>
-            <tbody>{(r.items || []).map((m: any, i: number) => <tr key={i} className="border-b border-gray-800"><td className="px-3 py-2 text-white">{m.medicine}</td><td className="px-3 py-2">{m.dosage}</td><td className="px-3 py-2">{m.frequency}</td><td className="px-3 py-2">{m.duration}</td><td className="px-3 py-2">{m.notes || '-'}</td></tr>)}</tbody></table></div>
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-3"><div><p className="font-semibold text-white">{r.rxNo || 'Draft prescription'} · {r.diagnosis}</p><p className="text-xs text-gray-500">{staffName(db, r.doctorId)} · {dateTimeOf(r.approvedAt || r.issuedAt || r.createdAt)}{r.encounterId ? ` · ${db.encounters.find((e) => e.id === r.encounterId)?.encounterNo || ''}` : ''}</p></div>
+            <div className="flex flex-wrap items-center gap-2"><Pill value={st === 'Cancelled' ? 'Cancelled' : st === 'Draft' ? 'Checked-in' : 'Completed'} label={st} />{o && <Pill value={o.status === 'Dispensed' ? 'Completed' : o.status === 'Cancelled' ? 'Cancelled' : 'Checked-in'} label={`Pharmacy: ${o.status}`} />}</div></div>
+          <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="text-left">{['Medicine', 'Dosage', 'How often', 'Days', 'Qty', 'Note'].map((h) => <th key={h} className="px-3 py-2">{h}</th>)}</tr></thead>
+            <tbody>{(r.items || []).map((m: any, i: number) => <tr key={i} className="border-b border-gray-800"><td className="px-3 py-2 text-white">{m.medicine}</td><td className="px-3 py-2">{m.dosage}</td><td className="px-3 py-2">{m.frequency}</td><td className="px-3 py-2">{m.duration}</td><td className="px-3 py-2">{m.quantity || '-'}</td><td className="px-3 py-2">{[m.food, m.notes].filter(Boolean).join(', ') || '-'}</td></tr>)}</tbody></table></div>
           {r.advice && <p className="text-sm text-gray-500 mt-3"><b className="text-white">Advice:</b> {r.advice}</p>}
-        </section>))}
+          {r.pdfData && <div className="flex flex-wrap gap-2 mt-3"><button type="button" onClick={() => viewPdf(r.pdfData)} className={btnGhost} data-testid="profile-pdf-view">View PDF</button><button type="button" onClick={() => downloadPdf(r.pdfData, r.pdfFileName)} className={btnGhost} data-testid="profile-pdf-download">Download PDF</button><button type="button" onClick={() => printPdf(r.pdfData)} className={btnGhost}>Print</button></div>}
+        </section>); })}
       {!rxs.length && <p className="text-sm text-gray-500 bg-dark-secondary border border-gray-800 rounded-2xl p-8 text-center">No prescription written yet.</p>}
     </div>
-  );
-  const labTab = (
+  );  const labTab = (
     <div className="space-y-4" data-testid="order-list">
       <div className="flex items-center justify-between"><h2 className="text-base font-semibold text-white">{orders.length} test{orders.length === 1 ? '' : 's'} (lab and radiology)</h2>
         {isDoctor && <button type="button" onClick={() => setOrderOpen(true)} className={btnPrimary} data-testid="order-test"><Plus size={15} /> Order test</button>}</div>
@@ -214,7 +217,6 @@ export default function PatientProfilePage() {
           </section>
         </aside>
       </div>
-      {rxOpen && <PrescriptionModal open onClose={() => setRxOpen(false)} ctx={clinicalCtx} onDone={(m) => setMsg({ k: 'ok', t: m })} />}
       {orderOpen && <OrderTestModal open onClose={() => setOrderOpen(false)} ctx={clinicalCtx} onDone={(m) => setMsg({ k: 'ok', t: m })} />}
       <ResultModal key={resultFor?.id || 'none'} order={resultFor} onClose={() => setResultFor(null)} onDone={(m) => setMsg({ k: 'ok', t: m })} />
       <Modal isOpen={editing} onClose={() => setEditing(false)} title={`Edit ${fullName(p)}`} size="5xl">

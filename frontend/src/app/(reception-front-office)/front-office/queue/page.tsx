@@ -2,11 +2,11 @@
 
 import React, { useMemo, useState } from 'react';
 import { ListOrdered } from 'lucide-react';
-import { useDb, type Row } from '@/data/db';
-import { callPatient, checkIn, deptName, fullName, markNoShow, minutesSince, patientOf, queueOrder, skipToken, staffName, timeOf, tokenLabel } from '@/data/receptionActions';
+import { useDb } from '@/data/db';
+import { checkIn, deptName, fullName, markNoShow, minutesSince, patientOf, queueOrder, skipToken, staffName, timeOf, tokenLabel } from '@/data/receptionActions';
 import { todayStr } from '@/data/slots';
 import { PageHeader, Panel, Tile, useMounted } from '@/features/admin/ui';
-import { Alert, CompleteVisitModal, Pill, SearchSelect, SmallBtn, Table, Td, Tr, doctorOptions, errMsg, inputCls } from '@/features/reception/parts';
+import { Alert, Pill, SearchSelect, SmallBtn, Table, Td, Tr, doctorOptions, errMsg, inputCls } from '@/features/reception/parts';
 
 const GROUPS = [['waiting', 'Waiting room'], ['expected', 'Not arrived yet'], ['done', 'Finished'], ['all', 'All today']] as const;
 
@@ -16,7 +16,6 @@ export default function OpdQueuePage() {
   const [group, setGroup] = useState<(typeof GROUPS)[number][0]>('waiting');
   const [doctor, setDoctor] = useState(''); const [dept, setDept] = useState('');
   const [msg, setMsg] = useState<{ k: 'ok' | 'err'; t: string } | null>(null);
-  const [completing, setCompleting] = useState<Row | null>(null);
   const t = todayStr();
   const today = useMemo(() => db.appointments.filter((a) => a.date === t && (!doctor || a.doctorId === doctor) && (!dept || a.departmentId === dept)), [db.appointments, t, doctor, dept]);
   if (!mounted) return <div className="py-16 text-center text-sm text-gray-400">Loading...</div>;
@@ -29,7 +28,7 @@ export default function OpdQueuePage() {
 
   return (
     <div className="space-y-6">
-      <PageHeader icon={ListOrdered} step="Step 9 · Send patient to OPD" title="OPD Queue" description="Today's patients by doctor. Check patients in when they arrive, call the next one, and complete the visit when the doctor is done." />
+      <PageHeader icon={ListOrdered} step="Step 9 · Send patient to OPD" title="OPD Queue" description="Today's patients by doctor. Check a patient in when they arrive. The patient then appears as Waiting in the doctor's queue, and the doctor starts and completes the consultation." />
       <div className="grid grid-cols-2 md:grid-cols-5 gap-4" data-testid="queue-tiles">
         <Tile label="Waiting" value={waiting.length} color="text-amber-400" /><Tile label="With doctor" value={withDoctor.length} color="text-indigo-400" /><Tile label="Not arrived" value={expected.length} color="text-blue-400" />
         <Tile label="Completed" value={today.filter((a) => a.status === 'Completed').length} color="text-emerald-400" /><Tile label="Average wait" value={`${avg} min`} color="text-gray-300" />
@@ -39,6 +38,7 @@ export default function OpdQueuePage() {
         <select value={dept} onChange={(e) => { setDept(e.target.value); setDoctor(''); }} className={`${inputCls} !w-auto`}><option value="">All departments</option>{db.departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select>
         <SearchSelect className="w-56" value={doctor} onChange={setDoctor} allLabel="All doctors" testId="queue-doctor" options={doctorOptions(db, dept).map((d) => ({ value: d.id, label: d.name }))} />
       </div>
+      {expected.length > 0 && group !== 'expected' && <Alert kind="info">{expected.length} booked patient{expected.length === 1 ? '' : 's'} not arrived yet. When one arrives, open <button type="button" className="underline font-medium" onClick={() => setGroup('expected')}>Not arrived yet</button> and press <b>Check in</b>. The patient then shows as Waiting for the doctor.</Alert>}
       {msg && <Alert kind={msg.k}>{msg.t}</Alert>}
       <Panel title={GROUPS.find((g) => g[0] === group)![1]}>
         <Table head={['Token', 'Patient', 'Doctor', 'Time', 'Waiting', 'Status', '']} empty={group === 'waiting' ? 'Nobody is waiting.' : 'Nothing to show.'}>
@@ -51,15 +51,12 @@ export default function OpdQueuePage() {
               <Td className="whitespace-nowrap">
                 {a.status === 'Booked' && <SmallBtn tone="green" onClick={() => run(() => checkIn(a.id), `${tokenLabel(a.tokenNo)} checked in`)}>Check in</SmallBtn>}
                 {a.status === 'Booked' && <SmallBtn tone="gray" onClick={() => run(() => markNoShow(a.id), 'Marked as no-show')}>No-show</SmallBtn>}
-                {a.status === 'Checked-in' && <SmallBtn tone="green" onClick={() => run(() => callPatient(a.id), `${tokenLabel(a.tokenNo)} sent in to the doctor`)}>Call</SmallBtn>}
                 {a.status === 'Checked-in' && <SmallBtn tone="gray" onClick={() => run(() => skipToken(a.id), `${tokenLabel(a.tokenNo)} moved after the others`)}>Skip</SmallBtn>}
-                {a.status === 'In consultation' && <SmallBtn onClick={() => setCompleting(a)}>Complete</SmallBtn>}
               </Td>
             </Tr>
           ))}
         </Table>
       </Panel>
-      <CompleteVisitModal appt={completing} onClose={() => setCompleting(null)} onDone={(m) => setMsg({ k: 'ok', t: m })} />
     </div>
   );
 }

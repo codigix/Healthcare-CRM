@@ -213,6 +213,7 @@ export const staffDef: Def = {
     { name: 'joiningDate', label: 'Joining date', type: 'date', half: true },
     { name: 'h3', label: 'Doctors only', type: 'heading' },
     { name: 'specialization', label: 'Specialisation', half: true }, { name: 'consultationFee', label: 'Consultation fee (Rs.)', type: 'number', half: true, min: 0 },
+    { name: 'registrationNo', label: 'Medical registration no.', half: true, placeholder: 'Printed on prescriptions' },
     { name: 'h4', label: 'Contact', type: 'heading' },
     { name: 'phone', label: 'Phone', type: 'tel', half: true }, { name: 'email', label: 'Email', type: 'email', half: true },
   ],

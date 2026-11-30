@@ -23,7 +23,7 @@ export const RECEPTION_COLLECTIONS = [
   'admissions', 'patientDocuments', 'transfers', 'dischargeRegs', 'feedback',
 ] as const;
 // Module C (first part): what the doctor does with the patient.
-export const CLINICAL_COLLECTIONS = ['prescriptions', 'diagnosticOrders'] as const;
+export const CLINICAL_COLLECTIONS = ['prescriptions', 'diagnosticOrders', 'encounters', 'vitals', 'pharmacyOrders', 'medicineStock', 'stockLedger'] as const;
 export const COLLECTIONS = [...ADMIN_COLLECTIONS, ...RECEPTION_COLLECTIONS, ...CLINICAL_COLLECTIONS] as const;
 export type CollectionName = (typeof COLLECTIONS)[number];
 export type Db = Record<CollectionName, Row[]>;
@@ -248,6 +248,7 @@ const RULES: Partial<Record<CollectionName, Rule>> = {
     dependants: [
       { col: 'appointments', field: 'patientId', message: 'This patient has {n} appointment(s), so the record cannot be deleted. Mark the patient Inactive instead.' },
       { col: 'admissions', field: 'patientId', message: 'This patient has {n} admission(s), so the record cannot be deleted. Mark the patient Inactive instead.' },
+      { col: 'encounters', field: 'patientId', message: 'This patient has {n} consultation(s), so the record cannot be deleted. Mark the patient Inactive instead.' },
       { col: 'prescriptions', field: 'patientId', message: 'This patient has {n} prescription(s), so the record cannot be deleted. Mark the patient Inactive instead.' },
       { col: 'diagnosticOrders', field: 'patientId', message: 'This patient has {n} lab or radiology order(s), so the record cannot be deleted. Mark the patient Inactive instead.' },
       { col: 'patientDocuments', field: 'patientId', message: 'This patient has {n} document(s). Delete them first.' },
@@ -306,15 +307,33 @@ const RULES: Partial<Record<CollectionName, Rule>> = {
     parents: [{ field: 'patientId', col: 'patients', label: 'The patient' }, { field: 'doctorId', col: 'staff', label: 'The doctor' }, { field: 'departmentId', col: 'departments', label: 'The department' }],
   },
   prescriptions: {
-    label: 'prescription', required: { patientId: 'Patient', doctorId: 'Doctor', diagnosis: 'Diagnosis' },
+    label: 'prescription', required: { patientId: 'Patient', doctorId: 'Doctor' },
     parents: [{ field: 'patientId', col: 'patients', label: 'The patient' }, { field: 'doctorId', col: 'staff', label: 'The doctor' }],
     check: (d) => {
+      if (d.status === 'Draft') return; // a draft can be saved half-written; approval checks everything
+      if (blank(d.diagnosis)) throw new DbError('Diagnosis is required');
       const items = Array.isArray(d.items) ? d.items : [];
       if (!items.length) throw new DbError('Add at least one medicine');
       items.forEach((m: any, i: number) => { if (blank(m.medicine)) throw new DbError(`Medicine ${i + 1}: enter the medicine name`); if (blank(m.dosage)) throw new DbError(`Medicine ${i + 1}: enter the dosage`); if (blank(m.frequency)) throw new DbError(`Medicine ${i + 1}: choose how often`); if (blank(m.duration)) throw new DbError(`Medicine ${i + 1}: enter the number of days`); });
     },
   },
-  diagnosticOrders: {
+  encounters: {
+    label: 'consultation', required: { patientId: 'Patient', doctorId: 'Doctor', encounterNo: 'Encounter ID', status: 'Status' },
+    unique: [{ fields: ['encounterNo'], message: 'This encounter number is already used' }],
+    parents: [{ field: 'patientId', col: 'patients', label: 'The patient' }, { field: 'doctorId', col: 'staff', label: 'The doctor' }],
+  },
+  vitals: { label: 'vital signs', required: { patientId: 'Patient' }, parents: [{ field: 'patientId', col: 'patients', label: 'The patient' }] },
+  pharmacyOrders: {
+    label: 'pharmacy order', required: { prescriptionId: 'Prescription', patientId: 'Patient', status: 'Status' },
+    unique: [{ fields: ['prescriptionId'], message: 'This prescription has already been sent to the pharmacy' }],
+    parents: [{ field: 'patientId', col: 'patients', label: 'The patient' }, { field: 'prescriptionId', col: 'prescriptions', label: 'The prescription' }],
+  },
+  medicineStock: {
+    label: 'medicine', required: { name: 'Medicine name' },
+    unique: [{ fields: ['name'], message: 'This medicine is already in the stock list' }],
+    check: (d) => { if (!(Number(d.stock) >= 0)) throw new DbError('Stock cannot be negative'); if (!(Number(d.unitPrice) >= 0)) throw new DbError('Unit price cannot be negative'); },
+  },
+  stockLedger: { label: 'stock entry', required: { medicineId: 'Medicine', type: 'Type' } },  diagnosticOrders: {
     label: 'test order', required: { patientId: 'Patient', doctorId: 'Doctor', category: 'Category', testName: 'Test', status: 'Status' },
     parents: [{ field: 'patientId', col: 'patients', label: 'The patient' }, { field: 'doctorId', col: 'staff', label: 'The doctor' }],
     check: (d) => { if (d.status === 'Completed' && blank(d.result) && blank(d.fileName)) throw new DbError('Enter the result or attach the report before completing the test'); },

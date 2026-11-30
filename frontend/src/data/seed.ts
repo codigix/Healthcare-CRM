@@ -49,7 +49,7 @@ export function buildSeed(): Db {
 
   const departments = deptDefs.map(([k, name, code, type, location]) => row(`dept-${k}`, { name, code, type, headId: `staff-${headOf[k]}`, location, description: '', status: 'Active' }));
   const staff = staffDefs.map((s, i) => row(`staff-${s.key}`, {
-    employeeId: `EMP-${pad(i + 1)}`, name: s.name, staffType: s.type, departmentId: `dept-${s.dept}`, designation: s.designation, role: s.role,
+    employeeId: `EMP-${pad(i + 1)}`, name: s.name, registrationNo: s.type === 'Doctor' ? `MMC-${2006 + i}-${4100 + i * 17}` : '', staffType: s.type, departmentId: `dept-${s.dept}`, designation: s.designation, role: s.role,
     specialization: s.spec || '', consultationFee: s.fee ?? '', phone: `98000${pad(i + 1, 5)}`, email: `${s.name.toLowerCase().replace(/^(dr|mr|mrs|ms|sr)\.?\s+(nurse\s+)?/, '').replace(/[^a-z]+/g, '.')}@hospital.example`,
     joiningDate: '2024-04-01', status: 'Active',
   }));
@@ -155,7 +155,7 @@ export function buildSeed(): Db {
 }
 
 const emptyReception = (): Partial<Db> => ({
-  receptionSettings: [], patients: [], enquiries: [], doctorSchedules: [], doctorLeaves: [], appointments: [], admissions: [], patientDocuments: [], transfers: [], dischargeRegs: [], feedback: [], prescriptions: [], diagnosticOrders: [],
+  receptionSettings: [], patients: [], enquiries: [], doctorSchedules: [], doctorLeaves: [], appointments: [], admissions: [], patientDocuments: [], transfers: [], dischargeRegs: [], feedback: [], prescriptions: [], diagnosticOrders: [], encounters: [], vitals: [], pharmacyOrders: [], medicineStock: [], stockLedger: [],
 });
 
 /**
@@ -271,16 +271,32 @@ export function buildReceptionSeed(base: Db): Pick<Db, 'receptionSettings' | 'pa
 }
 
 
-/** Starter clinical records: a prescription and a lab order for the first completed visits, so the patient profile has something to show. */
-export function buildClinicalSeed(base: Db): Pick<Db, 'prescriptions' | 'diagnosticOrders'> {
+/** Medicines the hospital pharmacy stocks. The pharmacy matches a prescribed medicine to this list when it dispenses. */
+const MEDICINES: [string, string, string, string, number, number, number][] = [
+  // name, generic, strength, form, stock, unit price (Rs.), reorder level
+  ['Paracetamol 500 mg', 'Paracetamol', '500 mg', 'Tablet', 600, 1.5, 100], ['Paracetamol 650 mg', 'Paracetamol', '650 mg', 'Tablet', 400, 2, 100], ['ORS sachet', 'Oral rehydration salts', '21 g', 'Sachet', 150, 12, 40],
+  ['Amlodipine 5 mg', 'Amlodipine', '5 mg', 'Tablet', 300, 3, 60], ['Telmisartan 40 mg', 'Telmisartan', '40 mg', 'Tablet', 250, 6, 50], ['Metformin 500 mg', 'Metformin', '500 mg', 'Tablet', 500, 2, 100],
+  ['Atorvastatin 10 mg', 'Atorvastatin', '10 mg', 'Tablet', 280, 5, 60], ['Pantoprazole 40 mg', 'Pantoprazole', '40 mg', 'Tablet', 350, 4, 80], ['Azithromycin 500 mg', 'Azithromycin', '500 mg', 'Tablet', 120, 22, 40],
+  ['Amoxicillin 500 mg', 'Amoxicillin', '500 mg', 'Capsule', 200, 8, 50], ['Cetirizine 10 mg', 'Cetirizine', '10 mg', 'Tablet', 400, 1.2, 80], ['Ibuprofen 400 mg', 'Ibuprofen', '400 mg', 'Tablet', 300, 2.5, 60],
+  ['Sumatriptan 50 mg', 'Sumatriptan', '50 mg', 'Tablet', 40, 35, 20], ['Diclofenac 50 mg', 'Diclofenac', '50 mg', 'Tablet', 260, 2, 60], ['Cough syrup (Dextromethorphan)', 'Dextromethorphan', '100 ml', 'Syrup', 60, 85, 20],
+  ['Vitamin D3 60000 IU', 'Cholecalciferol', '60000 IU', 'Capsule', 90, 18, 30], ['Multivitamin tablet', 'Multivitamin', '-', 'Tablet', 500, 3, 100], ['Salbutamol inhaler', 'Salbutamol', '100 mcg', 'Inhaler', 25, 165, 10],
+  ['Insulin glargine pen', 'Insulin glargine', '100 IU/ml', 'Injection', 8, 680, 5], ['Ceftriaxone 1 g', 'Ceftriaxone', '1 g', 'Injection', 70, 55, 20],
+];
+
+/** Starter clinical records: medicine stock, vital signs for today's patients, and a prescription and lab order for the first completed visits. */
+export function buildClinicalSeed(base: Db): Pick<Db, 'prescriptions' | 'diagnosticOrders' | 'encounters' | 'vitals' | 'pharmacyOrders' | 'medicineStock' | 'stockLedger'> {
   const done = base.appointments.filter((a) => a.status === 'Completed');
   const prescriptions: Row[] = []; const diagnosticOrders: Row[] = [];
+  const year = new Date().getFullYear();
   done.slice(0, 2).forEach((a, i) => {
     const at = a.completedAt || new Date().toISOString();
-    prescriptions.push(row(`rx-${i + 1}`, { patientId: a.patientId, doctorId: a.doctorId, appointmentId: a.id, diagnosis: i === 0 ? 'Viral fever' : 'Hypertension, review', advice: i === 0 ? 'Rest, plenty of fluids. Review if fever lasts more than 3 days.' : 'Low salt diet. Check blood pressure daily.', status: 'Issued',
-      items: i === 0 ? [{ medicine: 'Paracetamol 500 mg', dosage: '1 tablet', frequency: 'Three times a day', duration: '3', notes: 'After food' }, { medicine: 'ORS sachet', dosage: '1 sachet', frequency: 'Twice a day', duration: '3', notes: '' }] : [{ medicine: 'Amlodipine 5 mg', dosage: '1 tablet', frequency: 'Once a day', duration: '30', notes: 'Morning' }], issuedAt: at }));
+    prescriptions.push(row(`rx-${i + 1}`, { patientId: a.patientId, doctorId: a.doctorId, appointmentId: a.id, rxNo: `RX-${year}-${String(i + 1).padStart(4, '0')}`, diagnosis: i === 0 ? 'Viral fever' : 'Hypertension, review', advice: i === 0 ? 'Rest, plenty of fluids. Review if fever lasts more than 3 days.' : 'Low salt diet. Check blood pressure daily.', status: 'Approved',
+      items: i === 0 ? [{ medicine: 'Paracetamol 500 mg', dosage: '1 tablet', frequency: 'Three times a day', duration: '3', notes: 'After food', quantity: 9, route: 'Oral', food: 'After food' }, { medicine: 'ORS sachet', dosage: '1 sachet', frequency: 'Twice a day', duration: '3', notes: '', quantity: 6, route: 'Oral', food: '' }] : [{ medicine: 'Amlodipine 5 mg', dosage: '1 tablet', frequency: 'Once a day', duration: '30', notes: 'Morning', quantity: 30, route: 'Oral', food: '' }], issuedAt: at, approvedAt: at }));
     diagnosticOrders.push(row(`dx-${i + 1}`, { patientId: a.patientId, doctorId: a.doctorId, appointmentId: a.id, category: i === 0 ? 'Laboratory' : 'Radiology', testName: i === 0 ? 'Complete blood count (CBC)' : 'Chest X-ray', priority: 'Routine', status: 'Completed', notes: '',
       result: i === 0 ? 'Hb 13.2 g/dL, WBC 7,800 /uL, Platelets 2.4 lakh /uL. Within normal limits.' : 'Lung fields clear. No active lesion. Heart size normal.', fileName: '', fileSize: 0, fileData: '', orderedAt: at, completedAt: at }));
   });
-  return { prescriptions, diagnosticOrders };
+  const today = todayStr();
+  const vitals: Row[] = base.appointments.filter((a) => a.date === today && ['Checked-in', 'In consultation', 'Completed'].includes(a.status)).map((a, i) => row(`vit-${i + 1}`, { patientId: a.patientId, appointmentId: a.id, bp: ['120/80', '130/85', '118/76', '140/90'][i % 4], pulse: 72 + i * 3, temperature: 98.6 + (i % 3) * 0.4, spo2: 98 - (i % 2), respiratoryRate: 16 + (i % 3), weight: 60 + i * 4, height: 160 + i * 3, recordedBy: 'Nurse (triage)', recordedAt: a.checkedInAt || new Date().toISOString() }));
+  const medicineStock = MEDICINES.map(([name, generic, strength, form, stock, unitPrice, reorder], i) => row(`med-${i + 1}`, { name, generic, strength, form, stock, unitPrice, reorderLevel: reorder }));
+  return { prescriptions, diagnosticOrders, encounters: [], vitals, pharmacyOrders: [], medicineStock, stockLedger: [] };
 }

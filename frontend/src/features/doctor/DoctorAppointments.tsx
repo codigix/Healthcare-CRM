@@ -5,11 +5,13 @@ import Link from 'next/link';
 import { CalendarCheck, CheckCircle2, ChevronLeft, ChevronRight, Clock, PlayCircle, Stethoscope, Users, XCircle } from 'lucide-react';
 import { useAuthStore } from '@/lib/store';
 import { useDb, type Db, type Row } from '@/data/db';
-import { callPatient, doctorsOf, fullName, patientOf, queueOrder, tokenLabel } from '@/data/receptionActions';
+import { useRouter } from 'next/navigation';
+import { doctorsOf, fullName, patientOf, queueOrder, tokenLabel } from '@/data/receptionActions';
+import { encounterForAppointment, startConsultation } from '@/data/consultation';
 import { addDays, todayStr } from '@/data/slots';
 import { fmtDate } from '@/data/actions';
 import { useMounted } from '@/features/admin/ui';
-import { Alert, CompleteVisitModal, Pill, SearchSelect, SmallBtn, errMsg } from '@/features/reception/parts';
+import { Alert, Pill, SearchSelect, SmallBtn, errMsg } from '@/features/reception/parts';
 
 const card = 'bg-dark-secondary border border-gray-800 rounded-2xl';
 const nice = (d: string) => new Date(`${d}T00:00:00`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
@@ -32,7 +34,7 @@ export default function DoctorAppointments({ mode: initialMode }: { mode: 'today
   const [status, setStatus] = useState('');
   const [pickDoctor, setPickDoctor] = useState('');
   const [msg, setMsg] = useState<{ k: 'ok' | 'err'; t: string } | null>(null);
-  const [completing, setCompleting] = useState<Row | null>(null);
+  const router = useRouter();
   if (!mounted) return <div className="py-16 text-center text-sm text-gray-400">Loading...</div>;
 
   const today = todayStr();
@@ -50,7 +52,8 @@ export default function DoctorAppointments({ mode: initialMode }: { mode: 'today
   const inRoom = base.find((a) => a.date === today && a.status === 'In consultation');
   const nextUp = base.filter((a) => a.date === today && a.status === 'Checked-in').sort(queueOrder)[0];
 
-  const call = (a: Row) => { try { callPatient(a.id); setMsg({ k: 'ok', t: `${tokenLabel(a.tokenNo)} ${fullName(patientOf(db, a.patientId))} called in` }); } catch (e) { setMsg({ k: 'err', t: errMsg(e) }); } };
+  /** Starts (or reopens) the connected consultation for this appointment and opens its workspace. */
+  const call = (a: Row) => { try { const enc = startConsultation(a.id); router.push(`/doctor/consultation/workspace/${enc.id}`); } catch (e) { setMsg({ k: 'err', t: errMsg(e) }); } };
   const tile = (icon: any, label: string, value: number, note: string, tone = 'text-white') => { const Icon = icon; return <div className={`${card} p-5`}><div className="flex items-center gap-2 text-sm text-gray-400"><Icon size={16} />{label}</div><p className={`text-3xl font-semibold mt-3 ${tone}`}>{value}</p><p className="text-xs text-gray-500 mt-1">{note}</p></div>; };
 
   return (
@@ -74,9 +77,9 @@ export default function DoctorAppointments({ mode: initialMode }: { mode: 'today
       {msg && <Alert kind={msg.k}>{msg.t}</Alert>}
       {mode === 'today' && isToday && (
         <div className={`${card} p-4 flex flex-wrap items-center justify-between gap-3`} data-testid="now-bar">
-          <p className="text-sm text-gray-300">{inRoom ? <>Now with you: <b className="text-white">{tokenLabel(inRoom.tokenNo)} {fullName(patientOf(db, inRoom.patientId))}</b></> : nextUp ? <>Next in the queue: <b className="text-white">{tokenLabel(nextUp.tokenNo)} {fullName(patientOf(db, nextUp.patientId))}</b></> : 'Nobody is waiting right now.'}</p>
-          {inRoom ? <button type="button" onClick={() => setCompleting(inRoom)} className="px-4 py-2 rounded-xl text-sm font-medium bg-[#1f3a5f] text-white" data-testid="complete-now">Complete visit</button>
-            : nextUp ? <button type="button" onClick={() => call(nextUp)} className="px-4 py-2 rounded-xl text-sm font-medium bg-[#1f3a5f] text-white" data-testid="call-next-now">Call next patient</button> : null}
+          <p className="text-sm text-gray-300">{inRoom ? <>Now with you: <b className="text-white">{tokenLabel(inRoom.tokenNo)} {fullName(patientOf(db, inRoom.patientId))}</b></> : nextUp ? <>Next in the queue: <b className="text-white">{tokenLabel(nextUp.tokenNo)} {fullName(patientOf(db, nextUp.patientId))}</b></> : (count(['Booked']) > 0 ? `${count(['Booked'])} booked patient${count(['Booked']) === 1 ? ' has' : 's have'} not been checked in at reception yet. They show as Waiting here once reception checks them in.` : 'Nobody is waiting right now.')}</p>
+          {inRoom ? <button type="button" onClick={() => call(inRoom)} className="px-4 py-2 rounded-xl text-sm font-medium bg-[#1f3a5f] text-white" data-testid="complete-now">Open consultation</button>
+            : nextUp ? <button type="button" onClick={() => call(nextUp)} className="px-4 py-2 rounded-xl text-sm font-medium bg-[#1f3a5f] text-white" data-testid="call-next-now">Start consultation</button> : null}
         </div>
       )}
 
@@ -105,8 +108,9 @@ export default function DoctorAppointments({ mode: initialMode }: { mode: 'today
                 <td className="px-4 py-3">{a.reason || a.visitType}<span className="block text-xs text-gray-500">{a.source === 'Walk-in' ? 'Walk-in' : a.visitType}</span></td>
                 <td className="px-4 py-3"><Pill value={a.status} /></td>
                 <td className="px-4 py-3 text-right whitespace-nowrap">
-                  {mode === 'today' && isToday && a.status === 'Checked-in' && <SmallBtn onClick={() => call(a)} disabled={!!inRoom} title={inRoom ? 'Finish the current visit first' : 'Call this patient in'}>Call in</SmallBtn>}
-                  {mode === 'today' && isToday && a.status === 'In consultation' && <SmallBtn tone="green" onClick={() => setCompleting(a)}>Complete</SmallBtn>}
+                  {mode === 'today' && isToday && a.status === 'Checked-in' && <SmallBtn onClick={() => call(a)} disabled={!!inRoom} title={inRoom ? 'Finish the current consultation first' : 'Start the consultation'} data-testid={`start-${a.id}`}>Start consultation</SmallBtn>}
+                  {mode === 'today' && isToday && a.status === 'In consultation' && <SmallBtn tone="green" onClick={() => call(a)} data-testid={`open-${a.id}`}>{encounterForAppointment(db, a.id) ? 'Open consultation' : 'Start consultation'}</SmallBtn>}
+                  {mode === 'today' && isToday && a.status === 'Booked' && <span className="text-xs text-gray-400" title="Reception checks the patient in when they arrive">Not checked in yet</span>}
                   {a.status === 'Cancelled' || a.status === 'No-show' ? <XCircle size={15} className="inline text-gray-400" /> : null}
                 </td>
               </tr>); })}
@@ -114,7 +118,6 @@ export default function DoctorAppointments({ mode: initialMode }: { mode: 'today
           </tbody>
         </table></div>
       </div>
-      <CompleteVisitModal appt={completing} onClose={() => setCompleting(null)} onDone={(m) => setMsg({ k: 'ok', t: m })} />
     </div>
   );
 }
