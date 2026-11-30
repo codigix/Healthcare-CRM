@@ -8,7 +8,6 @@ import type { NavItem } from "./types";
 const B = "/front-office";
 export const receptionMenu: NavItem[] = [
   { icon: LayoutDashboard, label: "Dashboard", href: B },
-  { icon: MessageSquare, label: "Patient Enquiry", href: `${B}/enquiries` },
   { icon: Search, label: "Patient Search", href: `${B}/search` },
   { icon: UserPlus, label: "Patient Registration", href: `${B}/registration`, tourId: "patients-nav" },
   { icon: Fingerprint, label: "UHID / MRN Generation", href: `${B}/uhid` },

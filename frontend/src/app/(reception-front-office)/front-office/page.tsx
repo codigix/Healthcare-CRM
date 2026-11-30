@@ -90,22 +90,20 @@ export default function ReceptionDashboard() {
   const recent = events.filter((e) => e.at && e.at !== 'undefined').sort((a, b) => b.at.localeCompare(a.at)).slice(0, 6);
 
   const attention: { label: string; value: number | string; href: string; icon: any }[] = [
-    { label: 'Open enquiries', value: s.enquiriesOpen, href: `${B}/enquiries`, icon: MessageSquare },
     { label: 'Follow-ups due or overdue', value: fu.filter((f) => f.state === 'Overdue' || f.state === 'Due today').length, href: `${B}/follow-up`, icon: HeartHandshake },
     { label: 'Beds waiting to be cleaned', value: s.bedsCleaning, href: `${B}/discharge`, icon: BedDouble },
     { label: 'Booked patients not yet arrived', value: s.expected, href: `${B}/queue`, icon: Ticket },
   ];
   const steps = [
-    { n: 1, icon: MessageSquare, title: 'Patient Enquiry', metric: `${s.enquiriesOpen} open`, note: `${s.enquiriesToday} today`, href: `${B}/enquiries` },
-    { n: 2, icon: Search, title: 'Check existing / new patient', metric: `${s.patients} patients`, note: 'Search before registering', href: `${B}/search` },
-    { n: 3, icon: UserPlus, title: 'Patient Registration', metric: `${s.registeredToday} today`, note: 'New registrations', href: `${B}/registration` },
-    { n: 4, icon: Fingerprint, title: 'Generate unique UHID', metric: previewUhid(db), note: 'Next UHID', href: `${B}/uhid` },
-    { n: 5, icon: FileText, title: 'Create patient profile', metric: `${s.patients} profiles`, note: 'Profile, documents, history', href: `${B}/profile` },
-    { n: 6, icon: Stethoscope, title: 'Select department & doctor', metric: `${onDuty.filter((x) => x.sessions.length && !x.leave).length} on duty`, note: 'Doctor scheduling', href: `${B}/scheduling` },
-    { n: 7, icon: CalendarCheck, title: 'Book appointment', metric: `${s.appointments} today`, note: `${s.expected} still to arrive`, href: `${B}/appointments` },
-    { n: 8, icon: Ticket, title: 'Generate token', metric: `${s.tokens} issued`, note: 'Token management', href: `${B}/tokens` },
-    { n: 9, icon: ListOrdered, title: 'Send patient to OPD', metric: `${s.waiting} waiting`, note: `${s.inConsultation} with doctor`, href: `${B}/queue` },
-    { n: 10, icon: HeartHandshake, title: 'Follow-up / feedback', metric: `${s.followUpsDue} due`, note: `Rating ${s.feedbackAvg}`, href: `${B}/follow-up` },
+    { n: 1, icon: Search, title: 'Check existing / new patient', metric: `${s.patients} patients`, note: 'Search before registering', href: `${B}/search` },
+    { n: 2, icon: UserPlus, title: 'Patient Registration', metric: `${s.registeredToday} today`, note: 'New registrations', href: `${B}/registration` },
+    { n: 3, icon: Fingerprint, title: 'Generate unique UHID', metric: previewUhid(db), note: 'Next UHID', href: `${B}/uhid` },
+    { n: 4, icon: FileText, title: 'Create patient profile', metric: `${s.patients} profiles`, note: 'Profile, documents, history', href: `${B}/profile` },
+    { n: 5, icon: Stethoscope, title: 'Select department & doctor', metric: `${onDuty.filter((x) => x.sessions.length && !x.leave).length} on duty`, note: 'Doctor scheduling', href: `${B}/scheduling` },
+    { n: 6, icon: CalendarCheck, title: 'Book appointment', metric: `${s.appointments} today`, note: `${s.expected} still to arrive`, href: `${B}/appointments` },
+    { n: 7, icon: Ticket, title: 'Generate token', metric: `${s.tokens} issued`, note: 'Token management', href: `${B}/tokens` },
+    { n: 8, icon: ListOrdered, title: 'Send patient to OPD', metric: `${s.waiting} waiting`, note: `${s.inConsultation} with doctor`, href: `${B}/queue` },
+    { n: 9, icon: HeartHandshake, title: 'Follow-up / feedback', metric: `${s.followUpsDue} due`, note: `Rating ${s.feedbackAvg}`, href: `${B}/follow-up` },
   ];
 
   return (
@@ -113,7 +111,7 @@ export default function ReceptionDashboard() {
       <div className="space-y-6 min-w-0">
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div><h1 className="text-2xl font-semibold text-white flex items-center gap-2"><Users size={24} className="text-blue-500" />Reception Dashboard</h1>
-            <p className="text-sm text-gray-400 mt-1">Patient entry point: enquiries, registration, appointments and the OPD queue.</p></div>
+            <p className="text-sm text-gray-400 mt-1">Patient entry point: registration, appointments and the OPD queue.</p></div>
           <div className="flex flex-wrap gap-2">
             <Link href={`${B}/registration`} className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-xl text-sm font-medium"><UserPlus size={16} />Register patient</Link>
             <Link href={`${B}/appointments`} className="flex items-center gap-2 px-4 py-2 bg-dark-secondary border border-gray-700 rounded-xl text-sm text-white"><CalendarCheck size={16} />Add appointment</Link>
@@ -205,7 +203,7 @@ export default function ReceptionDashboard() {
         </section>
 
         <section className={`${card} p-6`}>
-          <h2 className="text-base font-semibold text-white mb-4">Patient flow: from enquiry to follow-up</h2>
+          <h2 className="text-base font-semibold text-white mb-4">Patient flow: from registration to follow-up</h2>
           <ol className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-5 gap-3" data-testid="flow-steps">
             {steps.map((x) => (
               <li key={x.n}><Link href={x.href} data-step={x.n} className="block h-full p-3 rounded-xl bg-[#f4f6f7] hover:bg-[#e9fbfa] transition-colors">
