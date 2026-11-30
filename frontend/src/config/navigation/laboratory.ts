@@ -9,6 +9,15 @@ export const laboratoryMenu: NavItem[] = [
       href: "/dashboard/laboratory",
     },
     {
+      icon: FlaskConical,
+      label: "Doctor Requests",
+      href: "/diagnostics/requests/laboratory",
+      subItems: [
+        { label: "Lab Requests", href: "/diagnostics/requests/laboratory" },
+        { label: "Radiology Requests", href: "/diagnostics/requests/radiology" },
+      ],
+    },
+    {
       icon: ClipboardList,
       label: "Orders Management",
       href: "/diagnostics/orders",
