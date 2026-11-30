@@ -3,6 +3,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Plus, Search, Download, Pencil, Trash2, Inbox } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
+import { SearchSelect } from '@/features/reception/parts';
 import DataTable from '@/components/UI/DataTable';
 import Modal from '@/components/UI/Modal';
 import { useDb, create, update, remove, DbError, type CollectionName, type Db, type Row } from '@/data/db';
@@ -101,6 +102,7 @@ export default function AdminCrud(p: AdminCrudProps) {
   const [formError, setFormError] = useState('');
   const [notice, setNotice] = useState<{ t: 'ok' | 'err'; text: string } | null>(null);
   const notify = (t: 'ok' | 'err', text: string) => setNotice({ t, text });
+  useEffect(() => { if (!notice) return; const id = setTimeout(() => setNotice(null), notice.t === 'ok' ? 4000 : 8000); return () => clearTimeout(id); }, [notice]);
 
   const cellText = (c: ColumnDef, r: Row) => (c.value ? plain(c.value(r, db)) : c.key ? plain(r[c.key]) : '');
 
@@ -208,8 +210,8 @@ export default function AdminCrud(p: AdminCrudProps) {
       </div>
 
       {notice && (
-        <div className={`flex items-center justify-between px-4 py-3 rounded-lg text-sm border ${notice.t === 'ok' ? 'bg-emerald-500/10 border-emerald-500/30 text-emerald-500' : 'bg-red-500/10 border-red-500/30 text-red-500'}`} role="status">
-          <span>{notice.text}</span><button onClick={() => setNotice(null)} className="text-xs underline">Dismiss</button>
+        <div className={`fixed top-20 right-6 z-[100] max-w-md flex items-center gap-4 px-4 py-3 rounded-lg text-sm border shadow-xl ${notice.t === 'ok' ? 'bg-emerald-50 border-emerald-300 text-emerald-700 dark:bg-emerald-950 dark:text-emerald-300' : 'bg-red-50 border-red-300 text-red-700 dark:bg-red-950 dark:text-red-300'}`} role="status">
+          <span className="flex-1">{notice.text}</span><button onClick={() => setNotice(null)} className="text-xs underline">Dismiss</button>
         </div>
       )}
 
@@ -262,7 +264,9 @@ export default function AdminCrud(p: AdminCrudProps) {
             ) : (
               <label key={f.name} className={`block ${f.half ? 'col-span-1' : 'col-span-2'}`}>
                 <span className="block text-sm font-medium text-gray-300 mb-1">{f.label}{f.required && <span className="text-red-500"> *</span>}</span>
-                {f.type === 'select' ? (
+                {f.type === 'select' && (f.from || fieldOptions(f).length > 8) ? (
+                  <SearchSelect value={form[f.name] ?? ''} disabled={!!editing && f.lockOnEdit} onChange={(v) => setForm({ ...form, [f.name]: v })} options={fieldOptions(f)} placeholder={f.required ? `Select ${f.label.toLowerCase()}` : 'None'} allLabel={f.required ? undefined : 'None'} testId={`field-${f.name}`} />
+                ) : f.type === 'select' ? (
                   <select value={form[f.name] ?? ''} disabled={!!editing && f.lockOnEdit} onChange={(e) => setForm({ ...form, [f.name]: e.target.value })} className={inputCls}>
                     <option value="">{f.required ? `Select ${f.label.toLowerCase()}` : 'None'}</option>
                     {fieldOptions(f).map((o) => <option key={o.value} value={o.value}>{o.label}</option>)}

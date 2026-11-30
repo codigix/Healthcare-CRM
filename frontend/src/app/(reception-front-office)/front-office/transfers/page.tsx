@@ -9,7 +9,7 @@ import { admitPatient, activeAdmission, bedLabel, dateTimeOf, deptName, doctorsO
 import { TRANSFER_TYPES } from '@/data/lists';
 import { fmtDate } from '@/data/actions';
 import { PageHeader, Panel, Tabs, useMounted } from '@/features/admin/ui';
-import { Alert, Field, PatientSearchBox, Pill, SmallBtn, Table, Td, Tr, btnGhost, btnPrimary, errMsg, inputCls } from '@/features/reception/parts';
+import { Alert, Field, PatientSearchBox, Pill, SearchSelect, SmallBtn, Table, Td, Tr, btnGhost, btnPrimary, errMsg, inputCls } from '@/features/reception/parts';
 
 function BedSelect({ value, onChange, exclude }: { value: string; onChange: (v: string) => void; exclude?: string }) {
   const db = useDb();
@@ -38,7 +38,7 @@ function AdmitModal({ open, onClose, onDone }: { open: boolean; onClose: () => v
       <form onSubmit={submit} noValidate className="space-y-4" data-testid="admit-form">
         <Field label="Patient" required half={false}><PatientSearchBox value={patient} onChange={setPatient} filter={(p) => !activeAdmission(db, p.id) && (p.status || 'Active') === 'Active'} placeholder="Search a registered patient (not already admitted)" /></Field>
         <div className="grid grid-cols-2 gap-4">
-          <Field label="Admitting doctor" required><select value={doctor} onChange={(e) => setDoctor(e.target.value)} className={inputCls} data-testid="admit-doctor"><option value="">Select doctor</option>{doctorsOf(db).map((d) => <option key={d.id} value={d.id}>{d.name} - {deptName(db, d.departmentId)}</option>)}</select></Field>
+          <Field label="Admitting doctor" required><SearchSelect value={doctor} onChange={setDoctor} placeholder="Select doctor" testId="admit-doctor" options={doctorsOf(db).map((d) => ({ value: d.id, label: `${d.name} - ${deptName(db, d.departmentId)}` }))} /></Field>
           <Field label="Bed" required><BedSelect value={bed} onChange={setBed} /></Field>
           <Field label="Admission type"><select value={type} onChange={(e) => setType(e.target.value)} className={inputCls}>{['Planned', 'Emergency', 'Day care'].map((x) => <option key={x}>{x}</option>)}</select></Field>
           <Field label="Reason for admission" required><input value={reason} onChange={(e) => setReason(e.target.value)} className={inputCls} data-testid="admit-reason" /></Field>
@@ -68,9 +68,9 @@ function TransferModal({ adm, onClose, onDone }: { adm: Row | null; onClose: () 
           {type === 'Bed transfer' && <Field label="New bed" required half={false}><BedSelect value={bed} onChange={setBed} exclude={adm.bedId} /></Field>}
           {type === 'Department transfer' && (<>
             <Field label="New department" required><select value={dept} onChange={(e) => { setDept(e.target.value); setDoctor(''); }} className={inputCls}><option value="">Select department</option>{db.departments.filter((d) => d.id !== adm.departmentId).map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select></Field>
-            <Field label="Doctor of that department" required><select value={doctor} onChange={(e) => setDoctor(e.target.value)} className={inputCls}><option value="">Select doctor</option>{doctorsOf(db).filter((d) => d.departmentId === dept).map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select></Field>
+            <Field label="Doctor of that department" required><SearchSelect value={doctor} onChange={setDoctor} placeholder="Select doctor" testId="transfer-dept-doctor" options={doctorsOf(db).filter((d) => d.departmentId === dept).map((d) => ({ value: d.id, label: d.name }))} /></Field>
           </>)}
-          {type === 'Doctor change' && <Field label="New doctor" required half={false}><select value={doctor} onChange={(e) => setDoctor(e.target.value)} className={inputCls}><option value="">Select doctor</option>{doctorsOf(db).filter((d) => d.id !== adm.doctorId).map((d) => <option key={d.id} value={d.id}>{d.name} - {deptName(db, d.departmentId)}</option>)}</select></Field>}
+          {type === 'Doctor change' && <Field label="New doctor" required half={false}><SearchSelect value={doctor} onChange={setDoctor} placeholder="Select doctor" testId="transfer-new-doctor" options={doctorsOf(db).filter((d) => d.id !== adm.doctorId).map((d) => ({ value: d.id, label: `${d.name} - ${deptName(db, d.departmentId)}` }))} /></Field>}
           {type === 'Referral to another hospital' && <Field label="Referred to (hospital)" required half={false}><input value={hospital} onChange={(e) => setHospital(e.target.value)} className={inputCls} /></Field>}
           <Field label="Reason" required half={false}><input value={reason} onChange={(e) => setReason(e.target.value)} className={inputCls} data-testid="transfer-reason" /></Field>
         </div>

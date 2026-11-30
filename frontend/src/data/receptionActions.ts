@@ -40,12 +40,19 @@ export function findDuplicates(db: Db, q: { phone?: string; firstName?: string; 
 }
 
 /** Step 3 + 4 of the reception flow: register the patient and issue a unique UHID and MRN. */
-export function registerPatient(data: Record<string, any>): Row {
-  const db = getDb();
-  return create('patients', {
-    patientType: 'OPD', isVip: 'No', hasInsurance: 'No', ...data,
-    uhid: previewUhid(db), mrn: previewMrn(db), status: 'Active', registeredAt: new Date().toISOString(),
+export interface NewDoc { docType: string; title: string; fileName: string; fileSize: number; fileData: string }
+/** Registers the patient and saves any uploaded documents together: all or nothing. */
+export function registerPatient(data: Record<string, any>, docs: NewDoc[] = []): Row {
+  let out: Row | undefined;
+  transaction((tx) => {
+    const db = getDb();
+    out = tx.create('patients', {
+      patientType: 'OPD', isVip: 'No', hasInsurance: 'No', ...data,
+      uhid: previewUhid(db), mrn: previewMrn(db), status: data.status === 'Inactive' ? 'Inactive' : 'Active', registeredAt: new Date().toISOString(),
+    });
+    docs.forEach((d) => tx.create('patientDocuments', { patientId: out!.id, docType: d.docType, title: d.title, fileName: d.fileName, fileSize: d.fileSize, fileData: d.fileData, verified: 'No', notes: '' }));
   });
+  return out!;
 }
 
 // ---------------------------------------------------------------- appointments, tokens, queue
@@ -125,6 +132,26 @@ export const bedLabel = (db: Db, bedId: string) => {
 export const wardOfBedId = (db: Db, bedId: string) => { const bed = db.beds.find((b) => b.id === bedId); const room = db.rooms.find((r) => r.id === bed?.roomId); return db.wards.find((w) => w.id === room?.wardId); };
 export const freeBeds = (db: Db) => db.beds.filter((b) => b.status === 'Available');
 export const activeAdmission = (db: Db, patientId: string) => db.admissions.find((a) => a.patientId === patientId && a.status === 'Admitted');
+
+/** Where the patient is in their care right now, worked out from appointments, admissions and discharges (not stored). */
+export function careStatus(db: Db, patient: Row): { value: string; detail: string } {
+  const adm = activeAdmission(db, patient.id);
+  const lastDis = db.dischargeRegs.filter((d) => d.patientId === patient.id).sort((a, b) => `${b.dischargeDate}${b.dischargeTime}`.localeCompare(`${a.dischargeDate}${a.dischargeTime}`))[0];
+  if (lastDis?.dischargeType === 'Death') return { value: 'Deceased', detail: `on ${lastDis.dischargeDate}` };
+  if (adm) return { value: 'Admitted', detail: `${adm.wardName || ''} ${adm.bedNumber}`.trim() };
+  const t = todayStr();
+  const mine = db.appointments.filter((a) => a.patientId === patient.id);
+  const todays = mine.filter((a) => a.date === t);
+  const serving = todays.find((a) => a.status === 'In consultation');
+  if (serving) return { value: 'In consultation', detail: tokenLabel(serving.tokenNo) };
+  const waiting = todays.find((a) => a.status === 'Checked-in');
+  if (waiting) return { value: 'Waiting in OPD', detail: tokenLabel(waiting.tokenNo) };
+  const booked = mine.filter((a) => a.status === 'Booked' && a.date >= t).sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`))[0];
+  if (booked) return { value: 'Appointment booked', detail: `${booked.date} ${booked.time}` };
+  if (lastDis && !mine.some((a) => a.status === 'Completed' && a.date >= lastDis.dischargeDate)) return { value: 'Discharged', detail: `on ${lastDis.dischargeDate}${lastDis.followUpDate ? `, follow-up ${lastDis.followUpDate}` : ''}` };
+  if (mine.some((a) => a.status === 'Completed')) return { value: 'Visit completed', detail: '' };
+  return { value: 'Registered', detail: 'no visit yet' };
+}
 
 export function admitPatient(input: { patientId: string; bedId: string; doctorId: string; diagnosis: string; admissionType: string }): Row {
   let out: Row | undefined;

@@ -3,12 +3,14 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
-import { Pencil, Trash2, CalendarCheck, Star } from 'lucide-react';
+import { ArrowLeft, ChevronRight, FileText, Pencil, Trash2, CalendarCheck, Star } from 'lucide-react';
 import Modal from '@/components/UI/Modal';
 import { useDb, update, remove, DbError } from '@/data/db';
-import { ageOf, dateTimeOf, deptName, fullName, staffName, tokenLabel, activeAdmission } from '@/data/receptionActions';
+import { ageOf, dateTimeOf, deptName, fullName, staffName, tokenLabel, activeAdmission, careStatus } from '@/data/receptionActions';
 import { fmtDate } from '@/data/actions';
-import { PageHeader, Panel, Tabs, useMounted } from '@/features/admin/ui';
+import { todayStr } from '@/data/slots';
+import { Panel, Tabs, useMounted } from '@/features/admin/ui';
+import { openDataUrl } from '@/features/reception/parts';
 import PatientForm from '@/features/reception/PatientForm';
 import { Alert, Pill, SmallBtn, Table, Td, Tr, btnGhost, btnPrimary } from '@/features/reception/parts';
 
@@ -69,7 +71,7 @@ export default function PatientProfilePage() {
   );
   const docsTab = (
     <Panel title={`${docs.length} document${docs.length === 1 ? '' : 's'}`} actions={<Link href={`/front-office/documents?patient=${p.id}`} className="text-xs text-blue-400">Manage documents</Link>}>
-      <Table head={['Type', 'Title', 'File', 'Verified']} empty="No documents uploaded.">{docs.map((d) => <Tr key={d.id}><Td>{d.docType}</Td><Td>{d.title}</Td><Td>{d.fileName}</Td><Td>{d.verified || 'No'}</Td></Tr>)}</Table>
+      <Table head={['Type', 'Title', 'File', 'Verified', '']} empty="No documents uploaded.">{docs.map((d) => <Tr key={d.id}><Td>{d.docType}</Td><Td>{d.title}</Td><Td>{d.fileName}</Td><Td>{d.verified || 'No'}</Td><Td>{d.fileData ? <button type="button" className="text-blue-400 text-xs underline" onClick={() => openDataUrl(d.fileData)}>View</button> : <span className="text-xs text-gray-600">name only</span>}</Td></Tr>)}</Table>
     </Panel>
   );
   const admTab = (
@@ -85,25 +87,70 @@ export default function PatientProfilePage() {
     </Panel>
   );
 
+  const upcoming = visits.filter((a) => ['Booked', 'Checked-in', 'In consultation'].includes(a.status) && a.date >= todayStr()).reverse();
+  const history = visits.filter((a) => !upcoming.includes(a));
+  const cs = careStatus(db, p);
+
   return (
     <div className="space-y-6">
-      <PageHeader icon={Pencil} step="Step 5 · Create patient profile" title={fullName(p)} description={`${p.uhid} · MRN ${p.mrn} · ${ageOf(p.dob)} / ${p.gender}${p.bloodGroup ? ` · ${p.bloodGroup}` : ''} · ${p.phone}`} />
-      <div className="flex flex-wrap items-center gap-3">
-        <Pill value={p.status || 'Active'} /><span className="text-xs text-gray-400">{p.patientType}{p.isVip === 'Yes' ? ' · VIP' : ''}</span>
-        {adm && <Alert kind="info">Admitted in {adm.wardName}, bed {adm.bedNumber} under {staffName(db, adm.doctorId)}</Alert>}
-        <div className="ml-auto flex flex-wrap gap-2">
-          <Link href={`/front-office/appointments?patient=${p.id}`} className={btnPrimary} data-testid="profile-book"><CalendarCheck size={16} /> Book appointment</Link>
-          <button type="button" onClick={() => setEditing(true)} className={btnGhost} data-testid="profile-edit"><Pencil size={16} /> Edit</button>
-          <button type="button" onClick={toggleStatus} className={btnGhost}>{inactive ? 'Mark Active' : 'Mark Inactive'}</button>
-          <button type="button" onClick={del} className="flex items-center gap-2 px-4 py-2 bg-red-500/10 border border-red-500/30 rounded-lg text-sm text-red-500 hover:bg-red-500/20" data-testid="profile-delete"><Trash2 size={16} /> Delete</button>
-        </div>
+      <div className="flex items-center gap-3">
+        <Link href="/front-office/search" className="w-10 h-10 rounded-xl bg-dark-secondary border border-gray-800 flex items-center justify-center text-white" aria-label="Back to patient list"><ArrowLeft size={18} /></Link>
+        <div><p className="text-xs text-gray-500">Back to patient list</p><h1 className="text-2xl font-semibold text-white leading-tight">Patient Details</h1></div>
       </div>
-      {msg && <Alert kind={msg.k}>{msg.t}</Alert>}
-      <Tabs tabs={[{ id: 'overview', label: 'Overview', node: overview }, { id: 'visits', label: `Visits (${visits.length})`, node: visitsTab }, { id: 'docs', label: `Documents (${docs.length})`, node: docsTab }, { id: 'adm', label: `Admissions (${adms.length})`, node: admTab }, { id: 'fb', label: `Feedback (${fbs.length})`, node: fbTab }]} />
+      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_340px] gap-6">
+        <div className="space-y-6 min-w-0">
+          <section className="bg-dark-secondary border border-gray-800 rounded-2xl p-5 flex flex-wrap items-center gap-4">
+            {p.photo
+              ? <img src={p.photo} alt="" className="w-20 h-20 rounded-2xl object-cover" data-testid="profile-photo" />
+              : <span className="w-20 h-20 rounded-2xl bg-[#a5f0ec] text-[#0e4f55] text-2xl font-semibold flex items-center justify-center">{[p.firstName, p.lastName].map((n: string) => n?.[0]).join('').toUpperCase()}</span>}
+            <div className="min-w-0">
+              <div className="flex flex-wrap items-center gap-2"><h2 className="text-2xl font-semibold text-[#1f3a5f]">{fullName(p)}</h2><Pill value={p.status || 'Active'} />{p.isVip === 'Yes' && <Pill value="Upcoming" label="VIP" />}</div>
+              <p className="text-sm text-gray-500 mt-1">Patient ID: <b className="text-white">{p.uhid}</b> · MRN {p.mrn} · {ageOf(p.dob)} / {p.gender}{p.bloodGroup ? ` · ${p.bloodGroup}` : ''}</p>
+              <p className="text-sm mt-2 flex flex-wrap items-center gap-2"><span className="text-gray-500">Status:</span><span data-testid="care-status"><Pill value={cs.value} /></span>{cs.detail && <span className="text-xs text-gray-500">{cs.detail}</span>}<span className="text-xs text-gray-500">{p.patientType}</span></p>
+            </div>
+            <div className="ml-auto flex flex-wrap gap-2">
+              <Link href={`/front-office/appointments?patient=${p.id}`} className={btnPrimary} data-testid="profile-book"><CalendarCheck size={16} /> Book appointment</Link>
+              <button type="button" onClick={() => setEditing(true)} className={btnGhost} data-testid="profile-edit"><Pencil size={16} /> Edit data</button>
+              <button type="button" onClick={toggleStatus} className={btnGhost}>{inactive ? 'Mark Active' : 'Mark Inactive'}</button>
+              <button type="button" onClick={del} className="flex items-center gap-2 px-4 py-2 bg-red-500/10 border border-red-500/30 rounded-xl text-sm text-red-500 hover:bg-red-500/20" data-testid="profile-delete"><Trash2 size={16} /> Delete</button>
+            </div>
+          </section>
+          {adm && <Alert kind="info">Admitted in {adm.wardName}, bed {adm.bedNumber} under {staffName(db, adm.doctorId)}</Alert>}
+          {msg && <Alert kind={msg.k}>{msg.t}</Alert>}
+          <Tabs tabs={[{ id: 'overview', label: 'Overview', node: overview }, { id: 'visits', label: `Visits (${visits.length})`, node: visitsTab }, { id: 'docs', label: `Documents (${docs.length})`, node: docsTab }, { id: 'adm', label: `Admissions (${adms.length})`, node: admTab }, { id: 'fb', label: `Feedback (${fbs.length})`, node: fbTab }]} />
+        </div>
+
+        <aside className="space-y-6">
+          <section className="rounded-2xl p-5 text-white bg-[#1f3a5f] relative overflow-hidden" data-testid="member-card">
+            <p className="text-sm font-semibold flex items-center gap-2 !text-white"><span className="w-6 h-6 rounded-md bg-[#a5f0ec] inline-block" />{db.hospitalProfile[0]?.name || 'Hospital'}</p>
+            <p className="mt-6 inline-block px-3 py-1 bg-black/20 text-[#a5f0ec] italic font-bold tracking-wide !text-[#a5f0ec]">{p.isVip === 'Yes' ? 'VIP PATIENT' : p.hasInsurance === 'Yes' ? 'INSURED PATIENT' : 'PATIENT'}</p>
+            <div className="flex items-end justify-between mt-8 text-xs !text-white"><span className="!text-white">{fullName(p)} | {p.uhid}</span><span className="!text-white">{p.policyValidTill ? `Valid till ${fmtDate(p.policyValidTill)}` : p.mrn}</span></div>
+          </section>
+          <section className="bg-dark-secondary border border-gray-800 rounded-2xl p-5">
+            <div className="flex items-center justify-between mb-3"><h2 className="text-base font-semibold text-white">Health reports</h2><Link href={`/front-office/documents?patient=${p.id}`} className="text-xs text-blue-400">Manage</Link></div>
+            <ul className="space-y-2">{docs.slice(0, 5).map((d) => (
+              <li key={d.id} className="flex items-center gap-3 p-3 rounded-xl bg-[#f4f6f7]">
+                <span className="w-9 h-9 rounded-lg bg-[#a5f0ec] text-[#0e4f55] flex items-center justify-center shrink-0"><FileText size={16} /></span>
+                <div className="min-w-0 flex-1"><p className="text-sm text-white truncate">{d.title || d.fileName}</p><p className="text-xs text-gray-500">{d.docType}{d.fileSize ? ` · ${Math.max(1, Math.round(Number(d.fileSize) / 1024))} KB` : ''}</p></div>
+                {d.fileData ? <button type="button" onClick={() => openDataUrl(d.fileData)} className="text-gray-500 hover:text-white" aria-label="Open"><ChevronRight size={16} /></button> : null}
+              </li>))}{!docs.length && <li className="text-sm text-gray-500">No documents uploaded.</li>}</ul>
+          </section>
+          <section className="bg-dark-secondary border border-gray-800 rounded-2xl p-5">
+            <h2 className="text-base font-semibold text-white mb-3">Appointment</h2>
+            <p className="text-sm font-medium text-gray-500 mb-2">Upcoming</p>
+            <ul className="space-y-2 mb-4">{upcoming.slice(0, 3).map((a) => (
+              <li key={a.id} className="p-3 rounded-xl border border-gray-800"><div className="flex items-center justify-between"><span className="text-xs text-[#1f3a5f] font-medium">{a.reason || a.visitType}</span><Pill value={a.status} /></div>
+                <p className="text-sm font-semibold text-white mt-1">{staffName(db, a.doctorId)}</p><p className="text-xs text-gray-500 mt-1">{fmtDate(a.date)} · {a.time}</p></li>))}{!upcoming.length && <li className="text-sm text-gray-500">No upcoming appointment.</li>}</ul>
+            <p className="text-sm font-medium text-gray-500 mb-2">History</p>
+            <ul className="space-y-2">{history.slice(0, 3).map((a) => (
+              <li key={a.id} className="p-3 rounded-xl border border-gray-800"><div className="flex items-center justify-between"><span className="text-xs text-[#1f3a5f] font-medium">{a.reason || a.visitType}</span><Pill value={a.status} /></div>
+                <p className="text-sm font-semibold text-white mt-1">{staffName(db, a.doctorId)}</p><p className="text-xs text-gray-500 mt-1">{fmtDate(a.date)} · {a.time}</p></li>))}{!history.length && <li className="text-sm text-gray-500">No past visits.</li>}</ul>
+          </section>
+        </aside>
+      </div>
       <Modal isOpen={editing} onClose={() => setEditing(false)} title={`Edit ${fullName(p)}`} size="5xl">
         <PatientForm initial={p} submitLabel="Save changes" onSubmit={save} onCancel={() => setEditing(false)} />
       </Modal>
     </div>
   );
 }
-void SmallBtn;

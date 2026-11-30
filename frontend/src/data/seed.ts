@@ -257,9 +257,9 @@ export function buildReceptionSeed(base: Db): Pick<Db, 'receptionSettings' | 'pa
     row('enq-5', { name: 'Neha Bhosale', phone: '9876500010', enquiryType: 'Appointment', source: 'Phone', message: 'Booked a general medicine visit.', status: 'Converted', patientId: 'pat-10', handledBy: '' }),
   ];
   const patientDocuments = [
-    row('doc-1', { patientId: 'pat-1', docType: 'ID proof', title: 'Aadhaar card', fileName: 'aadhaar-rahul.pdf', fileSize: 182000, notes: '', verified: 'Yes' }),
-    row('doc-2', { patientId: 'pat-1', docType: 'Insurance card', title: 'Star Health card', fileName: 'star-health.jpg', fileSize: 95000, notes: '', verified: 'Yes' }),
-    row('doc-3', { patientId: 'pat-5', docType: 'Previous report', title: 'ECG report, March', fileName: 'ecg-vikas.pdf', fileSize: 240000, notes: '', verified: 'No' }),
+    row('doc-1', { patientId: 'pat-1', docType: 'Identity Proof', title: 'Aadhaar card', fileName: 'aadhaar-rahul.pdf', fileSize: 182000, notes: '', verified: 'Yes' }),
+    row('doc-2', { patientId: 'pat-1', docType: 'Insurance Card', title: 'Star Health card', fileName: 'star-health.jpg', fileSize: 95000, notes: '', verified: 'Yes' }),
+    row('doc-3', { patientId: 'pat-5', docType: 'Previous Medical Reports', title: 'ECG report, March', fileName: 'ecg-vikas.pdf', fileSize: 240000, notes: '', verified: 'No' }),
   ];
   const feedback = [
     row('fb-1', { patientId: 'pat-1', appointmentId: 'apt-1', rating: 5, category: 'Reception / registration', comments: 'Quick registration, polite staff.', followUp: 'No' }),
@@ -268,3 +268,4 @@ export function buildReceptionSeed(base: Db): Pick<Db, 'receptionSettings' | 'pa
 
   return { receptionSettings, patients, enquiries, doctorSchedules, doctorLeaves, appointments, admissions, patientDocuments, transfers: [], dischargeRegs: [], feedback };
 }
+

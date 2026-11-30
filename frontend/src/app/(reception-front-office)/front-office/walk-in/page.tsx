@@ -7,7 +7,7 @@ import { useDb, type Row } from '@/data/db';
 import { bookAppointment, deptName, fullName, patientOf, staffName, timeOf, tokenLabel } from '@/data/receptionActions';
 import { leaveOn, sessionsOn, todayStr } from '@/data/slots';
 import { PageHeader, Panel, useMounted } from '@/features/admin/ui';
-import { Alert, Field, PatientSearchBox, Pill, Table, Td, TokenSlip, Tr, btnPrimary, errMsg, inputCls } from '@/features/reception/parts';
+import { Alert, Field, PatientSearchBox, Pill, SearchSelect, Table, Td, TokenSlip, Tr, btnPrimary, errMsg, inputCls } from '@/features/reception/parts';
 
 export default function WalkInPatientPage() {
   const db = useDb();
@@ -37,8 +37,8 @@ export default function WalkInPatientPage() {
         <Panel title="1. Patient"><PatientSearchBox value={patient} onChange={setPatient} /></Panel>
         <Panel title="2. Doctor">
           <div className="grid grid-cols-2 gap-4">
-            <Field label="Department"><select value={dept} onChange={(e) => { setDept(e.target.value); setDoctor(''); }} className={inputCls}><option value="">All departments</option>{db.departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select></Field>
-            <Field label="Doctor" required><select value={doctor} onChange={(e) => setDoctor(e.target.value)} className={inputCls} data-testid="walkin-doctor"><option value="">Select doctor</option>{available.map((d) => <option key={d.id} value={d.id}>{d.name} - {deptName(db, d.departmentId)} ({waitingOf(d.id)} waiting)</option>)}</select></Field>
+            <Field label="Department"><SearchSelect value={dept} onChange={(v) => { setDept(v); setDoctor(''); }} allLabel="All departments" testId="walkin-dept" options={db.departments.map((d) => ({ value: d.id, label: d.name }))} /></Field>
+            <Field label="Doctor" required help="Only doctors with OPD today and not on leave are listed."><SearchSelect value={doctor} onChange={setDoctor} placeholder="Select doctor" testId="walkin-doctor" options={available.map((d) => ({ value: d.id, label: `${d.name} - ${deptName(db, d.departmentId)} (${waitingOf(d.id)} waiting)` }))} /></Field>
             <Field label="Reason for visit" half={false}><input value={reason} onChange={(e) => setReason(e.target.value)} className={inputCls} /></Field>
           </div>
           {available.length === 0 && <div className="mt-3"><Alert kind="warn">No doctor has OPD right now. Check Doctor Scheduling.</Alert></div>}

@@ -18,7 +18,9 @@ export const ENQUIRY_STATUS = ['New', 'In progress', 'Converted', 'Closed'];
 
 export const VISIT_TYPES = ['New', 'Follow-up', 'Walk-in', 'Emergency'];
 export const BOOKING_SOURCES = ['Counter', 'Phone', 'Online', 'Walk-in'];
-export const DOC_TYPES = ['ID proof', 'Address proof', 'Insurance card', 'Referral letter', 'Consent form', 'Previous report', 'Other'];
+export const DOC_TYPES = ['Identity Proof', 'Insurance Card', 'Previous Medical Reports', 'Previous Prescriptions', 'Lab Reports', 'Referral Letter', 'Consent Documents', 'Other Documents'];
+export const COUNTRIES = ['India', 'Nepal', 'Bangladesh', 'Sri Lanka', 'United States', 'United Kingdom', 'United Arab Emirates', 'Other'];
+export const NATIONALITIES = ['Indian', 'Nepalese', 'Bangladeshi', 'Sri Lankan', 'American', 'British', 'Emirati', 'Other'];
 export const TRANSFER_TYPES = ['Bed transfer', 'Department transfer', 'Doctor change', 'Referral to another hospital'];
 export const DISCHARGE_TYPES = ['Normal discharge', 'Discharge against medical advice (LAMA)', 'Referred to another hospital', 'Absconded', 'Death'];
 export const FEEDBACK_CATEGORIES = ['Reception / registration', 'Doctor', 'Nursing', 'Waiting time', 'Cleanliness', 'Billing', 'Other'];

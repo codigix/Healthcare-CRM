@@ -10,7 +10,7 @@ import { addDays, FREED, todayStr } from '@/data/slots';
 import { VISIT_TYPES, BOOKING_SOURCES } from '@/data/lists';
 import { fmtDate } from '@/data/actions';
 import { PageHeader, Panel, Tabs, useMounted } from '@/features/admin/ui';
-import { Alert, Field, PatientSearchBox, Pill, SlotPicker, SmallBtn, Table, Td, TokenSlip, Tr, btnGhost, btnPrimary, doctorOptions, errMsg, inputCls } from '@/features/reception/parts';
+import { Alert, Field, PatientSearchBox, Pill, SearchSelect, SlotPicker, SmallBtn, Table, Td, TokenSlip, Tr, btnGhost, btnPrimary, doctorOptions, errMsg, inputCls } from '@/features/reception/parts';
 
 function BookingForm({ patientId, onBooked }: { patientId: string; onBooked: (a: Row) => void }) {
   const db = useDb();
@@ -43,8 +43,8 @@ function BookingForm({ patientId, onBooked }: { patientId: string; onBooked: (a:
       </Panel>
       <Panel title="2. Department and doctor">
         <div className="grid grid-cols-2 gap-4">
-          <Field label="Department" required><select value={dept} onChange={(e) => { setDept(e.target.value); setDoctor(''); setTime(''); }} className={inputCls} data-testid="dept"><option value="">All departments</option>{deptList.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select></Field>
-          <Field label="Doctor" required><select value={doctor} onChange={(e) => { setDoctor(e.target.value); setTime(''); }} className={inputCls} data-testid="doctor"><option value="">Select doctor</option>{doctors.map((d) => <option key={d.id} value={d.id}>{d.name} - {deptName(db, d.departmentId)}{Number(d.consultationFee) ? ` (Rs. ${d.consultationFee})` : ''}</option>)}</select></Field>
+          <Field label="Department" help="Optional. Leave on All departments to search every doctor."><SearchSelect value={dept} onChange={(v) => { setDept(v); setDoctor(''); setTime(''); }} allLabel="All departments" testId="dept" options={deptList.map((d) => ({ value: d.id, label: d.name }))} /></Field>
+          <Field label="Doctor" required help={`${doctors.length} doctor${doctors.length === 1 ? '' : 's'} available${dept ? ' in this department' : ''}. Type a name to search.`}><SearchSelect value={doctor} onChange={(v) => { setDoctor(v); setTime(''); const d = db.staff.find((s) => s.id === v); if (d && !dept) setDept(d.departmentId); }} placeholder="Select doctor" testId="doctor" options={doctors.map((d) => ({ value: d.id, label: `${d.name} - ${deptName(db, d.departmentId)}${Number(d.consultationFee) ? ` (Rs. ${d.consultationFee})` : ''}` }))} /></Field>
         </div>
       </Panel>
       <Panel title="3. Date and time">
@@ -85,7 +85,7 @@ function AppointmentList({ onSlip }: { onSlip: (a: Row) => void }) {
       <div className="flex flex-wrap gap-3">
         <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search patient, UHID or token" className={`${inputCls} !w-64`} data-testid="appt-search" />
         <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={`${inputCls} !w-auto`} />
-        <select value={doctor} onChange={(e) => setDoctor(e.target.value)} className={`${inputCls} !w-auto`}><option value="">All doctors</option>{doctorOptions(db).map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select>
+        <SearchSelect className="w-56" value={doctor} onChange={setDoctor} allLabel="All doctors" testId="appt-doctor-filter" options={doctorOptions(db).map((d) => ({ value: d.id, label: d.name }))} />
         <select value={status} onChange={(e) => setStatus(e.target.value)} className={`${inputCls} !w-auto`}><option value="">All statuses</option>{['Booked', 'Checked-in', 'In consultation', 'Completed', 'Cancelled', 'No-show'].map((s) => <option key={s}>{s}</option>)}</select>
         {(date || doctor || status || q) && <button type="button" className={btnGhost} onClick={() => { setDate(''); setDoctor(''); setStatus(''); setQ(''); }}>Clear</button>}
       </div>

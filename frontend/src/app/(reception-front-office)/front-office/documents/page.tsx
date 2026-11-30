@@ -43,9 +43,10 @@ function Inner() {
       <PageHeader icon={FileText} step="Patient documents" title="Patient Documents" description="ID proofs, insurance cards, referral letters and consent forms collected at the desk." />
       {patient && <Alert kind="info">Showing the documents of one patient. Clear the patient filter to see everyone's.</Alert>}
       <AdminCrud embedded collection="patientDocuments" title="Documents" singular="Document" icon={FileText} {...def} addLabel="Add document" initialFilters={patient ? { 0: patient } : undefined}
-        defaults={() => ({ patientId: patient, verified: 'No', docType: 'ID proof' })} description="Choose a file, say what it is, and mark it verified once the original has been seen."
+        defaults={() => ({ patientId: patient, verified: 'No', docType: 'Identity Proof' })} description="Choose a file, say what it is, and mark it verified once the original has been seen."
         rowActions={(r, _db, notify) => (r.verified === 'Yes' ? null : <SmallBtn tone="green" onClick={() => { try { update('patientDocuments', r.id, { verified: 'Yes' }); notify('ok', 'Document marked as verified'); } catch (e) { notify('err', e instanceof DbError ? e.message : 'Could not update'); } }}>Verify</SmallBtn>)} />
     </div>
   );
 }
 export default function PatientDocumentsPage() { return <Suspense fallback={<div className="py-16 text-center text-sm text-gray-400">Loading...</div>}><Inner /></Suspense>; }
+

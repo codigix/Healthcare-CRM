@@ -800,3 +800,85 @@ body:not(.light) .rdt_TableCol {
   border-color: var(--dark-tertiary) !important;
 }
 body:not(.light) .rdt_TableRow:hover { background-color: var(--dark-tertiary) !important; }
+
+/* ==========================================================================
+   WellNest skin (light theme): soft teal + navy, white rounded cards, pill tabs
+   and pill status badges. Every page uses the shared classes below, so this one
+   block restyles the whole ERP without touching page code.
+   ========================================================================== */
+body.light {
+  --wn-navy: #1f3a5f; --wn-navy-dark: #17304f; --wn-teal: #a5f0ec; --wn-teal-ink: #0e4f55; --wn-ink: #1b2b4a; --wn-muted: #7b8794; --wn-line: #e4e9ec; --wn-soft: #f4f6f7;
+  --accent: #1f3a5f; --accent-dark: #17304f;
+  background-color: #f9fbfb; color: var(--wn-ink);
+}
+body.light .bg-dark-primary { background-color: #f9fbfb; }
+body.light .sidebar { background-color: var(--wn-soft); border-right: 0; }
+body.light .topbar { background-color: transparent; border-bottom: 0; }
+body.light .topbar .text-lg { color: var(--wn-ink); }
+
+/* menu: teal pill for the active item, quiet icons */
+body.light .sidebar .bg-accent\/10,
+body.light .sidebar a.bg-accent,
+body.light .sidebar a[aria-current="page"] { background-color: var(--wn-teal) !important; color: var(--wn-teal-ink) !important; border-radius: 9999px; font-weight: 600; }
+body.light .sidebar span.bg-accent { background-color: transparent !important; color: var(--wn-teal-ink) !important; }
+body.light .sidebar .bg-dark-tertiary\/60 { background-color: transparent; }
+body.light .sidebar a, body.light .sidebar button { border-radius: 9999px; }
+body.light .sidebar .text-gray-300, body.light .sidebar .text-gray-400 { color: #6b7785; }
+body.light .sidebar .border-dark-tertiary { border-color: #dfe5e8; }
+body.light .sidebar .text-accent { color: var(--wn-teal-ink); }
+body.light .sidebar .absolute.bg-accent { display: none; }
+
+/* cards */
+body.light .bg-dark-secondary { background-color: #fff; }
+body.light .bg-dark-secondary.rounded-lg, body.light .bg-dark-secondary.rounded, body.light section.bg-dark-secondary, body.light .card { border-radius: 18px; }
+body.light .border-gray-800, body.light .border-gray-700, body.light .border-dark-tertiary { border-color: var(--wn-line); }
+body.light .bg-dark-secondary.border { box-shadow: 0 1px 2px rgba(31, 58, 95, 0.04); }
+body.light h1, body.light h2, body.light .text-white { color: var(--wn-ink); }
+body.light .text-gray-400, body.light .text-gray-300, body.light .text-gray-500 { color: var(--wn-muted); }
+
+/* buttons */
+body.light .bg-blue-600 { background-color: var(--wn-navy); color: #fff; border-radius: 12px; }
+body.light .bg-blue-600:hover, body.light .hover\:bg-blue-700:hover { background-color: var(--wn-navy-dark); }
+body.light .bg-dark-tertiary.border { background-color: #fff; }
+body.light button.bg-dark-tertiary, body.light a.bg-dark-tertiary { background-color: var(--wn-soft); border-radius: 12px; }
+body.light .text-blue-500, body.light .text-blue-400 { color: #1b8a8f; }
+body.light h1 .text-blue-500 { color: var(--wn-navy); }
+
+/* inputs */
+body.light input, body.light select, body.light textarea { background-color: var(--wn-soft); border: 1px solid var(--wn-line); border-radius: 12px; color: var(--wn-ink); }
+body.light input:focus, body.light select:focus, body.light textarea:focus { outline: none; border-color: #5fd6d0; box-shadow: 0 0 0 3px rgba(165, 240, 236, 0.45); }
+body.light input[type="checkbox"], body.light input[type="radio"] { accent-color: var(--wn-navy); }
+
+/* tables */
+body.light table { border-collapse: separate; border-spacing: 0; }
+body.light thead { background-color: var(--wn-soft); }
+body.light th { color: #6b7785; font-weight: 500; text-transform: none; letter-spacing: 0; font-size: 0.8rem; }
+body.light thead th:first-child { border-top-left-radius: 12px; border-bottom-left-radius: 12px; }
+body.light thead th:last-child { border-top-right-radius: 12px; border-bottom-right-radius: 12px; }
+body.light tbody tr { border-color: var(--wn-line); }
+body.light tbody tr:hover { background-color: #f4fbfb; }
+body.light tbody td { color: var(--wn-ink); }
+
+/* status pills */
+body.light .pill { border-color: transparent; border-radius: 8px; padding: 3px 10px; font-weight: 500; }
+body.light .pill.text-emerald-500, body.light .pill.text-emerald-400 { background-color: var(--wn-teal); color: var(--wn-teal-ink); }
+body.light .pill.text-red-500, body.light .pill.text-red-400 { background-color: #ffdadd; color: #c2323f; }
+body.light .pill.text-amber-500, body.light .pill.text-amber-400 { background-color: #ffeccb; color: #8a5a00; }
+body.light .pill.text-blue-400, body.light .pill.text-blue-500 { background-color: #dbe7f7; color: var(--wn-navy); }
+body.light .pill.text-indigo-400 { background-color: #e3e0fb; color: #3b3a8a; }
+body.light .pill.text-gray-400 { background-color: #dfe3e6; color: #3a4350; }
+
+/* alerts */
+body.light [role="status"].bg-blue-500\/10, body.light [role="alert"].bg-red-500\/10 { border-radius: 14px; }
+body.light .bg-blue-500\/10 { background-color: #e8f7f7; }
+body.light .border-blue-500\/30 { border-color: #bfeeed; }
+
+/* modal */
+body.light [role="dialog"] { border-radius: 22px; }
+
+/* scrollbar */
+body.light ::-webkit-scrollbar-thumb { background: #cfd8dc; border-radius: 8px; }
+body.light .bg-blue-600, body.light .bg-blue-600 *, body.light .wn-tab-on { color: #fff !important; }
+body.light .wn-tab-on { background-color: var(--wn-navy) !important; }
+body.light [class*="bg-red-7"], body.light [class*="bg-red-8"], body.light [class*="bg-red-6"] { color: #fff !important; }
+body.light .pill.text-emerald-500.bg-emerald-500\/10 { background-color: #e0faf8; }

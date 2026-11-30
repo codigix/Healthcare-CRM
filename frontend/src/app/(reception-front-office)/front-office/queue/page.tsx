@@ -6,7 +6,7 @@ import { useDb, type Row } from '@/data/db';
 import { callPatient, checkIn, deptName, fullName, markNoShow, minutesSince, patientOf, queueOrder, skipToken, staffName, timeOf, tokenLabel } from '@/data/receptionActions';
 import { todayStr } from '@/data/slots';
 import { PageHeader, Panel, Tile, useMounted } from '@/features/admin/ui';
-import { Alert, CompleteVisitModal, Pill, SmallBtn, Table, Td, Tr, doctorOptions, errMsg, inputCls } from '@/features/reception/parts';
+import { Alert, CompleteVisitModal, Pill, SearchSelect, SmallBtn, Table, Td, Tr, doctorOptions, errMsg, inputCls } from '@/features/reception/parts';
 
 const GROUPS = [['waiting', 'Waiting room'], ['expected', 'Not arrived yet'], ['done', 'Finished'], ['all', 'All today']] as const;
 
@@ -37,7 +37,7 @@ export default function OpdQueuePage() {
       <div className="flex flex-wrap gap-3 items-center">
         <div className="flex border border-gray-700 rounded-lg overflow-hidden">{GROUPS.map(([k, label]) => <button key={k} type="button" data-group={k} onClick={() => setGroup(k)} className={`px-4 py-2 text-sm ${group === k ? 'bg-blue-600 text-white' : 'text-gray-300 hover:bg-gray-800'}`}>{label} ({count(k)})</button>)}</div>
         <select value={dept} onChange={(e) => { setDept(e.target.value); setDoctor(''); }} className={`${inputCls} !w-auto`}><option value="">All departments</option>{db.departments.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select>
-        <select value={doctor} onChange={(e) => setDoctor(e.target.value)} className={`${inputCls} !w-auto`}><option value="">All doctors</option>{doctorOptions(db, dept).map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select>
+        <SearchSelect className="w-56" value={doctor} onChange={setDoctor} allLabel="All doctors" testId="queue-doctor" options={doctorOptions(db, dept).map((d) => ({ value: d.id, label: d.name }))} />
       </div>
       {msg && <Alert kind={msg.k}>{msg.t}</Alert>}
       <Panel title={GROUPS.find((g) => g[0] === group)![1]}>

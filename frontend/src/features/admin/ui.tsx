@@ -19,10 +19,10 @@ export function Tabs({ tabs }: { tabs: TabDef[] }) {
   const current = tabs.find((t) => t.id === active) || tabs[0];
   return (
     <div className="space-y-4">
-      <div className="flex gap-1 border-b border-gray-700/60" role="tablist">
+      <div className="inline-flex max-w-full overflow-x-auto gap-1 p-1 rounded-2xl bg-gray-500/10" role="tablist">
         {tabs.map((t) => (
           <button key={t.id} role="tab" aria-selected={t.id === active} onClick={() => setActive(t.id)}
-            className={`px-4 py-2 text-sm font-medium border-b-2 -mb-px transition-colors ${t.id === active ? 'border-blue-500 text-blue-500' : 'border-transparent text-gray-400 hover:text-gray-200'}`}>
+            className={`px-4 py-2 text-sm font-medium rounded-xl whitespace-nowrap transition-colors ${t.id === active ? 'wn-tab-on bg-[#1f3a5f] text-white shadow-sm' : 'text-gray-400 hover:text-gray-200'}`}>
             {t.label}
           </button>
         ))}
@@ -34,11 +34,11 @@ export function Tabs({ tabs }: { tabs: TabDef[] }) {
 
 export function Panel({ title, actions, children }: { title: string; actions?: React.ReactNode; children: React.ReactNode }) {
   return (
-    <section className="bg-dark-secondary border border-gray-800 rounded-lg">
-      <div className="flex items-center justify-between gap-3 px-5 py-3 border-b border-gray-800">
-        <h2 className="text-sm font-semibold text-white">{title}</h2>{actions}
+    <section className="bg-dark-secondary border border-gray-800 rounded-2xl">
+      <div className="flex items-center justify-between gap-3 px-6 pt-5 pb-1">
+        <h2 className="text-base font-semibold text-white">{title}</h2>{actions}
       </div>
-      <div className="p-5">{children}</div>
+      <div className="px-6 pb-6 pt-4">{children}</div>
     </section>
   );
 }
@@ -61,9 +61,9 @@ export function useMounted() {
 }
 
 export const Tile = ({ label, value, color = 'text-blue-400', note }: { label: string; value: React.ReactNode; color?: string; note?: string }) => (
-  <div className="bg-dark-secondary rounded p-4 border border-gray-800">
+  <div className="bg-dark-secondary rounded-2xl px-5 py-4 border border-gray-800">
     <p className="text-sm text-gray-400 font-medium">{label}</p>
-    <p className={`text-2xl font-bold mt-2 ${color}`}>{value}</p>
+    <p className={`text-3xl font-semibold mt-2 ${color}`}>{value}</p>
     {note && <p className="text-xs text-gray-500 mt-1">{note}</p>}
   </div>
 );
