@@ -71,7 +71,7 @@ export default function PatientProfilePage() {
   );
   const docsTab = (
     <Panel title={`${docs.length} document${docs.length === 1 ? '' : 's'}`} actions={<Link href={`/front-office/documents?patient=${p.id}`} className="text-xs text-blue-400">Manage documents</Link>}>
-      <Table head={['Type', 'Title', 'File', 'Verified', '']} empty="No documents uploaded.">{docs.map((d) => <Tr key={d.id}><Td>{d.docType}</Td><Td>{d.title}</Td><Td>{d.fileName}</Td><Td>{d.verified || 'No'}</Td><Td>{d.fileData ? <button type="button" className="text-blue-400 text-xs underline" onClick={() => openDataUrl(d.fileData)}>View</button> : <span className="text-xs text-gray-600">name only</span>}</Td></Tr>)}</Table>
+      <Table head={['Type', 'Title', 'File', 'Verified', '']} empty="No documents uploaded.">{docs.map((d) => <Tr key={d.id}><Td>{d.docType}</Td><Td>{d.title}</Td><Td>{d.fileData && String(d.fileData).startsWith('data:image') ? <button type="button" onClick={() => openDataUrl(d.fileData)} className="flex items-center gap-2 text-left" data-testid="doc-thumb"><img src={d.fileData} alt="" className="w-10 h-10 rounded-lg object-cover border border-gray-700" />{d.fileName}</button> : d.fileName}</Td><Td>{d.verified || 'No'}</Td><Td>{d.fileData ? <button type="button" className="text-blue-400 text-xs underline" onClick={() => openDataUrl(d.fileData)}>View</button> : <span className="text-xs text-gray-600">name only</span>}</Td></Tr>)}</Table>
     </Panel>
   );
   const admTab = (
@@ -130,7 +130,7 @@ export default function PatientProfilePage() {
             <div className="flex items-center justify-between mb-3"><h2 className="text-base font-semibold text-white">Health reports</h2><Link href={`/front-office/documents?patient=${p.id}`} className="text-xs text-blue-400">Manage</Link></div>
             <ul className="space-y-2">{docs.slice(0, 5).map((d) => (
               <li key={d.id} className="flex items-center gap-3 p-3 rounded-xl bg-[#f4f6f7]">
-                <span className="w-9 h-9 rounded-lg bg-[#a5f0ec] text-[#0e4f55] flex items-center justify-center shrink-0"><FileText size={16} /></span>
+                {d.fileData && String(d.fileData).startsWith('data:image') ? <img src={d.fileData} alt="" className="w-9 h-9 rounded-lg object-cover shrink-0" /> : <span className="w-9 h-9 rounded-lg bg-[#a5f0ec] text-[#0e4f55] flex items-center justify-center shrink-0"><FileText size={16} /></span>}
                 <div className="min-w-0 flex-1"><p className="text-sm text-white truncate">{d.title || d.fileName}</p><p className="text-xs text-gray-500">{d.docType}{d.fileSize ? ` · ${Math.max(1, Math.round(Number(d.fileSize) / 1024))} KB` : ''}</p></div>
                 {d.fileData ? <button type="button" onClick={() => openDataUrl(d.fileData)} className="text-gray-500 hover:text-white" aria-label="Open"><ChevronRight size={16} /></button> : null}
               </li>))}{!docs.length && <li className="text-sm text-gray-500">No documents uploaded.</li>}</ul>

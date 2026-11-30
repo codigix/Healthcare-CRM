@@ -273,12 +273,17 @@ export default function AdminCrud(p: AdminCrudProps) {
                   </select>
                 ) : f.type === 'file' ? (
                   <div>
-                    <input type="file" onChange={(e) => {
+                    <input type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" data-testid="file-input" onChange={(e) => {
                       const file = e.target.files?.[0]; if (!file) return;
-                      if (file.size > 5 * 1024 * 1024) { setFormError('This file is larger than 5 MB.'); e.target.value = ''; return; }
-                      setFormError(''); setForm({ ...form, [f.name]: file.name, fileSize: file.size });
+                      if (!['application/pdf', 'image/jpeg', 'image/png'].includes(file.type)) { setFormError('Only PDF, JPG or PNG files are allowed.'); e.target.value = ''; return; }
+                      if (file.size > 1024 * 1024) { setFormError('This file is larger than 1 MB. Browser storage is limited, so choose a smaller file.'); e.target.value = ''; return; }
+                      const reader = new FileReader();
+                      reader.onload = () => { setFormError(''); setForm((cur) => ({ ...cur, [f.name]: file.name, fileSize: file.size, fileType: file.type, fileData: String(reader.result) })); };
+                      reader.onerror = () => setFormError('The file could not be read. Try again.');
+                      reader.readAsDataURL(file);
                     }} className={inputCls} />
                     {form[f.name] && <span className="block text-xs text-gray-400 mt-1">Selected: {form[f.name]}{form.fileSize ? ` (${Math.max(1, Math.round(Number(form.fileSize) / 1024))} KB)` : ''}</span>}
+                    {form.fileData && String(form.fileData).startsWith('data:image') && <img src={form.fileData} alt="Preview" className="mt-2 h-24 rounded-lg border border-gray-700 object-cover" data-testid="file-preview" />}
                   </div>
                 ) : f.type === 'textarea' ? (
                   <textarea rows={3} value={form[f.name] ?? ''} placeholder={f.placeholder} onChange={(e) => setForm({ ...form, [f.name]: e.target.value })} className={inputCls} />

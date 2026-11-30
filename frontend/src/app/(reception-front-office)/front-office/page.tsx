@@ -97,13 +97,12 @@ export default function ReceptionDashboard() {
   const steps = [
     { n: 1, icon: Search, title: 'Check existing / new patient', metric: `${s.patients} patients`, note: 'Search before registering', href: `${B}/search` },
     { n: 2, icon: UserPlus, title: 'Patient Registration', metric: `${s.registeredToday} today`, note: 'New registrations', href: `${B}/registration` },
-    { n: 3, icon: Fingerprint, title: 'Generate unique UHID', metric: previewUhid(db), note: 'Next UHID', href: `${B}/uhid` },
-    { n: 4, icon: FileText, title: 'Create patient profile', metric: `${s.patients} profiles`, note: 'Profile, documents, history', href: `${B}/profile` },
-    { n: 5, icon: Stethoscope, title: 'Select department & doctor', metric: `${onDuty.filter((x) => x.sessions.length && !x.leave).length} on duty`, note: 'Doctor scheduling', href: `${B}/scheduling` },
-    { n: 6, icon: CalendarCheck, title: 'Book appointment', metric: `${s.appointments} today`, note: `${s.expected} still to arrive`, href: `${B}/appointments` },
-    { n: 7, icon: Ticket, title: 'Generate token', metric: `${s.tokens} issued`, note: 'Token management', href: `${B}/tokens` },
-    { n: 8, icon: ListOrdered, title: 'Send patient to OPD', metric: `${s.waiting} waiting`, note: `${s.inConsultation} with doctor`, href: `${B}/queue` },
-    { n: 9, icon: HeartHandshake, title: 'Follow-up / feedback', metric: `${s.followUpsDue} due`, note: `Rating ${s.feedbackAvg}`, href: `${B}/follow-up` },
+    { n: 3, icon: FileText, title: 'Create patient profile', metric: `${s.patients} profiles`, note: 'Profile, documents, history', href: `${B}/profile` },
+    { n: 4, icon: Stethoscope, title: 'Select department & doctor', metric: `${onDuty.filter((x) => x.sessions.length && !x.leave).length} on duty`, note: 'Doctor scheduling', href: `${B}/scheduling` },
+    { n: 5, icon: CalendarCheck, title: 'Book appointment', metric: `${s.appointments} today`, note: `${s.expected} still to arrive`, href: `${B}/appointments` },
+    { n: 6, icon: Ticket, title: 'Generate token', metric: `${s.tokens} issued`, note: 'Token management', href: `${B}/tokens` },
+    { n: 7, icon: ListOrdered, title: 'Send patient to OPD', metric: `${s.waiting} waiting`, note: `${s.inConsultation} with doctor`, href: `${B}/queue` },
+    { n: 8, icon: HeartHandshake, title: 'Follow-up / feedback', metric: `${s.followUpsDue} due`, note: `Rating ${s.feedbackAvg}`, href: `${B}/follow-up` },
   ];
 
   return (
@@ -115,7 +114,6 @@ export default function ReceptionDashboard() {
           <div className="flex flex-wrap gap-2">
             <Link href={`${B}/registration`} className="flex items-center gap-2 px-4 py-2 bg-blue-600 text-white rounded-xl text-sm font-medium"><UserPlus size={16} />Register patient</Link>
             <Link href={`${B}/appointments`} className="flex items-center gap-2 px-4 py-2 bg-dark-secondary border border-gray-700 rounded-xl text-sm text-white"><CalendarCheck size={16} />Add appointment</Link>
-            <Link href={`${B}/walk-in`} className="flex items-center gap-2 px-4 py-2 bg-dark-secondary border border-gray-700 rounded-xl text-sm text-white"><Footprints size={16} />Walk-in</Link>
           </div>
         </div>
 

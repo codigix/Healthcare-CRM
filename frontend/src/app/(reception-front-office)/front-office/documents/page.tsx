@@ -9,21 +9,21 @@ import { fullName } from '@/data/receptionActions';
 import { DOC_TYPES } from '@/data/lists';
 import { fmtDate } from '@/data/actions';
 import { PageHeader } from '@/features/admin/ui';
-import { Alert, Pill, SmallBtn } from '@/features/reception/parts';
+import { Alert, Pill, SmallBtn, openDataUrl } from '@/features/reception/parts';
 
 const patientOpt = { col: 'patients' as const, label: (r: any) => `${fullName(r)} (${r.uhid})` };
 const patientCol = (r: any, db: any) => { const p = db.patients.find((x: any) => x.id === r.patientId); return p ? `${fullName(p)} (${p.uhid})` : ''; };
 
 const def: Pick<AdminCrudProps, 'columns' | 'fields' | 'stats' | 'filters'> = {
   columns: [
-    { header: 'Patient', value: patientCol }, { header: 'Type', key: 'docType' }, { header: 'Title', key: 'title' }, { header: 'File', key: 'fileName' },
+    { header: 'Patient', value: patientCol }, { header: 'Type', key: 'docType' }, { header: 'Title', key: 'title' }, { header: 'File', key: 'fileName', render: (r) => (r.fileData ? (r.fileData.startsWith('data:image') ? <button type="button" onClick={() => openDataUrl(r.fileData)} className="flex items-center gap-2 text-blue-400 underline text-left"><img src={r.fileData} alt="" className="w-9 h-9 rounded object-cover" />{r.fileName}</button> : <button type="button" onClick={() => openDataUrl(r.fileData)} className="text-blue-400 underline text-left">{r.fileName}</button>) : <span>{r.fileName}</span>) },
     { header: 'Size', value: (r) => (r.fileSize ? `${Math.max(1, Math.round(Number(r.fileSize) / 1024))} KB` : '') }, { header: 'Added', value: (r) => fmtDate(r.createdAt) },
     { header: 'Verified', key: 'verified', render: (r) => <Pill value={r.verified === 'Yes' ? 'Cleared' : 'Pending'} label={r.verified === 'Yes' ? 'Verified' : 'Not verified'} /> },
   ],
   fields: [
     { name: 'patientId', label: 'Patient', type: 'select', required: true, from: patientOpt, lockOnEdit: true },
     { name: 'docType', label: 'Document type', type: 'select', options: DOC_TYPES, required: true, half: true }, { name: 'title', label: 'Title', required: true, half: true, placeholder: 'e.g. Aadhaar card' },
-    { name: 'fileName', label: 'File', type: 'file', required: true, help: 'Up to 5 MB. This version of the module keeps the file name and size only, not the file itself.' },
+    { name: 'fileName', label: 'File', type: 'file', required: true, help: 'PDF, JPG or PNG, up to 1 MB. The file is saved and shows on the patient profile.' },
     { name: 'verified', label: 'Verified by reception', type: 'select', options: ['No', 'Yes'], half: true }, { name: 'notes', label: 'Notes', type: 'textarea' },
   ],
   stats: [

@@ -3,8 +3,8 @@
 import React, { Suspense, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { useAuthStore } from '@/lib/store';
 import { CheckCircle2, UserPlus } from 'lucide-react';
+import { useAuthStore } from '@/lib/store';
 import { useDb, DbError, type Row } from '@/data/db';
 import { convertEnquiry, findDuplicates, fullName, previewMrn, previewUhid, registerPatient, type NewDoc } from '@/data/receptionActions';
 import { PageHeader, Panel, useMounted } from '@/features/admin/ui';
@@ -13,11 +13,11 @@ import { Alert, PatientSearchBox, btnGhost, btnPrimary } from '@/features/recept
 
 function RegistrationInner() {
   const db = useDb();
-  const mounted = useMounted();
   const router = useRouter();
   const userName = useAuthStore((s) => s.user?.name) || '';
   const [saved, setSaved] = useState('');
   const [found, setFound] = useState<Row | null>(null);
+  const mounted = useMounted();
   const enquiryId = useSearchParams().get('enquiry') || '';
   const enquiry = db.enquiries.find((e) => e.id === enquiryId);
   const [values, setValues] = useState<Record<string, any>>({});
@@ -67,9 +67,17 @@ function RegistrationInner() {
 
   return (
     <div className="space-y-6">
-      <PageHeader icon={UserPlus} step="Step 3 · Patient Registration" title="Patient Registration" description="Register a new patient. The system issues the UHID and MRN when you save." />
-      <Alert kind="info">Search first: <Link href="/front-office/search" className="underline font-medium">check whether the patient is already registered</Link>. Existing patients are not registered again. Next UHID: <b data-testid="next-uhid">{previewUhid(db)}</b>, next MRN: <b>{previewMrn(db)}</b>.</Alert>
-      <Panel title="Search existing patient first"><PatientSearchBox value={found} onChange={(p) => { setFound(p); if (p) router.push(`/front-office/profile/${p.id}`); }} /></Panel>
+      <div className="rounded-2xl px-5 py-4 bg-[#e9fbfa] border border-[#bfeeed] flex flex-wrap items-center justify-between gap-3">
+        <div className="flex items-center gap-3 min-w-0">
+          <span className="w-10 h-10 rounded-xl bg-[#a5f0ec] text-[#0e4f55] flex items-center justify-center shrink-0"><UserPlus size={20} /></span>
+          <div className="min-w-0"><p className="text-[11px] font-semibold uppercase tracking-wider text-[#1b8a8f]">Step 3 · Reception</p><h1 className="text-lg font-semibold text-white leading-tight">Patient Registration</h1>
+            <p className="text-xs text-gray-500">Register a new patient in a few minutes. The UHID and MRN are issued when you save.</p></div>
+        </div>
+        <div className="flex gap-2 text-xs">
+          <span className="rounded-lg bg-white px-3 py-1.5 border border-[#bfeeed]">Next UHID <b className="text-white" data-testid="next-uhid">{previewUhid(db)}</b></span>
+          <span className="rounded-lg bg-white px-3 py-1.5 border border-[#bfeeed]">Next MRN <b className="text-white">{previewMrn(db)}</b></span>
+        </div>
+      </div>      <Panel title="Already registered? Search first"><PatientSearchBox value={found} onChange={(p) => { setFound(p); if (p) router.push(`/front-office/profile/${p.id}`); }} /></Panel>
       {saved && <Alert kind="ok"><span data-testid="saved-msg">{saved}</span></Alert>}
       {enquiry && <Alert kind="ok">Registering from enquiry of <b>{enquiry.name}</b> ({enquiry.phone}). The enquiry will be marked Converted.</Alert>}
       {dups.length > 0 && (
@@ -89,4 +97,3 @@ function RegistrationInner() {
 export default function PatientRegistrationPage() {
   return <Suspense fallback={<div className="py-16 text-center text-sm text-gray-400">Loading...</div>}><RegistrationInner /></Suspense>;
 }
-

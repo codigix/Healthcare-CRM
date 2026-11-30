@@ -1,15 +1,39 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Camera, Download, Eye, Paperclip, Trash2, UserRound } from 'lucide-react';
+import { Camera, CheckCircle2, Circle, Contact, Download, Eye, FileStack, HeartPulse, Fingerprint, MapPin, Paperclip, ShieldCheck, ClipboardCheck, Trash2, UserRound } from 'lucide-react';
 import { useDb } from '@/data/db';
 import { ageOf, previewMrn, previewUhid, type NewDoc } from '@/data/receptionActions';
 import { todayStr } from '@/data/slots';
 import { BLOOD_GROUPS, COUNTRIES, DOC_TYPES, GENDERS, ID_PROOFS, INSURERS, LANGUAGES, MARITAL_STATUS, NATIONALITIES, REGISTRATION_TYPES, RELATIONS, STATES, TITLES } from '@/data/lists';
 import { fmtDate } from '@/data/actions';
-import { Panel } from '@/features/admin/ui';
-import { Alert, Field, btnGhost, btnPrimary, inputCls, openDataUrl } from './parts';
+import { Alert, Field, Pill, btnGhost, btnPrimary, inputCls, openDataUrl } from './parts';
 
+
+const META: Record<string, { icon: any; hint: string }> = {
+  'Patient photo': { icon: Camera, hint: 'A clear face photo helps staff identify the patient at the desk.' },
+  'A. Personal information': { icon: UserRound, hint: 'Name, gender and date of birth. The age is worked out for you.' },
+  'B. Contact information': { icon: MapPin, hint: 'How to reach the patient and where they live.' },
+  'C. Emergency contact': { icon: Contact, hint: 'Who to call in an emergency.' },
+  'D. Identification and insurance': { icon: Fingerprint, hint: 'ID proof, insurer and TPA details.' },
+  'E. Document uploads': { icon: FileStack, hint: 'ID, insurance card, old reports. Saved with the patient.' },
+  'E. Registration information': { icon: ClipboardCheck, hint: 'Issued automatically when you save.' },
+  'Registration information': { icon: ClipboardCheck, hint: 'Issued automatically when you save.' },
+};
+const anchor = (t: string) => `sec-${t.slice(0, 1).toLowerCase()}`;
+/** A form section: round icon badge, title, one-line hint, soft divider. */
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  const m = META[title] || { icon: HeartPulse, hint: '' }; const Icon = m.icon;
+  return (
+    <section id={anchor(title)} className="bg-dark-secondary border border-gray-800 rounded-2xl overflow-hidden scroll-mt-4">
+      <div className="flex items-center gap-3 px-6 py-4 bg-gradient-to-r from-[#e9fbfa] to-transparent border-b border-gray-800">
+        <span className="w-10 h-10 rounded-xl bg-[#a5f0ec] text-[#0e4f55] flex items-center justify-center shrink-0"><Icon size={20} /></span>
+        <div><h2 className="text-base font-semibold text-white leading-tight">{title}</h2>{m.hint && <p className="text-xs text-gray-500 mt-0.5">{m.hint}</p>}</div>
+      </div>
+      <div className="p-6">{children}</div>
+    </section>
+  );
+}
 export const emptyPatient = () => ({
   title: 'Mr.', firstName: '', middleName: '', lastName: '', gender: '', dob: '', bloodGroup: '', maritalStatus: '', nationality: 'Indian', language: 'Marathi',
   phone: '', altPhone: '', email: '', address: '', address2: '', country: 'India', state: 'Maharashtra', city: '', pincode: '',
@@ -102,9 +126,21 @@ export default function PatientForm({ initial, submitLabel, onSubmit, onValues, 
   };
   const reset = () => { setV(start); setDocs([]); setErrs({}); setError(''); setPhotoErr(''); setDErr(''); };
 
+  const checklist: [string, boolean][] = [['First and last name', !!(String(v.firstName || '').trim() && String(v.lastName || '').trim())], ['Gender', !!v.gender], ['Date of birth', !!v.dob], ['Mobile number', /^[6-9]\d{9}$/.test(String(v.phone || '').replace(/\D/g, ''))], ['Emergency contact', !!String(v.emergencyName || '').trim()], ['Photo', !!v.photo]];
+  const pct = Math.round((checklist.filter((x) => x[1]).length / checklist.length) * 100);
+
   return (
-    <form onSubmit={(e) => { e.preventDefault(); run(false); }} noValidate className="space-y-6" data-testid="patient-form">
-      <Panel title="Patient photo">
+    <form onSubmit={(e) => { e.preventDefault(); run(false); }} noValidate data-testid="patient-form">
+      <div className={showDocuments ? 'grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_300px] gap-6 items-start' : ''}>
+      <div className="space-y-6 min-w-0">
+      {showDocuments && (
+        <nav className="flex flex-wrap gap-2" aria-label="Form sections">
+          {['Patient photo', 'A. Personal information', 'B. Contact information', 'C. Emergency contact', 'D. Identification and insurance', 'E. Registration information'].map((t) => (
+            <button key={t} type="button" onClick={() => document.getElementById(anchor(t))?.scrollIntoView({ behavior: 'smooth', block: 'start' })} className="px-3 py-1.5 rounded-full text-xs font-medium bg-dark-secondary border border-gray-800 text-gray-400 hover:bg-[#e9fbfa] hover:text-white">{t.replace(/^[A-F]\. /, '')}</button>
+          ))}
+        </nav>
+      )}
+      <Section title="Patient photo">
         <div className="flex flex-col sm:flex-row items-center gap-6">
           <div className="w-32 h-32 rounded-full overflow-hidden border-2 border-blue-500/40 bg-dark-tertiary flex items-center justify-center shrink-0" data-testid="photo-box">
             {v.photo ? <img src={v.photo} alt="Patient" className="w-full h-full object-cover" data-testid="photo-preview" /> : <UserRound size={64} className="text-gray-500" data-testid="photo-default" />}
@@ -119,9 +155,9 @@ export default function PatientForm({ initial, submitLabel, onSubmit, onValues, 
             {photoErr && <p className="text-xs text-red-500" role="alert">{photoErr}</p>}
           </div>
         </div>
-      </Panel>
+      </Section>
 
-      <Panel title="A. Personal information">
+      <Section title="A. Personal information">
         <div className="grid grid-cols-2 gap-4">
           <Field label="Title">{sel('title', TITLES, 'None')}</Field>
           <Field label="First name" required error={errs.firstName}>{text('firstName')}</Field>
@@ -135,9 +171,9 @@ export default function PatientForm({ initial, submitLabel, onSubmit, onValues, 
           <Field label="Nationality">{sel('nationality', NATIONALITIES)}</Field>
           <Field label="Preferred language">{sel('language', LANGUAGES)}</Field>
         </div>
-      </Panel>
+      </Section>
 
-      <Panel title="B. Contact information">
+      <Section title="B. Contact information">
         <div className="grid grid-cols-2 gap-4">
           <Field label="Mobile number" required error={errs.phone} help="10 digits">{text('phone', 'tel', '98XXXXXXXX', { maxLength: 10 })}</Field>
           <Field label="Alternate mobile number" error={errs.altPhone}>{text('altPhone', 'tel', '', { maxLength: 10 })}</Field>
@@ -149,17 +185,17 @@ export default function PatientForm({ initial, submitLabel, onSubmit, onValues, 
           <Field label="City">{text('city')}</Field>
           <Field label="PIN code" error={errs.pincode} help="6 digits">{text('pincode', 'text', '', { maxLength: 6 })}</Field>
         </div>
-      </Panel>
+      </Section>
 
-      <Panel title="C. Emergency contact">
+      <Section title="C. Emergency contact">
         <div className="grid grid-cols-2 gap-4">
           <Field label="Contact person name">{text('emergencyName')}</Field>
           <Field label="Relationship">{sel('emergencyRelation', RELATIONS)}</Field>
           <Field label="Contact number" error={errs.emergencyPhone}>{text('emergencyPhone', 'tel', '', { maxLength: 10 })}</Field>
         </div>
-      </Panel>
+      </Section>
 
-      <Panel title="D. Identification and insurance">
+      <Section title="D. Identification and insurance">
         <div className="grid grid-cols-2 gap-4">
           <Field label="Identification type" error={errs.idProofType}>{sel('idProofType', ID_PROOFS, 'None')}</Field>
           <Field label="Identification number" error={errs.idProofNumber} help={v.idProofType === 'Aadhaar Card' ? '12 digits' : undefined}>{text('idProofNumber')}</Field>
@@ -167,39 +203,11 @@ export default function PatientForm({ initial, submitLabel, onSubmit, onValues, 
           <Field label="Policy number" error={errs.policyNumber}>{text('policyNumber')}</Field>
           <Field label="TPA name">{text('tpaName')}</Field>
         </div>
-      </Panel>
+      </Section>
 
-      {showDocuments ? (
-        <Panel title="E. Document uploads">
-          <div className="space-y-4" data-testid="docs-panel">
-            <div className="grid grid-cols-2 gap-4">
-              <Field label="Document category"><select value={dCat} onChange={(e) => setDCat(e.target.value)} className={inputCls} data-testid="doc-cat">{DOC_TYPES.map((t) => <option key={t}>{t}</option>)}</select></Field>
-              <Field label="Document name"><input value={dName} onChange={(e) => setDName(e.target.value)} placeholder="e.g. Aadhaar card" className={inputCls} data-testid="doc-name" /></Field>
-              <Field label="File" help="PDF, JPG or PNG, up to 1 MB" half={false}>
-                <input ref={fileRef} type="file" accept=".pdf,.jpg,.jpeg,.png" onChange={(e) => setDFile(e.target.files?.[0] || null)} className={`${inputCls} file:mr-3 file:px-3 file:py-1 file:rounded file:border-0 file:bg-blue-600 file:text-white`} data-testid="doc-file" />
-              </Field>
-            </div>
-            {dErr && <p className="text-xs text-red-500" role="alert">{dErr}</p>}
-            <button type="button" className={btnGhost} onClick={addDoc} data-testid="doc-add"><Paperclip size={16} /> Add document to the list</button>
-            {docs.length > 0 ? (
-              <div className="overflow-x-auto"><table className="w-full text-sm" data-testid="doc-list">
-                <thead><tr className="text-left text-xs text-gray-400"><th className="py-2 pr-3">Category</th><th className="pr-3">Name</th><th className="pr-3">File</th><th className="pr-3">Uploaded</th><th /></tr></thead>
-                <tbody>{docs.map((d, i) => (
-                  <tr key={i} className="border-t border-gray-800 text-gray-200">
-                    <td className="py-2 pr-3">{d.docType}</td><td className="pr-3">{d.title}</td><td className="pr-3">{d.fileName} <span className="text-gray-500">({kb(d.fileSize)})</span></td><td className="pr-3">{fmtDate(d.addedOn)}</td>
-                    <td className="text-right whitespace-nowrap">
-                      <button type="button" title="Preview" onClick={() => openDataUrl(d.fileData)} className="p-1.5 text-gray-400 hover:text-blue-500"><Eye size={15} /></button>
-                      <a title="Download" href={d.fileData} download={d.fileName} className="inline-block p-1.5 text-gray-400 hover:text-emerald-500"><Download size={15} /></a>
-                      <button type="button" title="Remove" onClick={() => setDocs((x) => x.filter((_, j) => j !== i))} className="p-1.5 text-gray-400 hover:text-red-500" data-testid="doc-remove"><Trash2 size={15} /></button>
-                    </td>
-                  </tr>))}</tbody>
-              </table></div>
-            ) : <p className="text-xs text-gray-500">No documents added yet. They are saved with the patient when you register.</p>}
-          </div>
-        </Panel>
-      ) : null}
 
-      <Panel title={showDocuments ? 'F. Registration information' : 'Registration information'}>
+
+      <Section title={showDocuments ? 'E. Registration information' : 'Registration information'}>
         <div className="grid grid-cols-2 gap-4">
           <Field label="UHID" help="Issued automatically"><input readOnly value={initial?.uhid || previewUhid(db)} className={`${inputCls} opacity-70`} data-testid="reg-uhid" /></Field>
           <Field label="MRN" help="Issued automatically"><input readOnly value={initial?.mrn || previewMrn(db)} className={`${inputCls} opacity-70`} /></Field>
@@ -209,14 +217,36 @@ export default function PatientForm({ initial, submitLabel, onSubmit, onValues, 
           <Field label="Registered by"><input readOnly value={initial?.registeredBy || userName} className={`${inputCls} opacity-70`} /></Field>
           <Field label="Registration status"><select value={v.status || 'Active'} onChange={set('status')} className={inputCls}><option>Active</option><option>Inactive</option></select></Field>
         </div>
-      </Panel>
+      </Section>
 
       {error && <Alert kind="err">{error}</Alert>}
-      <div className="flex flex-wrap justify-end gap-3">
+      <div className="sticky bottom-0 z-10 -mx-2 px-2 py-3 flex flex-wrap items-center justify-end gap-3 bg-[#f9fbfb]/90 backdrop-blur border-t border-gray-800">
         {onCancel && <button type="button" onClick={onCancel} className={btnGhost} data-testid="form-cancel">Cancel</button>}
         <button type="button" onClick={reset} className={btnGhost} data-testid="form-reset">Reset</button>
         {showSaveNew && <button type="button" onClick={() => run(true)} className={btnGhost} data-testid="save-new">Save &amp; New</button>}
         <button type="submit" className={btnPrimary} data-testid="form-save">{submitLabel}</button>
+      </div>
+      </div>
+      {showDocuments && (
+        <aside className="xl:sticky xl:top-4 space-y-4" data-testid="summary-rail">
+          <div className="bg-dark-secondary border border-gray-800 rounded-2xl p-5 text-center">
+            {v.photo ? <img src={v.photo} alt="" className="w-24 h-24 rounded-2xl object-cover mx-auto" /> : <span className="w-24 h-24 rounded-2xl bg-[#a5f0ec] text-[#0e4f55] text-3xl font-semibold flex items-center justify-center mx-auto">{[v.firstName, v.lastName].map((n: string) => (n || '').trim()[0]).join('').toUpperCase() || <UserRound size={40} />}</span>}
+            <p className="mt-3 text-lg font-semibold text-[#1f3a5f] break-words">{[v.title, v.firstName, v.middleName, v.lastName].filter(Boolean).join(' ').trim() || 'New patient'}</p>
+            <p className="text-sm text-gray-500">{[v.dob && v.dob <= todayStr() ? ageOf(v.dob) : '', v.gender, v.bloodGroup].filter(Boolean).join(' · ') || 'Details appear as you type'}</p>
+            {v.phone && <p className="text-sm text-gray-500 mt-1">{v.phone}</p>}
+            <div className="grid grid-cols-2 gap-2 mt-4 text-left">
+              <div className="rounded-xl bg-[#f4f6f7] px-3 py-2"><p className="text-[10px] uppercase tracking-wide text-gray-500">UHID</p><p className="text-sm font-semibold text-white">{previewUhid(db)}</p></div>
+              <div className="rounded-xl bg-[#f4f6f7] px-3 py-2"><p className="text-[10px] uppercase tracking-wide text-gray-500">MRN</p><p className="text-sm font-semibold text-white">{previewMrn(db)}</p></div>
+            </div>
+          </div>
+          <div className="bg-dark-secondary border border-gray-800 rounded-2xl p-5">
+            <div className="flex items-center justify-between"><h3 className="text-sm font-semibold text-white">Ready to register</h3><span className="text-sm font-semibold text-[#1b8a8f]" data-testid="complete-pct">{pct}%</span></div>
+            <div className="h-2 rounded-full bg-gray-500/20 mt-2 overflow-hidden"><div className="h-full rounded-full bg-[#5fd6d0] transition-all" style={{ width: `${pct}%` }} /></div>
+            <ul className="mt-3 space-y-1.5 text-sm">{checklist.map(([label, ok]) => <li key={label} className={`flex items-center gap-2 ${ok ? 'text-white' : 'text-gray-500'}`}>{ok ? <CheckCircle2 size={15} className="text-[#1b8a8f]" /> : <Circle size={15} />}{label}</li>)}</ul>
+            <p className="text-xs text-gray-500 mt-3 flex items-center gap-1.5"><ShieldCheck size={13} />Add documents after saving, in Patient Documents{v.insuranceProvider ? ' · insured' : ''}</p>
+          </div>
+        </aside>
+      )}
       </div>
     </form>
   );
