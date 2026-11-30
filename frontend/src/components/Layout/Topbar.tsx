@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useAuthStore, useUIStore } from "@/lib/store";
 import {
   Bell, User, Settings, Moon, Sun,
@@ -89,7 +89,10 @@ export default function Topbar() {
     }
   }, [setTheme]);
 
+  // Skip the first run: it still holds the store default ("light") and would overwrite the saved choice before it is loaded.
+  const themeLoaded = useRef(false);
   useEffect(() => {
+    if (!themeLoaded.current) { themeLoaded.current = true; return; }
     if (theme === "light") {
       document.body.classList.add("light");
     } else {

@@ -25,7 +25,9 @@ export default function RootLayout({
 }) {
   return (
     <html lang="en" className={publicSans.variable} suppressHydrationWarning>
-      <body className="bg-background text-foreground">
+      <body className="bg-background text-foreground light" suppressHydrationWarning>
+        {/* Light is the default, so the very first paint is already light. This runs before anything is drawn and only switches to dark when the user saved dark. */}
+        <script dangerouslySetInnerHTML={{ __html: "try{if(localStorage.getItem('theme')==='dark')document.body.classList.remove('light')}catch(e){}" }} />
         <ThemeProvider
           attribute="class"
           defaultTheme="light"
