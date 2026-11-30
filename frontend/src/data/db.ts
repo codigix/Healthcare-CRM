@@ -331,12 +331,21 @@ const RULES: Partial<Record<CollectionName, Rule>> = {
   medicineStock: {
     label: 'medicine', required: { name: 'Medicine name' },
     unique: [{ fields: ['name'], message: 'This medicine is already in the stock list' }],
-    check: (d) => { if (!(Number(d.stock) >= 0)) throw new DbError('Stock cannot be negative'); if (!(Number(d.unitPrice) >= 0)) throw new DbError('Unit price cannot be negative'); },
+    check: (d) => {
+      if (!(Number(d.stock) >= 0) || !Number.isInteger(Number(d.stock || 0))) throw new DbError('Stock must be a whole number, zero or more');
+      if (!(Number(d.unitPrice) >= 0)) throw new DbError('Unit price cannot be negative');
+      if (!blank(d.reorderLevel) && !(Number(d.reorderLevel) >= 0)) throw new DbError('Reorder level cannot be negative');
+      if (!blank(d.expiryDate) && d.expiryDate < '2000-01-01') throw new DbError('Enter a valid expiry date');
+    },
+    dependants: [{ col: 'stockLedger', field: 'medicineId', message: 'This medicine has {n} stock movement(s) in the ledger, so it cannot be deleted. Set its status to Inactive instead.' }],
   },
   stockLedger: { label: 'stock entry', required: { medicineId: 'Medicine', type: 'Type' } },  diagnosticOrders: {
     label: 'test order', required: { patientId: 'Patient', doctorId: 'Doctor', category: 'Category', testName: 'Test', status: 'Status' },
     parents: [{ field: 'patientId', col: 'patients', label: 'The patient' }, { field: 'doctorId', col: 'staff', label: 'The doctor' }],
-    check: (d) => { if (d.status === 'Completed' && blank(d.result) && blank(d.fileName)) throw new DbError('Enter the result or attach the report before completing the test'); },
+    check: (d) => {
+      if (!['Ordered', 'Sample collected', 'In process', 'Completed', 'Cancelled'].includes(d.status)) throw new DbError('Unknown test status');
+      if (d.status === 'Completed' && blank(d.result) && blank(d.fileName)) throw new DbError('Enter the result or attach the report before completing the test');
+    },
   },  patientDocuments: {
     label: 'document', required: { patientId: 'Patient', docType: 'Document type', title: 'Title', fileName: 'File' },
     parents: [{ field: 'patientId', col: 'patients', label: 'The patient' }],

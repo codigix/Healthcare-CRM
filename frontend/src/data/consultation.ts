@@ -314,11 +314,11 @@ export function markUnavailable(orderId: string, index: number, note: string): R
   return out!;
 }
 
-export function restockMedicine(medicineId: string, qty: number, by: string): Row {
+export function restockMedicine(medicineId: string, qty: number, by: string, extra: { batchNo?: string; expiryDate?: string } = {}): Row {
   const db = getDb(); const s = db.medicineStock.find((x) => x.id === medicineId); if (!s) throw new DbError('This medicine no longer exists');
   if (!Number.isInteger(qty) || qty < 1) throw new DbError('Enter a whole number to add to the stock');
   let out: Row | undefined;
-  transaction((tx) => { out = tx.update('medicineStock', s.id, { stock: Number(s.stock) + qty }); tx.create('stockLedger', { medicineId: s.id, medicineName: s.name, type: 'IN', quantity: qty, balance: Number(s.stock) + qty, reference: 'Stock received', by, at: nowIso() }); });
+  transaction((tx) => { out = tx.update('medicineStock', s.id, { stock: Number(s.stock) + qty, ...(extra.batchNo ? { batchNo: extra.batchNo } : {}), ...(extra.expiryDate ? { expiryDate: extra.expiryDate } : {}) }); tx.create('stockLedger', { medicineId: s.id, medicineName: s.name, type: 'IN', quantity: qty, balance: Number(s.stock) + qty, reference: extra.batchNo ? `Stock received, batch ${extra.batchNo}` : 'Stock received', by, at: nowIso() }); });
   return out!;
 }
 
