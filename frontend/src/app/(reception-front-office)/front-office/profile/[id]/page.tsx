@@ -9,6 +9,7 @@ import { useDb, update, remove, DbError } from '@/data/db';
 import { ageOf, dateTimeOf, deptName, fullName, staffName, tokenLabel, activeAdmission, careStatus } from '@/data/receptionActions';
 import { fmtDate } from '@/data/actions';
 import { todayStr } from '@/data/slots';
+import { useAuthStore } from '@/lib/store';
 import { Panel, Tabs, useMounted } from '@/features/admin/ui';
 import { openDataUrl } from '@/features/reception/parts';
 import PatientForm from '@/features/reception/PatientForm';
@@ -23,6 +24,8 @@ export default function PatientProfilePage() {
   const db = useDb();
   const mounted = useMounted();
   const router = useRouter();
+  const role = useAuthStore((s) => s.user?.role);
+  const readOnly = role === 'doctor' || role === 'nurse';
   const [editing, setEditing] = useState(false);
   const [msg, setMsg] = useState<{ k: 'ok' | 'err'; t: string } | null>(null);
   const p = db.patients.find((x) => x.id === id);
@@ -94,7 +97,7 @@ export default function PatientProfilePage() {
   return (
     <div className="space-y-6">
       <div className="flex items-center gap-3">
-        <Link href="/front-office/search" className="w-10 h-10 rounded-xl bg-dark-secondary border border-gray-800 flex items-center justify-center text-white" aria-label="Back to patient list"><ArrowLeft size={18} /></Link>
+        <Link href={readOnly ? '/patients' : '/front-office/search'} className="w-10 h-10 rounded-xl bg-dark-secondary border border-gray-800 flex items-center justify-center text-white" aria-label="Back to patient list"><ArrowLeft size={18} /></Link>
         <div><p className="text-xs text-gray-500">Back to patient list</p><h1 className="text-2xl font-semibold text-white leading-tight">Patient Details</h1></div>
       </div>
       <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_340px] gap-6">
@@ -108,12 +111,12 @@ export default function PatientProfilePage() {
               <p className="text-sm text-gray-500 mt-1">Patient ID: <b className="text-white">{p.uhid}</b> · MRN {p.mrn} · {ageOf(p.dob)} / {p.gender}{p.bloodGroup ? ` · ${p.bloodGroup}` : ''}</p>
               <p className="text-sm mt-2 flex flex-wrap items-center gap-2"><span className="text-gray-500">Status:</span><span data-testid="care-status"><Pill value={cs.value} /></span>{cs.detail && <span className="text-xs text-gray-500">{cs.detail}</span>}<span className="text-xs text-gray-500">{p.patientType}</span></p>
             </div>
-            <div className="ml-auto flex flex-wrap gap-2">
+            {!readOnly && (<div className="ml-auto flex flex-wrap gap-2">
               <Link href={`/front-office/appointments?patient=${p.id}`} className={btnPrimary} data-testid="profile-book"><CalendarCheck size={16} /> Book appointment</Link>
               <button type="button" onClick={() => setEditing(true)} className={btnGhost} data-testid="profile-edit"><Pencil size={16} /> Edit data</button>
               <button type="button" onClick={toggleStatus} className={btnGhost}>{inactive ? 'Mark Active' : 'Mark Inactive'}</button>
               <button type="button" onClick={del} className="flex items-center gap-2 px-4 py-2 bg-red-500/10 border border-red-500/30 rounded-xl text-sm text-red-500 hover:bg-red-500/20" data-testid="profile-delete"><Trash2 size={16} /> Delete</button>
-            </div>
+            </div>)}
           </section>
           {adm && <Alert kind="info">Admitted in {adm.wardName}, bed {adm.bedNumber} under {staffName(db, adm.doctorId)}</Alert>}
           {msg && <Alert kind={msg.k}>{msg.t}</Alert>}

@@ -29,10 +29,10 @@ export const doctorMenu: NavItem[] = [
       {
         icon: Calendar,
         label: "Appointments",
-        href: "/appointments",
+        href: "/doctor/appointments/today",
         subItems: [
-          { label: "Today's Appointments", href: "/appointments" },
-          { label: "Upcoming Appointments", href: "/appointments/all" },
+          { label: "Today's Appointments", href: "/doctor/appointments/today" },
+          { label: "Upcoming Appointments", href: "/doctor/appointments/upcoming" },
           { label: "Appointment Calendar", href: "/appointments/calendar" },
           { label: "Appointment Requests", href: "/appointments/requests" },
         ]
