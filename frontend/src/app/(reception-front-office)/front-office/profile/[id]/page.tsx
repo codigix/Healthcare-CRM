@@ -3,15 +3,18 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
-import { ArrowLeft, ChevronRight, FileText, Pencil, Trash2, CalendarCheck, Star } from 'lucide-react';
+import { ArrowLeft, ChevronRight, FlaskConical, Pill as PillIcon, Plus, ListChecks, FileText, Pencil, Trash2, CalendarCheck, Star } from 'lucide-react';
 import Modal from '@/components/UI/Modal';
-import { useDb, update, remove, DbError } from '@/data/db';
+import { useDb, update, remove, DbError, type Row } from '@/data/db';
 import { ageOf, dateTimeOf, deptName, fullName, staffName, tokenLabel, activeAdmission, careStatus } from '@/data/receptionActions';
 import { fmtDate } from '@/data/actions';
 import { todayStr } from '@/data/slots';
 import { useAuthStore } from '@/lib/store';
 import { Panel, Tabs, useMounted } from '@/features/admin/ui';
 import { openDataUrl } from '@/features/reception/parts';
+import { careTimeline } from '@/data/clinical';
+import { myDoctorId } from '@/features/doctor/DoctorAppointments';
+import { OrderTestModal, PrescriptionModal, ResultModal } from '@/features/clinical/ClinicalForms';
 import PatientForm from '@/features/reception/PatientForm';
 import { Alert, Pill, SmallBtn, Table, Td, Tr, btnGhost, btnPrimary } from '@/features/reception/parts';
 
@@ -27,6 +30,8 @@ export default function PatientProfilePage() {
   const role = useAuthStore((s) => s.user?.role);
   const readOnly = role === 'doctor' || role === 'nurse';
   const [editing, setEditing] = useState(false);
+  const [rxOpen, setRxOpen] = useState(false); const [orderOpen, setOrderOpen] = useState(false); const [resultFor, setResultFor] = useState<Row | null>(null);
+  const authUser = useAuthStore((s) => s.user);
   const [msg, setMsg] = useState<{ k: 'ok' | 'err'; t: string } | null>(null);
   const p = db.patients.find((x) => x.id === id);
   if (!mounted) return <div className="py-16 text-center text-sm text-gray-400">Loading...</div>;
@@ -94,6 +99,64 @@ export default function PatientProfilePage() {
   const history = visits.filter((a) => !upcoming.includes(a));
   const cs = careStatus(db, p);
 
+  const isDoctor = role === 'doctor';
+  const myId = myDoctorId(db, authUser);
+  const rxs = db.prescriptions.filter((r) => r.patientId === p.id).sort((a, b) => String(b.issuedAt).localeCompare(String(a.issuedAt)));
+  const orders = db.diagnosticOrders.filter((o) => o.patientId === p.id).sort((a, b) => String(b.orderedAt).localeCompare(String(a.orderedAt)));
+  const timeline = careTimeline(db, p.id);
+  const todayAppt = db.appointments.find((a) => a.patientId === p.id && a.date === todayStr() && (!myId || a.doctorId === myId) && ['Checked-in', 'In consultation', 'Booked'].includes(a.status));
+  const clinicalCtx = { patientId: p.id, doctorId: myId, doctors: db.staff.filter((s) => s.staffType === 'Doctor').map((s) => ({ id: s.id, name: s.name })), appointmentId: todayAppt?.id };
+  const TONE: Record<string, string> = { blue: 'bg-blue-500', teal: 'bg-[#5fd6d0]', amber: 'bg-amber-400', green: 'bg-emerald-500', red: 'bg-red-500', gray: 'bg-gray-400' };
+
+  const timelineTab = (
+    <section className="bg-dark-secondary border border-gray-800 rounded-2xl p-6" data-testid="care-timeline">
+      <h2 className="text-base font-semibold text-white mb-1">Care timeline</h2>
+      <p className="text-sm text-gray-500 mb-5">Every step done with this patient: registration, visits, consultation, prescriptions, tests and admissions.</p>
+      <ol className="relative border-l-2 border-gray-800 ml-2 space-y-5">
+        {timeline.map((e, i) => (
+          <li key={i} className="ml-5" data-kind={e.kind}>
+            <span className={`absolute -left-[7px] mt-1.5 w-3 h-3 rounded-full ring-4 ring-white ${TONE[e.tone]}`} />
+            <p className="text-sm font-medium text-white">{e.title}</p>
+            {e.detail && <p className="text-sm text-gray-500">{e.detail}</p>}
+            <p className="text-xs text-gray-400 mt-0.5">{dateTimeOf(e.at)}</p>
+          </li>))}
+        {!timeline.length && <li className="ml-5 text-sm text-gray-500">Nothing recorded yet.</li>}
+      </ol>
+    </section>
+  );
+  const rxTab = (
+    <div className="space-y-4" data-testid="rx-list">
+      <div className="flex items-center justify-between"><h2 className="text-base font-semibold text-white">{rxs.length} prescription{rxs.length === 1 ? '' : 's'}</h2>
+        {isDoctor && <button type="button" onClick={() => setRxOpen(true)} className={btnPrimary} data-testid="write-rx"><Plus size={15} /> Write prescription</button>}</div>
+      {rxs.map((r) => (
+        <section key={r.id} className="bg-dark-secondary border border-gray-800 rounded-2xl p-5" data-rx={r.id}>
+          <div className="flex flex-wrap items-center justify-between gap-2 mb-3"><div><p className="font-semibold text-white">{r.diagnosis}</p><p className="text-xs text-gray-500">{staffName(db, r.doctorId)} · {dateTimeOf(r.issuedAt)}</p></div><Pill value="Completed" label={r.status || 'Issued'} /></div>
+          <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="text-left">{['Medicine', 'Dosage', 'How often', 'Days', 'Note'].map((h) => <th key={h} className="px-3 py-2">{h}</th>)}</tr></thead>
+            <tbody>{(r.items || []).map((m: any, i: number) => <tr key={i} className="border-b border-gray-800"><td className="px-3 py-2 text-white">{m.medicine}</td><td className="px-3 py-2">{m.dosage}</td><td className="px-3 py-2">{m.frequency}</td><td className="px-3 py-2">{m.duration}</td><td className="px-3 py-2">{m.notes || '-'}</td></tr>)}</tbody></table></div>
+          {r.advice && <p className="text-sm text-gray-500 mt-3"><b className="text-white">Advice:</b> {r.advice}</p>}
+        </section>))}
+      {!rxs.length && <p className="text-sm text-gray-500 bg-dark-secondary border border-gray-800 rounded-2xl p-8 text-center">No prescription written yet.</p>}
+    </div>
+  );
+  const labTab = (
+    <div className="space-y-4" data-testid="order-list">
+      <div className="flex items-center justify-between"><h2 className="text-base font-semibold text-white">{orders.length} test{orders.length === 1 ? '' : 's'} (lab and radiology)</h2>
+        {isDoctor && <button type="button" onClick={() => setOrderOpen(true)} className={btnPrimary} data-testid="order-test"><Plus size={15} /> Order test</button>}</div>
+      {orders.map((o) => (
+        <section key={o.id} className="bg-dark-secondary border border-gray-800 rounded-2xl p-5" data-order={o.id}>
+          <div className="flex flex-wrap items-center justify-between gap-2"><div><p className="font-semibold text-white">{o.testName}</p><p className="text-xs text-gray-500">{o.category} · ordered by {staffName(db, o.doctorId)} · {dateTimeOf(o.orderedAt)}{o.priority && o.priority !== 'Routine' ? ` · ${o.priority}` : ''}</p></div>
+            <div className="flex items-center gap-2"><Pill value={o.status === 'Completed' ? 'Completed' : 'Pending'} label={o.status} />{o.status !== 'Completed' && isDoctor && <SmallBtn onClick={() => setResultFor(o)} data-testid={`add-result-${o.id}`}>Add result</SmallBtn>}</div></div>
+          {o.notes && <p className="text-xs text-gray-500 mt-2">Reason: {o.notes}</p>}
+          {o.status === 'Completed' && (
+            <div className="mt-3 p-3 rounded-xl bg-[#f4f6f7] text-sm">
+              <p className="text-white">{o.result || 'Report attached.'}</p>
+              {o.fileData && <button type="button" onClick={() => openDataUrl(o.fileData)} className="mt-2 flex items-center gap-2 text-blue-400 underline text-xs">{String(o.fileData).startsWith('data:image') && <img src={o.fileData} alt="" className="w-12 h-12 rounded-lg object-cover" />}{o.fileName}</button>}
+              <p className="text-xs text-gray-500 mt-1">Reported {dateTimeOf(o.completedAt)}</p>
+            </div>)}
+        </section>))}
+      {!orders.length && <p className="text-sm text-gray-500 bg-dark-secondary border border-gray-800 rounded-2xl p-8 text-center">No lab or radiology test ordered yet.</p>}
+    </div>
+  );
   return (
     <div className="space-y-6">
       <div className="flex items-center gap-3">
@@ -120,7 +183,7 @@ export default function PatientProfilePage() {
           </section>
           {adm && <Alert kind="info">Admitted in {adm.wardName}, bed {adm.bedNumber} under {staffName(db, adm.doctorId)}</Alert>}
           {msg && <Alert kind={msg.k}>{msg.t}</Alert>}
-          <Tabs tabs={[{ id: 'overview', label: 'Overview', node: overview }, { id: 'visits', label: `Visits (${visits.length})`, node: visitsTab }, { id: 'docs', label: `Documents (${docs.length})`, node: docsTab }, { id: 'adm', label: `Admissions (${adms.length})`, node: admTab }, { id: 'fb', label: `Feedback (${fbs.length})`, node: fbTab }]} />
+          <Tabs tabs={[{ id: 'timeline', label: 'Care timeline', node: timelineTab }, { id: 'overview', label: 'Overview', node: overview }, { id: 'rx', label: `Prescriptions (${rxs.length})`, node: rxTab }, { id: 'lab', label: `Lab & Radiology (${orders.length})`, node: labTab }, { id: 'visits', label: `Visits (${visits.length})`, node: visitsTab }, { id: 'docs', label: `Documents (${docs.length})`, node: docsTab }, { id: 'adm', label: `Admissions (${adms.length})`, node: admTab }, { id: 'fb', label: `Feedback (${fbs.length})`, node: fbTab }]} />
         </div>
 
         <aside className="space-y-6">
@@ -151,6 +214,9 @@ export default function PatientProfilePage() {
           </section>
         </aside>
       </div>
+      {rxOpen && <PrescriptionModal open onClose={() => setRxOpen(false)} ctx={clinicalCtx} onDone={(m) => setMsg({ k: 'ok', t: m })} />}
+      {orderOpen && <OrderTestModal open onClose={() => setOrderOpen(false)} ctx={clinicalCtx} onDone={(m) => setMsg({ k: 'ok', t: m })} />}
+      <ResultModal key={resultFor?.id || 'none'} order={resultFor} onClose={() => setResultFor(null)} onDone={(m) => setMsg({ k: 'ok', t: m })} />
       <Modal isOpen={editing} onClose={() => setEditing(false)} title={`Edit ${fullName(p)}`} size="5xl">
         <PatientForm initial={p} submitLabel="Save changes" onSubmit={save} onCancel={() => setEditing(false)} />
       </Modal>

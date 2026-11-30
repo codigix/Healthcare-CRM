@@ -96,8 +96,8 @@ export const Table = ({ head, children, empty }: { head: string[]; children: Rea
 };
 export const Tr = ({ children }: { children: React.ReactNode }) => <tr className="border-b border-gray-800/60 last:border-0 hover:bg-white/[0.02]">{children}</tr>;
 export const Td = ({ children, className = '' }: { children?: React.ReactNode; className?: string }) => <td className={`py-2.5 pr-4 text-gray-200 align-middle ${className}`}>{children}</td>;
-export const SmallBtn = ({ children, onClick, tone = 'blue', title, disabled }: { children: React.ReactNode; onClick?: () => void; tone?: 'blue' | 'green' | 'red' | 'gray'; title?: string; disabled?: boolean }) => (
-  <button type="button" title={title} disabled={disabled} onClick={onClick}
+export const SmallBtn = ({ children, onClick, tone = 'blue', title, disabled, 'data-testid': testId }: { children: React.ReactNode; onClick?: () => void; tone?: 'blue' | 'green' | 'red' | 'gray'; title?: string; disabled?: boolean; 'data-testid'?: string }) => (
+  <button type="button" title={title} disabled={disabled} onClick={onClick} data-testid={testId}
     className={`px-2.5 py-1 rounded text-xs font-medium whitespace-nowrap disabled:opacity-40 ${tone === 'green' ? 'text-emerald-500 hover:bg-emerald-500/10' : tone === 'red' ? 'text-red-500 hover:bg-red-500/10' : tone === 'gray' ? 'text-gray-300 hover:bg-gray-500/10' : 'text-blue-400 hover:bg-blue-500/10'}`}>{children}</button>
 );
 

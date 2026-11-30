@@ -8,23 +8,14 @@ export const doctorMenu: NavItem[] = [
         icon: LayoutDashboard,
         label: "Dashboard",
         href: "/dashboard/doctor",
-        subItems: [
-          { label: "Doctor Dashboard", href: "/dashboard/doctor" },
-          { label: "Today's Overview", href: "/doctor/opd/dashboard" },
-          { label: "My Schedule", href: "/doctor/schedule/today" },
-        ]
+
       },
       {
         icon: Users,
         label: "My Patients",
         href: "/patients",
         tourId: "patients-nav",
-        subItems: [
-          { label: "All Patients", href: "/patients" },
-          { label: "Today's Patients", href: "/doctor/patients/today" },
-          { label: "Returning Patients", href: "/doctor/patients/returning" },
-          { label: "Patient Medical Records", href: "/records/medical/patient" },
-        ]
+
       },
       {
         icon: Calendar,
@@ -32,9 +23,7 @@ export const doctorMenu: NavItem[] = [
         href: "/doctor/appointments/today",
         subItems: [
           { label: "Today's Appointments", href: "/doctor/appointments/today" },
-          { label: "Upcoming Appointments", href: "/doctor/appointments/upcoming" },
-          { label: "Appointment Calendar", href: "/appointments/calendar" },
-          { label: "Appointment Requests", href: "/appointments/requests" },
+          { label: "Appointment Calendar", href: "/doctor/appointments/calendar" },
         ]
       },
       {

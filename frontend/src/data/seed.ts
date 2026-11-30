@@ -150,11 +150,12 @@ export function buildSeed(): Db {
   })];
 
   const base = { hospitalProfile, branches, departments, costCentres, buildings, floors, wards, rooms, beds, staff, services, tariffs, policies, approvalRules, approvalRequests } as Partial<Db>;
-  return { ...emptyReception(), ...base, ...buildReceptionSeed({ ...emptyReception(), ...base } as Db) } as Db;
+  const withReception = { ...emptyReception(), ...base, ...buildReceptionSeed({ ...emptyReception(), ...base } as Db) } as Db;
+  return { ...withReception, ...buildClinicalSeed(withReception) } as Db;
 }
 
 const emptyReception = (): Partial<Db> => ({
-  receptionSettings: [], patients: [], enquiries: [], doctorSchedules: [], doctorLeaves: [], appointments: [], admissions: [], patientDocuments: [], transfers: [], dischargeRegs: [], feedback: [],
+  receptionSettings: [], patients: [], enquiries: [], doctorSchedules: [], doctorLeaves: [], appointments: [], admissions: [], patientDocuments: [], transfers: [], dischargeRegs: [], feedback: [], prescriptions: [], diagnosticOrders: [],
 });
 
 /**
@@ -269,3 +270,17 @@ export function buildReceptionSeed(base: Db): Pick<Db, 'receptionSettings' | 'pa
   return { receptionSettings, patients, enquiries, doctorSchedules, doctorLeaves, appointments, admissions, patientDocuments, transfers: [], dischargeRegs: [], feedback };
 }
 
+
+/** Starter clinical records: a prescription and a lab order for the first completed visits, so the patient profile has something to show. */
+export function buildClinicalSeed(base: Db): Pick<Db, 'prescriptions' | 'diagnosticOrders'> {
+  const done = base.appointments.filter((a) => a.status === 'Completed');
+  const prescriptions: Row[] = []; const diagnosticOrders: Row[] = [];
+  done.slice(0, 2).forEach((a, i) => {
+    const at = a.completedAt || new Date().toISOString();
+    prescriptions.push(row(`rx-${i + 1}`, { patientId: a.patientId, doctorId: a.doctorId, appointmentId: a.id, diagnosis: i === 0 ? 'Viral fever' : 'Hypertension, review', advice: i === 0 ? 'Rest, plenty of fluids. Review if fever lasts more than 3 days.' : 'Low salt diet. Check blood pressure daily.', status: 'Issued',
+      items: i === 0 ? [{ medicine: 'Paracetamol 500 mg', dosage: '1 tablet', frequency: 'Three times a day', duration: '3', notes: 'After food' }, { medicine: 'ORS sachet', dosage: '1 sachet', frequency: 'Twice a day', duration: '3', notes: '' }] : [{ medicine: 'Amlodipine 5 mg', dosage: '1 tablet', frequency: 'Once a day', duration: '30', notes: 'Morning' }], issuedAt: at }));
+    diagnosticOrders.push(row(`dx-${i + 1}`, { patientId: a.patientId, doctorId: a.doctorId, appointmentId: a.id, category: i === 0 ? 'Laboratory' : 'Radiology', testName: i === 0 ? 'Complete blood count (CBC)' : 'Chest X-ray', priority: 'Routine', status: 'Completed', notes: '',
+      result: i === 0 ? 'Hb 13.2 g/dL, WBC 7,800 /uL, Platelets 2.4 lakh /uL. Within normal limits.' : 'Lung fields clear. No active lesion. Heart size normal.', fileName: '', fileSize: 0, fileData: '', orderedAt: at, completedAt: at }));
+  });
+  return { prescriptions, diagnosticOrders };
+}

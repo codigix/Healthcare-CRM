@@ -8,7 +8,7 @@
  * - When the backend is built, only this file changes: the same functions will call the API.
  */
 import { useSyncExternalStore } from 'react';
-import { buildSeed, buildReceptionSeed } from './seed';
+import { buildSeed, buildReceptionSeed, buildClinicalSeed } from './seed';
 import { slotError, todayStr } from './slots';
 
 export type Row = { id: string; createdAt: string; updatedAt: string; [key: string]: any };
@@ -22,7 +22,9 @@ export const RECEPTION_COLLECTIONS = [
   'receptionSettings', 'patients', 'enquiries', 'doctorSchedules', 'doctorLeaves', 'appointments',
   'admissions', 'patientDocuments', 'transfers', 'dischargeRegs', 'feedback',
 ] as const;
-export const COLLECTIONS = [...ADMIN_COLLECTIONS, ...RECEPTION_COLLECTIONS] as const;
+// Module C (first part): what the doctor does with the patient.
+export const CLINICAL_COLLECTIONS = ['prescriptions', 'diagnosticOrders'] as const;
+export const COLLECTIONS = [...ADMIN_COLLECTIONS, ...RECEPTION_COLLECTIONS, ...CLINICAL_COLLECTIONS] as const;
 export type CollectionName = (typeof COLLECTIONS)[number];
 export type Db = Record<CollectionName, Row[]>;
 
@@ -56,6 +58,14 @@ function load(): Db {
       if (missing.length) {
         const seed = buildReceptionSeed(merged);
         for (const c of missing) merged[c] = seed[c];
+        state = merged;
+        try { persist(); } catch { /* storage unavailable: keep working in memory */ }
+      }
+      // Data saved before the clinical records existed: add the starter prescriptions and lab orders.
+      const missingClin = CLINICAL_COLLECTIONS.filter((c) => saved[c] === undefined);
+      if (missingClin.length) {
+        const cs = buildClinicalSeed(merged);
+        for (const c of missingClin) merged[c] = cs[c];
         state = merged;
         try { persist(); } catch { /* storage unavailable: keep working in memory */ }
       }
@@ -238,6 +248,8 @@ const RULES: Partial<Record<CollectionName, Rule>> = {
     dependants: [
       { col: 'appointments', field: 'patientId', message: 'This patient has {n} appointment(s), so the record cannot be deleted. Mark the patient Inactive instead.' },
       { col: 'admissions', field: 'patientId', message: 'This patient has {n} admission(s), so the record cannot be deleted. Mark the patient Inactive instead.' },
+      { col: 'prescriptions', field: 'patientId', message: 'This patient has {n} prescription(s), so the record cannot be deleted. Mark the patient Inactive instead.' },
+      { col: 'diagnosticOrders', field: 'patientId', message: 'This patient has {n} lab or radiology order(s), so the record cannot be deleted. Mark the patient Inactive instead.' },
       { col: 'patientDocuments', field: 'patientId', message: 'This patient has {n} document(s). Delete them first.' },
       { col: 'feedback', field: 'patientId', message: 'This patient has {n} feedback record(s). Delete them first.' },
     ],
@@ -293,7 +305,20 @@ const RULES: Partial<Record<CollectionName, Rule>> = {
     label: 'admission', required: { patientId: 'Patient', bedId: 'Bed', doctorId: 'Doctor', departmentId: 'Department', admittedAt: 'Admission date', status: 'Status' },
     parents: [{ field: 'patientId', col: 'patients', label: 'The patient' }, { field: 'doctorId', col: 'staff', label: 'The doctor' }, { field: 'departmentId', col: 'departments', label: 'The department' }],
   },
-  patientDocuments: {
+  prescriptions: {
+    label: 'prescription', required: { patientId: 'Patient', doctorId: 'Doctor', diagnosis: 'Diagnosis' },
+    parents: [{ field: 'patientId', col: 'patients', label: 'The patient' }, { field: 'doctorId', col: 'staff', label: 'The doctor' }],
+    check: (d) => {
+      const items = Array.isArray(d.items) ? d.items : [];
+      if (!items.length) throw new DbError('Add at least one medicine');
+      items.forEach((m: any, i: number) => { if (blank(m.medicine)) throw new DbError(`Medicine ${i + 1}: enter the medicine name`); if (blank(m.dosage)) throw new DbError(`Medicine ${i + 1}: enter the dosage`); if (blank(m.frequency)) throw new DbError(`Medicine ${i + 1}: choose how often`); if (blank(m.duration)) throw new DbError(`Medicine ${i + 1}: enter the number of days`); });
+    },
+  },
+  diagnosticOrders: {
+    label: 'test order', required: { patientId: 'Patient', doctorId: 'Doctor', category: 'Category', testName: 'Test', status: 'Status' },
+    parents: [{ field: 'patientId', col: 'patients', label: 'The patient' }, { field: 'doctorId', col: 'staff', label: 'The doctor' }],
+    check: (d) => { if (d.status === 'Completed' && blank(d.result) && blank(d.fileName)) throw new DbError('Enter the result or attach the report before completing the test'); },
+  },  patientDocuments: {
     label: 'document', required: { patientId: 'Patient', docType: 'Document type', title: 'Title', fileName: 'File' },
     parents: [{ field: 'patientId', col: 'patients', label: 'The patient' }],
   },

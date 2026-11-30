@@ -1,978 +1,220 @@
 "use client";
 
-import { useState, useEffect } from "react";
-import { useAuthStore } from "@/lib/store";
-import Link from "next/link";
+import React, { useState } from 'react';
+import Link from 'next/link';
+import { Activity, AlertCircle, BedDouble, CalendarDays, Timer, Calendar, CheckCircle2, ClipboardList, Clock, IndianRupee, Stethoscope, TrendingUp, Users } from 'lucide-react';
+import { useAuthStore } from '@/lib/store';
+import { useDb, type Row } from '@/data/db';
+import { callPatient, doctorsOf, followUps, fullName, patientOf, queueOrder, tokenLabel } from '@/data/receptionActions';
+import { WEEKDAYS, addDays, computeSlots, leaveOn, sessionsOn, todayStr, weekdayOf } from '@/data/slots';
+import { fmtDate } from '@/data/actions';
+import { Tabs, useMounted } from '@/features/admin/ui';
+import { Alert, CompleteVisitModal, Pill, SmallBtn, errMsg } from '@/features/reception/parts';
+import { myDoctorId } from '@/features/doctor/DoctorAppointments';
 
-import { appointmentAPI, dashboardAPI, bloodBankAPI, patientAPI } from "@/lib/api";
-import {
-  Calendar,
-  FileText,
-  Users,
-  ClipboardList,
-  Clock,
-  ArrowUpRight,
-  Loader,
-  TrendingUp,
-  User,
-  CheckCircle,
-  AlertCircle,
-  Check,
-  Loader2,
-} from "lucide-react";
-import DataTable, { Column } from "@/components/UI/DataTable";
+const card = 'bg-dark-secondary border border-gray-800 rounded-2xl';
+const to12 = (t: string) => { if (!t || !t.includes(':')) return t || '-'; const [h, m] = t.split(':').map(Number); return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h >= 12 ? 'PM' : 'AM'}`; };
+const initials = (n: string) => n.split(' ').map((w) => w[0]).slice(0, 2).join('').toUpperCase();
 
-interface DoctorStats {
-  appointments: number;
-  urgentAppointments: number;
-  pendingReports: number;
-  readyReports: number;
-  activePatients: number;
-  newPatients: number;
-  pendingTasks: number;
-  highPriorityTasks: number;
-}
-
-interface Appointment {
-  id: string;
-  patientName: string;
-  patientAvatar?: string;
-  time: string;
-  duration: string;
-  type: string;
-  status: string;
-  prescriptionStatus?: string;
-}
-
-interface UpcomingAppointment {
-  id: string;
-  patientName: string;
-  date: string;
-  time: string;
-  type: string;
-  status: string;
-}
-
-interface Patient {
-  id: string;
-  name: string;
-  email: string;
-  phone: string;
-  appointmentCount: number;
-  lastAppointment: string;
-}
-
-interface Task {
-  id: string;
-  patientName: string;
-  description: string;
-  date: string;
-  time: string;
-  priority: "high" | "medium" | "low";
-  status: string;
-}
-
-interface DashboardStats {
-  totalDoctors?: number;
-  totalPatients?: number;
-  totalAppointments?: number;
-  pendingAppointments?: number;
-  totalRevenue?: number;
-}
-
-export default function DoctorDashboard() {
-  const { user } = useAuthStore();
-  const [activeTab, setActiveTab] = useState("schedule");
-  const [loading, setLoading] = useState(true);
-  const [doctorStats, setDoctorStats] = useState<DoctorStats>({
-    appointments: 0,
-    urgentAppointments: 0,
-    pendingReports: 0,
-    readyReports: 0,
-    activePatients: 0,
-    newPatients: 0,
-    pendingTasks: 0,
-    highPriorityTasks: 0,
-  });
-  const [todaySchedule, setTodaySchedule] = useState<Appointment[]>([]);
-  const [upcomingAppointments, setUpcomingAppointments] = useState<
-    UpcomingAppointment[]
-  >([]);
-  const [patients, setPatients] = useState<Patient[]>([]);
-  const [tasks, setTasks] = useState<Task[]>([]);
-  const [stats, setStats] = useState<DashboardStats | null>(null);
-  const [error, setError] = useState<string | null>(null);
-
-  const [allPatients, setAllPatients] = useState<any[]>([]);
-  const [bloodFormData, setBloodFormData] = useState({
-    patient: "",
-    bloodType: "",
-    numberOfUnits: "1",
-    department: "Surgery",
-    purpose: "Surgery",
-    emergencyRequest: false,
-    additionalNotes: ""
-  });
-  const [submittingBloodRequest, setSubmittingBloodRequest] = useState(false);
-
-  useEffect(() => {
-    const fetchData = async () => {
-      try {
-        setLoading(true);
-        setError(null);
-
-        const today = new Date();
-        today.setHours(0, 0, 0, 0);
-        const tomorrow = new Date(today);
-        tomorrow.setDate(tomorrow.getDate() + 1);
-
-        const todayRes = await appointmentAPI.list(1, 100, {
-          startDate: today.toISOString(),
-          endDate: tomorrow.toISOString(),
-          doctorId: user?.doctorId
-        });
-
-        const nextWeekRes = await appointmentAPI.list(1, 100, {
-          startDate: tomorrow.toISOString(),
-          doctorId: user?.doctorId
-        });
-
-        const pendingRes = await appointmentAPI.list(1, 100, {
-          status: "pending",
-          doctorId: user?.doctorId
-        });
-
-        const allAppointmentsRes = await appointmentAPI.list(1, 1000, {
-          doctorId: user?.doctorId
-        });
-
-        const todayAppts = todayRes.data.appointments || [];
-        const upcomingAppts = nextWeekRes.data.appointments || [];
-        const pendingAppts = pendingRes.data.appointments || [];
-        const allAppts = allAppointmentsRes.data.appointments || [];
-
-        const todayMapped: Appointment[] = todayAppts.map((apt: any) => ({
-          id: apt.id,
-          patientName: apt.patient?.name || "Unknown Patient",
-          time: apt.time || "00:00",
-          duration: "30 min",
-          type: "Check-up",
-          status: apt.status || "confirmed",
-          prescriptionStatus: apt.prescriptionStatus,
-        }));
-
-        const upcomingMapped: UpcomingAppointment[] = upcomingAppts.map(
-          (apt: any) => ({
-            id: apt.id,
-            patientName: apt.patient?.name || "Unknown Patient",
-            date: new Date(apt.date).toLocaleDateString("en-US", {
-              weekday: "long",
-              month: "short",
-              day: "numeric",
-            }),
-            time: apt.time || "00:00",
-            type: "Check-up",
-            status: apt.status || "confirmed",
-          })
-        );
-
-        const patientMap = new Map<string, Patient>();
-        allAppts.forEach((apt: any) => {
-          if (apt.patient?.id && !patientMap.has(apt.patient.id)) {
-            patientMap.set(apt.patient.id, {
-              id: apt.patient.id,
-              name: apt.patient.name || "Unknown Patient",
-              email: apt.patient.email || "N/A",
-              phone: apt.patient.phone || "N/A",
-              appointmentCount: 0,
-              lastAppointment: "",
-            });
-          } else if (apt.patient?.id && patientMap.has(apt.patient.id)) {
-            const existingPatient = patientMap.get(apt.patient.id)!;
-            if (!existingPatient.email || existingPatient.email === "N/A") {
-              existingPatient.email = apt.patient.email || "N/A";
-            }
-            if (!existingPatient.phone || existingPatient.phone === "N/A") {
-              existingPatient.phone = apt.patient.phone || "N/A";
-            }
-          }
-        });
-
-        allAppts.forEach((apt: any) => {
-          if (apt.patient?.id && patientMap.has(apt.patient.id)) {
-            const patient = patientMap.get(apt.patient.id)!;
-            patient.appointmentCount++;
-            const aptDate = new Date(apt.date).toLocaleDateString("en-US", {
-              month: "short",
-              day: "numeric",
-            });
-            if (!patient.lastAppointment) {
-              patient.lastAppointment = aptDate;
-            }
-          }
-        });
-
-        const tasksMapped: Task[] = pendingAppts.map((apt: any) => ({
-          id: apt.id,
-          patientName: apt.patient?.name || "Unknown Patient",
-          description: `Appointment with ${apt.patient?.name || "Unknown Patient"
-            }`,
-          date: new Date(apt.date).toLocaleDateString("en-US", {
-            month: "short",
-            day: "numeric",
-          }),
-          time: apt.time || "00:00",
-          priority: "high",
-          status: apt.status || "pending",
-        }));
-
-        const dashboardStats = await dashboardAPI.stats();
-
-        setTodaySchedule(todayMapped);
-        setUpcomingAppointments(upcomingMapped);
-        setPatients(Array.from(patientMap.values()));
-        setTasks(tasksMapped);
-        setStats(dashboardStats.data);
-
-        setDoctorStats({
-          appointments: todayAppts.length,
-          urgentAppointments: todayAppts.filter(
-            (a: any) => a.status === "urgent"
-          ).length,
-          pendingReports: 0,
-          readyReports: 0,
-          activePatients: patientMap.size,
-          newPatients: 0,
-          pendingTasks: pendingAppts.length,
-          highPriorityTasks: pendingAppts.length,
-        });
-      } catch (err) {
-        console.error("Failed to fetch data", err);
-        setError("Failed to load data");
-      } finally {
-        setLoading(false);
-      }
-    };
-
-    fetchData();
-  }, [user]);
-
-  useEffect(() => {
-    const fetchPatientsList = async () => {
-      try {
-        const res = await patientAPI.list(1, 200);
-        setAllPatients(res.data.patients || []);
-      } catch (e) {
-        console.error("Failed to load patients for blood issuance dropdown", e);
-      }
-    };
-    fetchPatientsList();
-  }, []);
-
-  const getStatusColor = (status: string) => {
-    switch (status.toLowerCase()) {
-      case "confirmed":
-        return "bg-blue-500/10 text-blue-500 border-blue-500/20";
-      case "urgent":
-        return "bg-red-500/10 text-red-500 border-red-500/20";
-      case "pending":
-        return "bg-yellow-500/10 text-yellow-500 border-yellow-500/20";
-      default:
-        return "bg-gray-500/10 text-gray-400 border-gray-500/20";
-    }
-  };
-
-  const getTypeColor = (type: string) => {
-    switch (type.toLowerCase()) {
-      case "check-up":
-        return "bg-emerald-500/10 text-emerald-500";
-      case "follow-up":
-        return "bg-blue-500/10 text-blue-500";
-      case "consultation":
-        return "bg-purple-500/10 text-purple-500";
-      case "new patient":
-        return "bg-yellow-500/10 text-yellow-500";
-      default:
-        return "bg-gray-500/10 text-gray-400";
-    }
-  };
-
-  const formatTime = (time24: string) => {
-    if (!time24 || !time24.includes(":")) return time24;
-    const [hours, minutes] = time24.split(":");
-    const hour = parseInt(hours);
-    const ampm = hour >= 12 ? "PM" : "AM";
-    const displayHour = hour > 12 ? hour - 12 : hour === 0 ? 12 : hour;
-    return `${displayHour}:${minutes} ${ampm}`;
-  };
-
-  const columns_0: Column<any>[] = [
-    {
-      header: "Name", accessor: (patient) => (<>\n<div className="flex items-center gap-2">
-        <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-purple-500 rounded-full flex items-center justify-center text-mdfont-semibold">
-          {patient.name
-            .split(" ")
-            .map((n) => n[0])
-            .join("")}
-        </div>
-        <span className="font-medium">
-          {patient.name}
-        </span>
-      </div>\n</>)
-    },
-    { header: "Email", accessor: (patient) => (<>\n{patient.email}\n</>) },
-    { header: "Phone", accessor: (patient) => (<>\n{patient.phone}\n</>) },
-    {
-      header: "Appointments", accessor: (patient) => (<>\n<span className="bg-blue-500/10 text-blue-400 px-3 py-1 rounded-full text-sm">
-        {patient.appointmentCount}
-      </span>\n</>)
-    },
-    { header: "Last Visit", accessor: (patient) => (<>\n{patient.lastAppointment || "N/A"}\n</>) },
-  ];
-
-
+function Stat({ icon: Icon, label, value, note, tone, href }: { icon: any; label: string; value: React.ReactNode; note: string; tone: string; href: string }) {
   return (
-    <>
-      <div className="space-y-6">
-        <div>
-          <h1 className="text-3xl ">Welcome back, Doctor</h1>
-          <p className="text-gray-400 mt-1 text-xs">
-            Here's what's happening with your patients today.
-          </p>
-        </div>
-
-        {loading ? (
-          <div className="flex items-center justify-center h-64">
-            <div className="flex flex-col items-center gap-2">
-              <Loader className="animate-spin" size={24} />
-              <p className="text-gray-400">Loading appointments...</p>
-            </div>
-          </div>
-        ) : error ? (
-          <div className="bg-red-500/10 border border-red-500/20 rounded p-4 text-red-500">
-            {error}
-          </div>
-        ) : (
-          <>
-            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
-              <div className="card card-hover border-l-4 border-l-blue-500">
-                <div className="flex items-start justify-between">
-                  <div className="flex-1">
-                    <div className="flex items-center gap-2 mb-3">
-                      <div className="p-2 bg-blue-500/10 rounded">
-                        <Calendar className="text-blue-500" size={20} />
-                      </div>
-                      <div>
-                        <p className="text-mdtext-gray-400">Appointments</p>
-                        <p className="text-xs text-red-400">
-                          {doctorStats.urgentAppointments} urgent
-                        </p>
-                      </div>
-                    </div>
-                    <p className="text-3xl  mb-2">
-                      {doctorStats.appointments}
-                    </p>
-                    <p className="text-mdtext-gray-400">
-                      Today's consultations
-                    </p>
-                    <button className="mt-3 text-blue-500 text-mdflex items-center gap-1 hover:gap-2 transition-all">
-                      View Schedule <ArrowUpRight size={14} />
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              <div className="card card-hover border-l-4 border-l-emerald-500">
-                <div className="flex items-start justify-between">
-                  <div className="flex-1">
-                    <div className="flex items-center gap-2 mb-3">
-                      <div className="p-2 bg-emerald-500/10 rounded">
-                        <FileText className="text-emerald-500" size={20} />
-                      </div>
-                      <div>
-                        <p className="text-mdtext-gray-400">Pending Reports</p>
-                        <p className="text-xs text-emerald-400">
-                          {doctorStats.readyReports} ready
-                        </p>
-                      </div>
-                    </div>
-                    <p className="text-3xl  mb-2">
-                      {doctorStats.pendingReports}
-                    </p>
-                    <p className="text-mdtext-gray-400">
-                      Lab results awaiting review
-                    </p>
-                    <button className="mt-3 text-emerald-500 text-mdflex items-center gap-1 hover:gap-2 transition-all">
-                      Review Reports <ArrowUpRight size={14} />
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              <div className="card card-hover border-l-4 border-l-yellow-500">
-                <div className="flex items-start justify-between">
-                  <div className="flex-1">
-                    <div className="flex items-center gap-2 mb-3">
-                      <div className="p-2 bg-yellow-500/10 rounded">
-                        <Users className="text-yellow-500" size={20} />
-                      </div>
-                      <div>
-                        <p className="text-mdtext-gray-400">Active Patients</p>
-                        <p className="text-xs text-yellow-400">
-                          {doctorStats.newPatients} new
-                        </p>
-                      </div>
-                    </div>
-                    <p className="text-3xl  mb-2">
-                      {doctorStats.activePatients}
-                    </p>
-                    <p className="text-mdtext-gray-400">
-                      Total patient count this week
-                    </p>
-                    <button className="mt-3 text-yellow-500 text-mdflex items-center gap-1 hover:gap-2 transition-all">
-                      Patient Records <ArrowUpRight size={14} />
-                    </button>
-                  </div>
-                </div>
-              </div>
-
-              <div className="card card-hover border-l-4 border-l-purple-500">
-                <div className="flex items-start justify-between">
-                  <div className="flex-1">
-                    <div className="flex items-center gap-2 mb-3">
-                      <div className="p-2 bg-purple-500/10 rounded">
-                        <ClipboardList className="text-purple-500" size={20} />
-                      </div>
-                      <div>
-                        <p className="text-mdtext-gray-400">Pending Tasks</p>
-                        <p className="text-xs text-red-400">
-                          {doctorStats.highPriorityTasks} high priority
-                        </p>
-                      </div>
-                    </div>
-                    <p className="text-3xl  mb-2">
-                      {doctorStats.pendingTasks}
-                    </p>
-                    <p className="text-mdtext-gray-400">
-                      Tasks requiring attention
-                    </p>
-                    <button className="mt-3 text-purple-500 text-mdflex items-center gap-1 hover:gap-2 transition-all">
-                      View Tasks <ArrowUpRight size={14} />
-                    </button>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div className="card">
-              <div className="flex gap-4 border-b border-dark-tertiary mb-6 overflow-x-auto">
-                {["schedule", "patients", "tasks", "stats", "issue blood"].map((tab) => (
-                  <button
-                    key={tab}
-                    onClick={() => setActiveTab(tab)}
-                    className={`p-2 text-mdfont-medium capitalize transition-colors relative whitespace-nowrap ${activeTab === tab
-                      ? "text-white"
-                      : "text-gray-400 hover:text-gray-300"
-                      }`}
-                  >
-                    {tab === "issue blood" ? "Issue Blood" : tab}
-                    {activeTab === tab && (
-                      <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-emerald-500" />
-                    )}
-                  </button>
-                ))}
-              </div>
-
-              {activeTab === "schedule" && (
-                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                  <div>
-                    <h3 className="text-lg font-semibold mb-4">
-                      Today's Schedule
-                    </h3>
-                    <p className="text-gray-400 text-mdmb-6">
-                      You have {doctorStats.appointments} appointments scheduled
-                      for today
-                    </p>
-                    <div className="space-y-3">
-                      {todaySchedule.map((apt) => (
-                        <div
-                          key={apt.id}
-                          className="flex items-center justify-between p-4 bg-dark-secondary rounded hover:bg-dark-tertiary transition-colors border border-dark-tertiary"
-                        >
-                          <div className="flex items-center gap-4">
-                            <div className="w-12 h-12 bg-gradient-to-br from-emerald-500 to-blue-500 rounded-full flex items-center justify-center text-mdfont-semibold">
-                              {apt.patientName
-                                .split(" ")
-                                .map((n) => n[0])
-                                .join("")}
-                            </div>
-                            <div>
-                              <p className="font-semibold">{apt.patientName}</p>
-                              <div className="flex items-center gap-2 mt-1">
-                                <p className="text-mdtext-gray-400 flex items-center gap-1">
-                                  <Clock size={14} />
-                                  {formatTime(apt.time)} • {apt.duration}
-                                </p>
-                              </div>
-                            </div>
-                          </div>
-                          <div className="flex items-center gap-2">
-                            <span
-                              className={`px-3 py-1 rounded-full text-xs font-medium ${getTypeColor(
-                                apt.type
-                              )}`}
-                            >
-                              {apt.type}
-                            </span>
-                            {apt.status?.toLowerCase() === "completed" ? (
-                              <div className="flex flex-wrap items-center gap-2">
-                                <span className="text-xs  text-emerald-400 bg-emerald-500/10 border border-emerald-500/20 px-2.5 py-1 rounded flex items-center gap-1.5">
-                                  ✓ Completed
-                                </span>
-                                {apt.prescriptionStatus !== null && apt.prescriptionStatus !== undefined && (
-                                  apt.prescriptionStatus === "Completed" ? (
-                                    <span className="text-xs  text-[#1abc9c] bg-[#1abc9c]/10 border border-[#1abc9c]/20 px-2.5 py-1 rounded flex items-center gap-1.5" title="Pharmacy has dispensed all medications and cleared bills.">
-                                      <Check size={13} className="text-[#1abc9c]" />
-                                      Rx: Dispensed
-                                    </span>
-                                  ) : (
-                                    <span className="text-xs  text-amber-400 bg-amber-500/10 border border-amber-500/20 px-2.5 py-1 rounded flex items-center gap-1.5 animate-pulse" title="Awaiting medication dispense and stock allocation at pharmacy.">
-                                      <Loader2 size={13} className="animate-spin text-amber-500" />
-                                      Rx: Dispense Pending
-                                    </span>
-                                  )
-                                )}
-                              </div>
-                            ) : (
-                              <Link href={`/appointments/consultation/${apt.id}`}>
-                                <button className="p-2 bg-dark-tertiary hover:bg-emerald-500 text-white rounded text-mdtransition-colors active:scale-95">
-                                  Start Consultation
-                                </button>
-                              </Link>
-                            )}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-
-                  <div>
-                    <h3 className="text-lg font-semibold mb-4">
-                      Upcoming Appointments
-                    </h3>
-                    <p className="text-gray-400 text-mdmb-6">
-                      Your upcoming appointments for the week
-                    </p>
-                    <div className="space-y-3">
-                      {upcomingAppointments.map((apt) => (
-                        <div
-                          key={apt.id}
-                          className="p-4 bg-dark-secondary rounded hover:bg-dark-tertiary transition-colors border border-dark-tertiary"
-                        >
-                          <div className="flex items-start justify-between mb-2">
-                            <div>
-                              <p className="font-semibold">{apt.patientName}</p>
-                              <p className="text-mdtext-gray-400 mt-1">
-                                {apt.date} at {formatTime(apt.time)}
-                              </p>
-                            </div>
-                            <span
-                              className={`px-3 py-1 rounded-full text-xs font-medium border ${getStatusColor(
-                                apt.status
-                              )}`}
-                            >
-                              {apt.status}
-                            </span>
-                          </div>
-                          <div className="flex items-center justify-between mt-3">
-                            <span
-                              className={`px-3 py-1 rounded-full text-xs font-medium ${getTypeColor(
-                                apt.type
-                              )}`}
-                            >
-                              {apt.type}
-                            </span>
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                </div>
-              )}
-
-              {activeTab === "patients" && (
-                <div>
-                  <h3 className="text-lg font-semibold mb-4">
-                    Active Patients ({patients.length})
-                  </h3>
-                  {patients.length === 0 ? (
-                    <div className="text-center py-12 text-gray-400">
-                      <Users className="mx-auto mb-4" size={48} />
-                      <p>No active patients</p>
-                    </div>
-                  ) : (
-                    <div className="overflow-x-auto">
-                      <DataTable columns={columns_0} data={patients} enableLocalSearch enableLocalPagination isLoading={loading} />
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {activeTab === "tasks" && (
-                <div>
-                  <h3 className="text-lg font-semibold mb-4">
-                    Pending Tasks ({tasks.length})
-                  </h3>
-                  {tasks.length === 0 ? (
-                    <div className="text-center py-12 text-gray-400">
-                      <ClipboardList className="mx-auto mb-4" size={48} />
-                      <p>No pending tasks</p>
-                    </div>
-                  ) : (
-                    <div className="space-y-3">
-                      {tasks.map((task) => (
-                        <div
-                          key={task.id}
-                          className="flex items-start justify-between p-4 bg-dark-secondary rounded hover:bg-dark-tertiary transition-colors border border-dark-tertiary"
-                        >
-                          <div className="flex items-start gap-3 flex-1">
-                            <div className="p-2 bg-red-500/10 rounded mt-1">
-                              <AlertCircle className="text-red-500" size={15} />
-                            </div>
-                            <div>
-                              <p className="font-semibold">
-                                {task.patientName}
-                              </p>
-                              <p className="text-mdtext-gray-400 mt-1">
-                                {task.description}
-                              </p>
-                              <div className="flex items-center gap-4 mt-2 text-xs text-gray-500">
-                                <span className="flex items-center gap-1">
-                                  <Calendar size={14} />
-                                  {task.date}
-                                </span>
-                                <span className="flex items-center gap-1">
-                                  <Clock size={14} />
-                                  {formatTime(task.time)}
-                                </span>
-                              </div>
-                            </div>
-                          </div>
-                          <span className="bg-red-500/10 text-red-400 px-3 py-1 rounded-full text-xs font-medium whitespace-nowrap ml-2">
-                            High Priority
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  )}
-                </div>
-              )}
-
-              {activeTab === "issue blood" && (
-                <div className="space-y-6 max-w-3xl">
-                  <div>
-                    <h3 className="text-lg font-semibold mb-1">
-                      Issue Blood & Request Transfusion
-                    </h3>
-                    <p className="text-gray-400 text-sm">
-                      Submit a request to issue blood units for a patient. Once submitted, this request will be immediately logged and visible to the Inventory Department.
-                    </p>
-                  </div>
-
-                  <form
-                    onSubmit={async (e) => {
-                      e.preventDefault();
-                      if (!bloodFormData.patient || !bloodFormData.bloodType || !bloodFormData.numberOfUnits) {
-                        alert("Please fill in all required fields.");
-                        return;
-                      }
-
-                      try {
-                        setSubmittingBloodRequest(true);
-                        const selectedPatient = allPatients.find(p => p.id === bloodFormData.patient);
-                        const submitData = {
-                          bloodType: bloodFormData.bloodType,
-                          units: parseInt(bloodFormData.numberOfUnits),
-                          recipient: selectedPatient ? selectedPatient.name : "Unknown Recipient",
-                          recipientId: bloodFormData.patient,
-                          requestingDoctor: `Dr. ${user?.name || "Doctor"}`,
-                          purpose: bloodFormData.purpose || "Medical",
-                          department: bloodFormData.department || "General",
-                        };
-
-                        const response = await bloodBankAPI.createIssue(submitData);
-                        if (response.data && response.data.success) {
-                          alert("Blood issue request submitted successfully!");
-                          setBloodFormData({
-                            patient: "",
-                            bloodType: "",
-                            numberOfUnits: "1",
-                            department: "Surgery",
-                            purpose: "Surgery",
-                            emergencyRequest: false,
-                            additionalNotes: ""
-                          });
-                          setActiveTab("schedule");
-                        } else {
-                          alert("Error submitting request: " + (response.data.error || "Failed to issue blood"));
-                        }
-                      } catch (error) {
-                        console.error("Error submitting blood issue request:", error);
-                        alert("Error submitting blood issue request");
-                      } finally {
-                        setSubmittingBloodRequest(false);
-                      }
-                    }}
-                    className="space-y-4"
-                  >
-                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                      <div>
-                        <label className="block text-xs font-medium text-gray-300 mb-1.5">
-                          Recipient Patient <span className="text-red-500">*</span>
-                        </label>
-                        <select
-                          value={bloodFormData.patient}
-                          onChange={(e) => setBloodFormData(prev => ({ ...prev, patient: e.target.value }))}
-                          className="input-field w-full"
-                          required
-                        >
-                          <option value="">Select recipient patient</option>
-                          {allPatients.map((p) => (
-                            <option key={p.id} value={p.id}>
-                              {p.name} ({p.id})
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-
-                      <div>
-                        <label className="block text-xs font-medium text-gray-300 mb-1.5">
-                          Blood Type <span className="text-red-500">*</span>
-                        </label>
-                        <select
-                          value={bloodFormData.bloodType}
-                          onChange={(e) => setBloodFormData(prev => ({ ...prev, bloodType: e.target.value }))}
-                          className="input-field w-full"
-                          required
-                        >
-                          <option value="">Select blood type</option>
-                          {["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"].map((type) => (
-                            <option key={type} value={type}>
-                              {type}
-                            </option>
-                          ))}
-                        </select>
-                      </div>
-
-                      <div>
-                        <label className="block text-xs font-medium text-gray-300 mb-1.5">
-                          Number of Units <span className="text-red-500">*</span>
-                        </label>
-                        <input
-                          type="number"
-                          value={bloodFormData.numberOfUnits}
-                          onChange={(e) => setBloodFormData(prev => ({ ...prev, numberOfUnits: e.target.value }))}
-                          placeholder="Enter number of units"
-                          min="1"
-                          className="input-field w-full"
-                          required
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block text-xs font-medium text-gray-300 mb-1.5">
-                          Requesting Doctor
-                        </label>
-                        <input
-                          type="text"
-                          value={`Dr. ${user?.name || "Doctor"}`}
-                          disabled
-                          className="input-field w-full opacity-60 cursor-not-allowed"
-                        />
-                      </div>
-
-                      <div>
-                        <label className="block text-xs font-medium text-gray-300 mb-1.5">
-                          Department
-                        </label>
-                        <select
-                          value={bloodFormData.department}
-                          onChange={(e) => setBloodFormData(prev => ({ ...prev, department: e.target.value }))}
-                          className="input-field w-full"
-                        >
-                          <option value="Emergency">Emergency</option>
-                          <option value="Surgery">Surgery</option>
-                          <option value="Cardiology">Cardiology</option>
-                          <option value="Internal Medicine">Internal Medicine</option>
-                          <option value="Obstetrics">Obstetrics</option>
-                          <option value="Oncology">Oncology</option>
-                          <option value="Nephrology">Nephrology</option>
-                        </select>
-                      </div>
-
-                      <div>
-                        <label className="block text-xs font-medium text-gray-300 mb-1.5">
-                          Purpose of Transfusion
-                        </label>
-                        <select
-                          value={bloodFormData.purpose}
-                          onChange={(e) => setBloodFormData(prev => ({ ...prev, purpose: e.target.value }))}
-                          className="input-field w-full"
-                        >
-                          <option value="Surgery">Surgery</option>
-                          <option value="Trauma">Trauma</option>
-                          <option value="Anemia">Anemia Treatment</option>
-                          <option value="Cancer">Cancer Treatment</option>
-                          <option value="Childbirth">Childbirth</option>
-                          <option value="Other">Other</option>
-                        </select>
-                      </div>
-                    </div>
-
-                    <div className="flex items-center gap-2 py-2">
-                      <input
-                        type="checkbox"
-                        id="emergencyRequest"
-                        checked={bloodFormData.emergencyRequest}
-                        onChange={(e) => setBloodFormData(prev => ({ ...prev, emergencyRequest: e.target.checked }))}
-                        className="w-4 h-4 text-emerald-500 bg-dark-tertiary border-gray-600 rounded focus:ring-emerald-500 cursor-pointer"
-                      />
-                      <label htmlFor="emergencyRequest" className="text-sm font-medium text-red-400 cursor-pointer select-none">
-                        Mark as High-Priority Emergency Request
-                      </label>
-                    </div>
-
-                    <div>
-                      <label className="block text-xs font-medium text-gray-300 mb-1.5">
-                        Clinical Notes / Special Instructions
-                      </label>
-                      <textarea
-                        value={bloodFormData.additionalNotes}
-                        onChange={(e) => setBloodFormData(prev => ({ ...prev, additionalNotes: e.target.value }))}
-                        placeholder="Provide any relevant diagnosis details or instructions"
-                        rows={3}
-                        className="input-field w-full resize-none"
-                      />
-                    </div>
-
-                    <div className="pt-2">
-                      <button
-                        type="submit"
-                        disabled={submittingBloodRequest}
-                        className="btn-primary flex items-center justify-center gap-2 px-6 py-2.5"
-                      >
-                        {submittingBloodRequest ? "Submitting Request..." : "Submit Blood Issue Request"}
-                      </button>
-                    </div>
-                  </form>
-                </div>
-              )}
-
-              {activeTab === "stats" && (
-                <div>
-                  <h3 className="text-lg font-semibold mb-6">
-                    Dashboard Statistics
-                  </h3>
-                  {stats ? (
-                    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
-                      <div className="p-4 bg-dark-secondary rounded border border-dark-tertiary">
-                        <div className="flex items-start justify-between">
-                          <div>
-                            <p className="text-gray-400 text-mdmb-1">
-                              Total Doctors
-                            </p>
-                            <p className="text-3xl ">
-                              {stats.totalDoctors || 0}
-                            </p>
-                          </div>
-                          <div className="p-2 bg-blue-500/10 rounded">
-                            <Users className="text-blue-500" size={24} />
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="p-4 bg-dark-secondary rounded border border-dark-tertiary">
-                        <div className="flex items-start justify-between">
-                          <div>
-                            <p className="text-gray-400 text-mdmb-1">
-                              Total Patients
-                            </p>
-                            <p className="text-3xl ">
-                              {stats.totalPatients || 0}
-                            </p>
-                          </div>
-                          <div className="p-2 bg-emerald-500/10 rounded">
-                            <User className="text-emerald-500" size={24} />
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="p-4 bg-dark-secondary rounded border border-dark-tertiary">
-                        <div className="flex items-start justify-between">
-                          <div>
-                            <p className="text-gray-400 text-mdmb-1">
-                              Total Appointments
-                            </p>
-                            <p className="text-3xl ">
-                              {stats.totalAppointments || 0}
-                            </p>
-                          </div>
-                          <div className="p-2 bg-purple-500/10 rounded">
-                            <Calendar className="text-purple-500" size={24} />
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="p-4 bg-dark-secondary rounded border border-dark-tertiary">
-                        <div className="flex items-start justify-between">
-                          <div>
-                            <p className="text-gray-400 text-mdmb-1">
-                              Pending Appointments
-                            </p>
-                            <p className="text-3xl ">
-                              {stats.pendingAppointments || 0}
-                            </p>
-                          </div>
-                          <div className="p-2 bg-yellow-500/10 rounded">
-                            <AlertCircle
-                              className="text-yellow-500"
-                              size={24}
-                            />
-                          </div>
-                        </div>
-                      </div>
-
-                      <div className="p-4 bg-dark-secondary rounded border border-dark-tertiary lg:col-span-2">
-                        <div className="flex items-start justify-between">
-                          <div>
-                            <p className="text-gray-400 text-mdmb-1">
-                              Total Revenue
-                            </p>
-                            <p className="text-3xl ">
-                              ₹
-                              {typeof stats.totalRevenue === "number"
-                                ? stats.totalRevenue.toFixed(2)
-                                : "0.00"}
-                            </p>
-                          </div>
-                          <div className="p-2 bg-green-500/10 rounded">
-                            <TrendingUp className="text-green-500" size={24} />
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  ) : (
-                    <div className="text-center py-12 text-gray-400">
-                      <Loader className="mx-auto mb-4 animate-spin" size={48} />
-                      <p>Loading statistics...</p>
-                    </div>
-                  )}
-                </div>
-              )}
-            </div>
-          </>
-        )}
-      </div>
-    </>
+    <Link href={href} className={`${card} p-5 block hover:shadow-md transition-shadow`}>
+      <div className="flex items-center gap-3"><span className={`w-10 h-10 rounded-xl flex items-center justify-center ${tone}`}><Icon size={20} /></span><span className="text-sm text-gray-400">{label}</span></div>
+      <p className="text-3xl font-semibold text-white mt-4">{value}</p><p className="text-xs text-gray-500 mt-1">{note}</p>
+    </Link>
   );
 }
+
+/** The signed-in doctor's own dashboard. All numbers come from the hospital records saved in this browser. */
+export default function DoctorDashboard() {
+  const db = useDb();
+  const mounted = useMounted();
+  const user = useAuthStore((s) => s.user);
+  const [msg, setMsg] = useState<{ k: 'ok' | 'err'; t: string } | null>(null);
+  const [completing, setCompleting] = useState<Row | null>(null);
+  if (!mounted) return <div className="py-16 text-center text-sm text-gray-400">Loading...</div>;
+
+  const t = todayStr();
+  const mine = myDoctorId(db, user);
+  const me = db.staff.find((s) => s.id === mine);
+  const own = (a: Row) => !mine || a.doctorId === mine;
+  const appts = db.appointments.filter(own);
+  const today = appts.filter((a) => a.date === t).sort((a, b) => String(a.time).localeCompare(String(b.time)));
+  const live = today.filter((a) => !['Cancelled', 'No-show'].includes(a.status));
+  const waiting = today.filter((a) => a.status === 'Checked-in').sort(queueOrder);
+  const inRoom = today.find((a) => a.status === 'In consultation');
+  const upcoming = appts.filter((a) => a.date > t && a.date <= addDays(t, 14) && a.status === 'Booked').sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`));
+  const admitted = db.admissions.filter((a) => a.status === 'Admitted' && (!mine || a.doctorId === mine));
+  const fus = followUps(db).filter((f) => own(f.appointment) && f.state !== 'Booked');
+  const fuDue = fus.filter((f) => f.state === 'Overdue' || f.state === 'Due today');
+
+  const patientMap = new Map<string, { id: string; visits: number; last: string }>();
+  appts.filter((a) => a.status !== 'Cancelled').forEach((a) => { const e = patientMap.get(a.patientId) || { id: a.patientId, visits: 0, last: '' }; e.visits++; if (a.status === 'Completed' && a.date > e.last) e.last = a.date; patientMap.set(a.patientId, e); });
+  db.admissions.filter((a) => !mine || a.doctorId === mine).forEach((a) => { if (!patientMap.has(a.patientId)) patientMap.set(a.patientId, { id: a.patientId, visits: 0, last: '' }); });
+  const myPatients = [...patientMap.values()].filter((x) => patientOf(db, x.id)).sort((a, b) => b.last.localeCompare(a.last));
+
+  const call = (a: Row) => { try { callPatient(a.id); setMsg({ k: 'ok', t: `${tokenLabel(a.tokenNo)} ${fullName(patientOf(db, a.patientId))} called in` }); } catch (e) { setMsg({ k: 'err', t: errMsg(e) }); } };
+  const revenue = db.appointments.filter((a) => a.status === 'Completed').reduce((n, a) => n + (Number(a.fee) || 0), 0);
+
+  // ---- today's overview, agenda, last 7 days, week
+  const sessionsToday = mine ? sessionsOn(db, mine, t) : [];
+  const leaveToday = mine ? leaveOn(db, mine, t) : null;
+  const slotsToday = mine ? computeSlots(db, mine, t) : [];
+  const freeToday = slotsToday.filter((x) => x.state === 'free').length;
+  const flow = [['Booked', today.filter((a) => a.status === 'Booked').length, '#cfd8dc'], ['Waiting', waiting.length, '#ffc857'], ['With you', inRoom ? 1 : 0, '#1f3a5f'], ['Completed', today.filter((a) => a.status === 'Completed').length, '#5fd6d0'], ['Cancelled / no-show', today.filter((a) => ['Cancelled', 'No-show'].includes(a.status)).length, '#f28b82']] as [string, number, string][];
+  const flowTotal = flow.reduce((n, x) => n + x[1], 0) || 1;
+  const waits = waiting.map((a) => Math.max(0, Math.round((Date.now() - new Date(a.checkedInAt || Date.now()).getTime()) / 60000)));
+  const avgWait = waits.length ? Math.round(waits.reduce((n, x) => n + x, 0) / waits.length) : 0;
+  const days7 = Array.from({ length: 7 }, (_, i) => addDays(t, i - 6));
+  const bars = days7.map((d) => { const a = appts.filter((x) => x.date === d); return { d, booked: a.filter((x) => !['Cancelled', 'No-show'].includes(x.status)).length, done: a.filter((x) => x.status === 'Completed').length }; });
+  const maxBar = Math.max(3, ...bars.map((b) => b.booked));
+  const mix = (['New', 'Follow-up', 'Walk-in', 'Emergency'] as const).map((k) => [k, appts.filter((a) => a.visitType === k && a.status !== 'Cancelled').length] as [string, number]).filter((x) => x[1] > 0);
+  const mixTotal = mix.reduce((n, x) => n + x[1], 0) || 1; const MIXC = ['#1f3a5f', '#5fd6d0', '#a5f0ec', '#f28b82'];
+  const startH = Math.min(8, ...sessionsToday.map((s) => Number(String(s.startTime).slice(0, 2))), ...today.map((a) => Number(String(a.time).slice(0, 2)) || 8));
+  const endH = Math.max(18, ...sessionsToday.map((s) => Number(String(s.endTime).slice(0, 2)) + 1), ...today.map((a) => (Number(String(a.time).slice(0, 2)) || 8) + 1));
+  const hours = Array.from({ length: Math.max(1, endH - startH) }, (_, i) => startH + i);
+  const monday = addDays(t, -WEEKDAYS.indexOf(weekdayOf(t) as any));
+  const week = Array.from({ length: 7 }, (_, i) => addDays(monday, i)).map((d) => ({ d, name: weekdayOf(d), sessions: mine ? sessionsOn(db, mine, d) : [], leave: mine ? leaveOn(db, mine, d) : null, slots: mine ? computeSlots(db, mine, d) : [], booked: appts.filter((a) => a.date === d && !['Cancelled', 'No-show'].includes(a.status)).length }));
+  const R = 52, CIRC = 2 * Math.PI * R; let acc = 0;
+
+  const overview = (
+    <div className="space-y-6" data-testid="today-overview">
+      <section className={`${card} p-6`}>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div><h3 className="text-base font-semibold text-white flex items-center gap-2"><Activity size={18} className="text-blue-500" />Today's overview</h3>
+            <p className="text-sm text-gray-500">{new Date(`${t}T00:00:00`).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' })}{leaveToday ? ' · you are on leave' : sessionsToday.length ? ` · OPD ${sessionsToday.map((s) => `${to12(s.startTime)} - ${to12(s.endTime)}`).join(', ')}` : mine ? ' · no OPD scheduled' : ''}</p></div>
+          <div className="flex gap-3 text-sm"><span className="px-3 py-1.5 rounded-xl bg-[#e9fbfa] text-[#0e4f55] flex items-center gap-1.5"><Timer size={14} />Avg wait {avgWait} min</span>{mine && !leaveToday && <span className="px-3 py-1.5 rounded-xl bg-[#f4f6f7] text-gray-300">{freeToday} of {slotsToday.length} slots free</span>}</div>
+        </div>
+        <div className="mt-5 flex h-4 rounded-full overflow-hidden bg-gray-500/10" data-testid="flow-bar">{flow.map(([l, n, col]) => n > 0 && <div key={l} title={`${l}: ${n}`} style={{ width: `${(n / flowTotal) * 100}%`, background: col }} />)}</div>
+        <div className="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-xs text-gray-500">{flow.map(([l, n, col]) => <span key={l} className="flex items-center gap-1.5"><i className="w-2.5 h-2.5 rounded-full" style={{ background: col }} />{l} <b className="text-white">{n}</b></span>)}</div>
+      </section>
+
+      <div className="grid grid-cols-1 xl:grid-cols-3 gap-6">
+        <section className={`${card} p-6 xl:col-span-2`}>
+          <div className="flex items-center justify-between"><div><h3 className="text-base font-semibold text-white">My visits, last 7 days</h3><p className="text-xs text-gray-500">Booked and completed</p></div>
+            <div className="flex gap-4 text-xs text-gray-500"><span className="flex items-center gap-1"><i className="w-2 h-2 rounded-full bg-[#1f3a5f]" />Booked</span><span className="flex items-center gap-1"><i className="w-2 h-2 rounded-full bg-[#5fd6d0]" />Completed</span></div></div>
+          <div className="mt-5 flex items-end gap-3 h-40" data-testid="visit-chart">{bars.map((b) => (
+            <div key={b.d} className="flex-1 flex flex-col items-center gap-2 h-full justify-end" title={`${b.d}: ${b.booked} booked, ${b.done} completed`}>
+              <div className="flex items-end gap-1 w-full justify-center flex-1"><div className="w-3 rounded-t-full bg-[#1f3a5f]" style={{ height: `${(b.booked / maxBar) * 100}%`, minHeight: b.booked ? 6 : 2 }} /><div className="w-3 rounded-t-full bg-[#5fd6d0]" style={{ height: `${(b.done / maxBar) * 100}%`, minHeight: b.done ? 6 : 2 }} /></div>
+              <span className={`text-[11px] ${b.d === t ? 'font-semibold text-white' : 'text-gray-500'}`}>{b.d.slice(8)} {weekdayOf(b.d).slice(0, 3)}</span></div>))}</div>
+        </section>
+        <section className={`${card} p-6`}>
+          <h3 className="text-base font-semibold text-white">Visit types</h3><p className="text-xs text-gray-500">All my appointments</p>
+          <div className="flex items-center justify-center my-3 relative">
+            <svg width="140" height="140" viewBox="0 0 140 140" className="-rotate-90"><circle cx="70" cy="70" r={R} fill="none" stroke="#eef1f3" strokeWidth="18" />
+              {mix.map(([k, n], i) => { const len = (n / mixTotal) * CIRC; const el = <circle key={k} cx="70" cy="70" r={R} fill="none" stroke={MIXC[i % 4]} strokeWidth="18" strokeDasharray={`${Math.max(0, len - 3)} ${CIRC}`} strokeDashoffset={-acc} strokeLinecap="round" />; acc += len; return el; })}</svg>
+            <div className="absolute text-center"><p className="text-2xl font-semibold text-white">{mix.reduce((n, x) => n + x[1], 0)}</p><p className="text-[11px] text-gray-500">visits</p></div>
+          </div>
+          <ul className="space-y-1 text-sm">{mix.map(([k, n], i) => <li key={k} className="flex justify-between"><span className="flex items-center gap-2 text-gray-300"><i className="w-2.5 h-2.5 rounded-full" style={{ background: MIXC[i % 4] }} />{k}</span><b className="text-white">{n}</b></li>)}{!mix.length && <li className="text-gray-500 text-center">No visits yet.</li>}</ul>
+        </section>
+      </div>
+
+      <section className={`${card} p-6`}>
+        <h3 className="text-base font-semibold text-white mb-4">Today's agenda</h3>
+        <ol className="divide-y divide-gray-800" data-testid="agenda">
+          {hours.map((h) => { const hh = String(h).padStart(2, '0'); const inSession = sessionsToday.some((s) => `${hh}:00` >= String(s.startTime).slice(0, 5).replace(/:\d\d$/, ':00') && `${hh}:00` < String(s.endTime)); const list = today.filter((a) => Number(String(a.time).slice(0, 2)) === h); return (
+            <li key={h} className="flex gap-4 py-2.5 min-h-[44px]"><span className="w-16 text-xs text-gray-500 pt-1 shrink-0">{to12(`${hh}:00`)}</span>
+              <div className="flex-1 flex flex-wrap items-center gap-2">
+                {list.map((a) => <Link key={a.id} href={`/front-office/profile/${a.patientId}`} className={`px-3 py-1.5 rounded-xl text-xs font-medium border ${a.status === 'In consultation' ? 'bg-[#1f3a5f] text-white border-[#1f3a5f] wn-tab-on' : a.status === 'Completed' ? 'bg-[#e9fbfa] border-[#bfeeed] text-[#0e4f55]' : a.status === 'Checked-in' ? 'bg-amber-50 border-amber-200 text-amber-700' : ['Cancelled', 'No-show'].includes(a.status) ? 'bg-gray-100 border-gray-200 text-gray-400 line-through' : 'bg-white border-gray-300 text-gray-700'}`}>{to12(a.time)} · {fullName(patientOf(db, a.patientId))}</Link>)}
+                {!list.length && <span className={`text-xs ${inSession ? 'text-emerald-600' : 'text-gray-300'}`}>{inSession ? 'OPD hours, free' : ''}</span>}
+              </div></li>); })}
+        </ol>
+      </section>
+    </div>
+  );
+
+  const weekTab = !mine ? <Alert kind="info">Link this login to a doctor in Staff master to see your weekly OPD schedule.</Alert> : (
+    <section className={`${card} p-6`}>
+      <h3 className="text-base font-semibold text-white flex items-center gap-2"><CalendarDays size={18} className="text-blue-500" />My week</h3>
+      <p className="text-sm text-gray-500 mb-4">OPD hours set by reception in Doctor Scheduling, with bookings and free slots.</p>
+      <div className="overflow-x-auto"><table className="w-full text-sm" data-testid="week-table"><thead><tr className="text-left">{['Day', 'Date', 'OPD hours', 'Booked', 'Free slots', 'Status'].map((h) => <th key={h} className="px-3 py-2">{h}</th>)}</tr></thead>
+        <tbody>{week.map((w) => { const free = w.slots.filter((x) => x.state === 'free').length; return (
+          <tr key={w.d} className={`border-b border-gray-800 ${w.d === t ? 'bg-[#e9fbfa]' : ''}`}><td className="px-3 py-3 font-medium text-white">{w.name}{w.d === t && <span className="ml-2 text-[10px] px-1.5 py-0.5 rounded bg-[#1f3a5f] text-white wn-tab-on">Today</span>}</td><td className="px-3 py-3">{fmtDate(w.d)}</td>
+            <td className="px-3 py-3">{w.leave ? '-' : w.sessions.length ? w.sessions.map((s) => `${to12(s.startTime)} - ${to12(s.endTime)}`).join(', ') : 'No OPD'}</td><td className="px-3 py-3">{w.booked}</td><td className="px-3 py-3">{w.leave || !w.sessions.length ? '-' : `${free} / ${w.slots.length}`}</td>
+            <td className="px-3 py-3">{w.leave ? <Pill value="Overdue" label="On leave" /> : w.sessions.length ? <Pill value="Completed" label="OPD day" /> : <span className="text-gray-400 text-xs">Off</span>}</td></tr>); })}</tbody></table></div>
+    </section>
+  );
+  const schedule = (
+    <div className="grid grid-cols-1 xl:grid-cols-2 gap-6">
+      <section className={`${card} p-6`}>
+        <div className="flex items-center justify-between mb-1"><h3 className="text-base font-semibold text-white">Today's schedule</h3><Link href="/doctor/appointments/today" className="text-xs text-blue-400">Open full list</Link></div>
+        <p className="text-sm text-gray-500 mb-4">{live.length} appointment{live.length === 1 ? '' : 's'} today{waiting.length ? `, ${waiting.length} waiting` : ''}.</p>
+        <ul className="space-y-3" data-testid="today-schedule">
+          {today.map((a) => { const p = patientOf(db, a.patientId); return (
+            <li key={a.id} className="flex items-center gap-3 p-3 rounded-xl bg-[#f4f6f7]" data-appt={a.id}>
+              <span className="w-11 h-11 rounded-full bg-[#a5f0ec] text-[#0e4f55] font-semibold text-sm flex items-center justify-center shrink-0">{initials(fullName(p) || '?')}</span>
+              <div className="min-w-0 flex-1"><Link href={`/front-office/profile/${a.patientId}`} className="font-semibold text-white hover:underline truncate block">{fullName(p)}</Link>
+                <p className="text-xs text-gray-500 flex items-center gap-1"><Clock size={12} />{to12(a.time)} · {tokenLabel(a.tokenNo)} · {a.reason || a.visitType}</p></div>
+              <Pill value={a.status} />
+              {a.status === 'Checked-in' && <SmallBtn onClick={() => call(a)} disabled={!!inRoom}>Call in</SmallBtn>}
+              {a.status === 'In consultation' && <SmallBtn tone="green" onClick={() => setCompleting(a)}>Complete</SmallBtn>}
+            </li>); })}
+          {!today.length && <li className="text-sm text-gray-500 py-6 text-center">No appointments booked for today.</li>}
+        </ul>
+      </section>
+      <section className={`${card} p-6`}>
+        <div className="flex items-center justify-between mb-1"><h3 className="text-base font-semibold text-white">Upcoming appointments</h3><Link href="/doctor/appointments/upcoming" className="text-xs text-blue-400">See all</Link></div>
+        <p className="text-sm text-gray-500 mb-4">Booked for the next two weeks.</p>
+        <ul className="space-y-3">
+          {upcoming.slice(0, 8).map((a) => (
+            <li key={a.id} className="p-3 rounded-xl border border-gray-800 flex items-center justify-between gap-3">
+              <div><p className="font-semibold text-white">{fullName(patientOf(db, a.patientId))}</p><p className="text-xs text-gray-500 mt-0.5">{fmtDate(a.date)} at {to12(a.time)} · {a.reason || a.visitType}</p></div>
+              <Pill value={a.status} />
+            </li>))}
+          {!upcoming.length && <li className="text-sm text-gray-500 py-6 text-center">Nothing booked ahead.</li>}
+        </ul>
+      </section>
+    </div>
+  );
+
+  const patientsTab = (
+    <section className={`${card} p-6`}>
+      <h3 className="text-base font-semibold text-white mb-4">{mine ? 'My patients' : 'Patients'} ({myPatients.length})</h3>
+      {myPatients.length === 0 ? <p className="text-center py-10 text-gray-500"><Users className="mx-auto mb-3" size={40} />No patients yet.</p> : (
+        <div className="overflow-x-auto"><table className="w-full text-sm" data-testid="my-patients"><thead><tr className="text-left">{['Name', 'UHID', 'Mobile', 'Visits', 'Last completed visit', ''].map((h, i) => <th key={i} className="px-3 py-2">{h}</th>)}</tr></thead>
+          <tbody>{myPatients.map((x) => { const p = patientOf(db, x.id)!; return (
+            <tr key={x.id} className="border-b border-gray-800"><td className="px-3 py-3 text-white font-medium">{fullName(p)}</td><td className="px-3 py-3">{p.uhid}</td><td className="px-3 py-3">{p.phone}</td><td className="px-3 py-3">{x.visits}</td><td className="px-3 py-3">{x.last ? fmtDate(x.last) : '-'}</td>
+              <td className="px-3 py-3 text-right"><Link href={`/front-office/profile/${p.id}`} className="text-blue-400 text-xs underline">Open profile</Link></td></tr>); })}</tbody></table></div>)}
+    </section>
+  );
+
+  const tasksTab = (
+    <section className={`${card} p-6`}>
+      <h3 className="text-base font-semibold text-white mb-1">Follow-ups to review ({fus.length})</h3>
+      <p className="text-sm text-gray-500 mb-4">Patients you asked to come back who have not booked yet.</p>
+      <ul className="space-y-3">{fus.map((f) => (
+        <li key={f.appointment.id} className="flex items-start justify-between gap-3 p-4 rounded-xl border border-gray-800">
+          <div className="flex gap-3"><span className="w-9 h-9 rounded-lg bg-red-500/10 text-red-500 flex items-center justify-center"><AlertCircle size={16} /></span>
+            <div><p className="font-semibold text-white">{fullName(patientOf(db, f.appointment.patientId))}</p><p className="text-xs text-gray-500 mt-1">Follow-up on {fmtDate(f.appointment.followUpDate)} · last visit {fmtDate(f.appointment.date)}</p></div></div>
+          <Pill value={f.state} />
+        </li>))}{!fus.length && <li className="text-sm text-gray-500 py-8 text-center"><ClipboardList className="mx-auto mb-2" size={36} />No pending follow-ups.</li>}</ul>
+    </section>
+  );
+
+  const statsTab = (
+    <div className="grid grid-cols-2 xl:grid-cols-3 gap-4" data-testid="hospital-stats">
+      {[['Doctors', doctorsOf(db).length, Stethoscope], ['Patients', db.patients.length, Users], ['All appointments', db.appointments.length, Calendar], ['Waiting to be seen (booked)', db.appointments.filter((a) => a.status === 'Booked').length, Clock], ['Admitted now', db.admissions.filter((a) => a.status === 'Admitted').length, BedDouble], ['Consultation fees (completed)', `Rs. ${revenue.toLocaleString('en-IN')}`, IndianRupee]].map(([l, v, I]: any) => (
+        <div key={l} className={`${card} p-5`}><div className="flex items-center justify-between"><div><p className="text-sm text-gray-400">{l}</p><p className="text-3xl font-semibold text-white mt-2">{v}</p></div><span className="w-10 h-10 rounded-xl bg-[#a5f0ec] text-[#0e4f55] flex items-center justify-center"><I size={20} /></span></div></div>))}
+    </div>
+  );
+
+  return (
+    <div className="space-y-6">
+      <div><h1 className="text-3xl font-semibold text-white">Welcome back, {me?.name || user?.name || 'Doctor'}</h1>
+        <p className="text-sm text-gray-400 mt-1">Here's what's happening with your patients today.{me ? ` ${me.designation}${me.specialization ? `, ${me.specialization}` : ''}.` : ''}</p></div>
+      {!mine && <Alert kind="info">This login is not linked to a doctor in Staff master, so the numbers below cover every doctor. Ask the administrator to link it from Hospital Administration, Doctor & Staff Master.</Alert>}
+      {msg && <Alert kind={msg.k}>{msg.t}</Alert>}
+
+      <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-4" data-testid="doctor-tiles">
+        <Stat icon={Calendar} label="Appointments today" value={live.length} note={`${waiting.length} waiting, ${live.filter((a) => a.status === 'Completed').length} completed`} tone="bg-blue-500/10 text-blue-500" href="/doctor/appointments/today" />
+        <Stat icon={CheckCircle2} label="With you now" value={inRoom ? tokenLabel(inRoom.tokenNo) : '-'} note={inRoom ? fullName(patientOf(db, inRoom.patientId)) : waiting[0] ? `Next: ${tokenLabel(waiting[0].tokenNo)}` : 'Nobody in the room'} tone="bg-emerald-500/10 text-emerald-500" href="/doctor/appointments/today" />
+        <Stat icon={Users} label="My patients" value={myPatients.length} note={`${admitted.length} admitted under you`} tone="bg-amber-500/10 text-amber-500" href="/patients" />
+        <Stat icon={ClipboardList} label="Follow-ups to review" value={fus.length} note={`${fuDue.length} due or overdue`} tone="bg-purple-500/10 text-purple-500" href="/dashboard/doctor" />
+      </div>
+
+      <Tabs tabs={[{ id: 'overview', label: 'Today\'s overview', node: overview }, { id: 'schedule', label: 'Schedule', node: schedule }, { id: 'week', label: 'My week', node: weekTab }, { id: 'patients', label: 'Patients', node: patientsTab }, { id: 'tasks', label: 'Tasks', node: tasksTab }, { id: 'stats', label: 'Hospital stats', node: statsTab }]} />
+      <CompleteVisitModal appt={completing} onClose={() => setCompleting(null)} onDone={(m) => setMsg({ k: 'ok', t: m })} />
+    </div>
+  );
+}
+void TrendingUp;

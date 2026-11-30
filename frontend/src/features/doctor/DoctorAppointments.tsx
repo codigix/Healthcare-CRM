@@ -22,11 +22,13 @@ export function myDoctorId(db: Db, user?: { doctorId?: string; name?: string } |
 }
 
 /** Appointments reception has booked for the signed-in doctor. 'today' lets the doctor call the next patient and finish visits. */
-export default function DoctorAppointments({ mode }: { mode: 'today' | 'upcoming' }) {
+export default function DoctorAppointments({ mode: initialMode }: { mode: 'today' | 'upcoming' }) {
+  const [mode, setMode] = useState<'today' | 'upcoming'>(initialMode);
   const db = useDb();
   const mounted = useMounted();
   const user = useAuthStore((s) => s.user);
   const [date, setDate] = useState('');
+  const switchMode = (m: 'today' | 'upcoming') => { setMode(m); setDate(''); setStatus(''); };
   const [status, setStatus] = useState('');
   const [pickDoctor, setPickDoctor] = useState('');
   const [msg, setMsg] = useState<{ k: 'ok' | 'err'; t: string } | null>(null);
@@ -58,6 +60,8 @@ export default function DoctorAppointments({ mode }: { mode: 'today' | 'upcoming
           <p className="text-sm text-gray-400 mt-1">{mine ? `Patients the reception has booked with ${db.staff.find((s) => s.id === mine)?.name}.` : 'Choose a doctor to see their appointments.'} {mode === 'today' ? 'Call the next patient in and finish the visit when done.' : 'Everything booked after today.'}</p></div>
         {!mine && <div className="w-64"><SearchSelect value={pickDoctor} onChange={setPickDoctor} allLabel="All doctors" testId="pick-doctor" options={doctorsOf(db).map((d) => ({ value: d.id, label: d.name }))} /></div>}
       </div>
+
+      <div className="inline-flex p-1 rounded-2xl bg-gray-500/10 gap-1" role="tablist">{([['today', "Today's appointments"], ['upcoming', 'Upcoming appointments']] as const).map(([k, l]) => <button key={k} role="tab" type="button" aria-selected={mode === k} onClick={() => switchMode(k)} className={`px-4 py-2 text-sm font-medium rounded-xl whitespace-nowrap ${mode === k ? 'wn-tab-on bg-[#1f3a5f] text-white' : 'text-gray-400'}`} data-testid={`appt-view-${k}`}>{l}</button>)}</div>
 
       <div className="grid grid-cols-2 xl:grid-cols-5 gap-4" data-testid="appt-tiles">
         {tile(Users, 'Total', mode === 'today' ? base.filter((a) => a.date === day).length : base.filter((a) => a.date > today).length, mode === 'today' ? nice(day) : 'booked ahead')}
