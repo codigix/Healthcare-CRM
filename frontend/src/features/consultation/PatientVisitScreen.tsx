@@ -9,13 +9,14 @@ import { useDb, DbError, type Row } from '@/data/db';
 import { ageOf, dateTimeOf, doctorsOf, fullName, patientOf, staffName } from '@/data/receptionActions';
 import { todayStr } from '@/data/slots';
 import {
-  ATTENDANCE, NURSE_FORMS, addAllergy, blankDx, completeConsultation, encounterOf, isActive, latestVitals, medKey, prescriptionOfEncounter, removeAllergy,
+  ATTENDANCE, AVPU, isNurseUser, MOBILITY, NURSE_FORMS, triageScore, addAllergy, blankDx, completeConsultation, encounterOf, isActive, latestVitals, medKey, prescriptionOfEncounter, removeAllergy,
   saveComplaint, saveDiagnosis, saveExamination, saveNurseAssessment, saveVitals, stopMedication, type Allergy, type Dx,
 } from '@/data/consultation';
 import { OrderTestModal } from '@/features/clinical/ClinicalForms';
 import { myDoctorId } from '@/features/doctor/DoctorAppointments';
 import { CompleteStep, PharmacyStep } from '@/features/consultation/ConsultationWorkspace';
 import { AdvicePanel, CertificatePanel, InvestigationPanel, RxPanel } from '@/features/consultation/VisitPanels';
+import TriageDialog from '@/features/consultation/TriageDialog';
 import MedicalRecords, { REC_MENU, type RecSection } from '@/features/consultation/MedicalRecords';
 
 const errText = (e: unknown) => (e instanceof DbError ? e.message : e instanceof Error ? e.message : 'Something went wrong. Please try again.');
@@ -40,6 +41,9 @@ export default function PatientVisitScreen({ id }: { id: string }) {
   const [orderOpen, setOrderOpen] = useState(false);
   useEffect(() => { if (!msg) return; const t = setTimeout(() => setMsg(null), 6000); return () => clearTimeout(t); }, [msg]);
 
+  const isNurse = isNurseUser(user);
+  useEffect(() => { if (isNurse && enc) router.replace(`/nurse/visit/${enc.appointmentId}`); }, [isNurse, enc?.appointmentId]); // eslint-disable-line react-hooks/exhaustive-deps
+  if (isNurse && enc) return <div className="py-16 text-center text-sm text-gray-400">Opening the nurse visit...</div>;
   if (!enc) return <div className="evs-empty" data-testid="visit-missing">This visit was not found. It may have been removed. <Link href="/patients" className="underline">Back to the Visit Dashboard</Link></div>;
   const patient = patientOf(db, enc.patientId)!; const doctor = db.staff.find((s) => s.id === enc.doctorId);
   const mine = myDoctorId(db, user); const readOnly = !isActive(enc) || (!!mine && mine !== enc.doctorId);
@@ -115,49 +119,57 @@ function Nurse({ enc, readOnly, notify }: P) {
   </>);
 }
 
-// ---------------------------------------------------------------- vital signs
-function Vitals({ enc, patient, readOnly, notify, doctorName }: P) {
-  const db = useDb(); const cur = latestVitals(db, enc.patientId, enc.appointmentId);
+// ---------------------------------------------------------------- vital signs (shared by the doctor's and the nurse's visit screen)
+const TRIAGE_BG: Record<string, string> = { RED: '#f08a80', ORANGE: '#f6a43a', YELLOW: '#fff200', GREEN: '#79c844' };
+export function Vitals({ enc, patient, readOnly, notify, doctorName, save: saveFn }: P & { save?: (v: any, by: string) => void }) {
+  const db = useDb(); const cur = latestVitals(db, enc.patientId, enc.appointmentId); const [triage, setTriage] = useState(false);
   const [sys, dia] = String(cur?.bp || '').split('/');
-  const [f, setF] = useState<Record<string, string>>({ sys: sys || '', dia: dia || '', temperature: cur?.temperature || '', weight: cur?.weight || '', height: cur?.height || '', respiratoryRate: cur?.respiratoryRate || '', pulse: cur?.pulse || '', spo2: cur?.spo2 || '', sugarF: cur?.sugarF || '', sugarR: cur?.sugarR || '', comments: cur?.comments || '' });
-  const set = (k: string) => (e: React.ChangeEvent<HTMLInputElement>) => setF((x) => ({ ...x, [k]: e.target.value }));
+  const [f, setF] = useState<Record<string, string>>({ sys: sys || '', dia: dia || '', temperature: cur?.temperature || '', weight: cur?.weight || '', height: cur?.height || '', respiratoryRate: cur?.respiratoryRate || '', pulse: cur?.pulse || '', spo2: cur?.spo2 || '', sugarF: cur?.sugarF || '', sugarR: cur?.sugarR || '', urineOutput: cur?.urineOutput || '', avpu: cur?.avpu || '', trauma: cur?.trauma || '', mobility: cur?.mobility || '', oxygen: cur?.oxygen || '', comments: cur?.comments || '' });
+  const set = (k: string) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF((x) => ({ ...x, [k]: e.target.value }));
   const bmi = Number(f.weight) > 0 && Number(f.height) > 0 ? (Number(f.weight) / Math.pow(Number(f.height) / 100, 2)).toFixed(1) : '';
+  const live = triageScore({ bp: f.sys ? `${f.sys}/${f.dia}` : '', pulse: f.pulse, temperature: f.temperature, respiratoryRate: f.respiratoryRate, avpu: f.avpu, trauma: f.trauma, mobility: f.mobility });
   const save = () => {
     try {
       if ((f.sys && !f.dia) || (!f.sys && f.dia)) throw new DbError('Enter both systolic and diastolic blood pressure');
-      saveVitals(enc.id, { bp: f.sys && f.dia ? `${f.sys}/${f.dia}` : '', pulse: f.pulse, temperature: f.temperature, spo2: f.spo2, respiratoryRate: f.respiratoryRate, weight: f.weight, height: f.height, sugarF: f.sugarF, sugarR: f.sugarR, comments: f.comments, bmi } as any, doctorName);
+      const v = { bp: f.sys && f.dia ? `${f.sys}/${f.dia}` : '', pulse: f.pulse, temperature: f.temperature, spo2: f.spo2, respiratoryRate: f.respiratoryRate, weight: f.weight, height: f.height, sugarF: f.sugarF, sugarR: f.sugarR, urineOutput: f.urineOutput, avpu: f.avpu, trauma: f.trauma, mobility: f.mobility, oxygen: f.oxygen, comments: f.comments, bmi };
+      if (saveFn) saveFn(v, doctorName); else saveVitals(enc.id, v as any, doctorName);
       notify('Vital signs saved.');
     } catch (e) { notify(errText(e), true); }
   };
+  const clear = () => setF({ sys: '', dia: '', temperature: '', weight: '', height: '', respiratoryRate: '', pulse: '', spo2: '', sugarF: '', sugarR: '', urineOutput: '', avpu: '', trauma: '', mobility: '', oxygen: '', comments: '' });
   const inp = (k: string, label: string, ro = false) => <Row2 label={label}><input value={ro ? bmi : f[k]} onChange={set(k)} readOnly={ro} disabled={readOnly || ro} data-testid={`v-${k}`} /></Row2>;
+  const sel = (k: string, label: string, opts: string[]) => <Row2 label={label}><select value={f[k]} onChange={set(k)} disabled={readOnly} data-testid={`v-${k}`}><option value="">Select</option>{opts.map((o) => <option key={o}>{o}</option>)}</select></Row2>;
   const all = db.vitals.filter((v) => v.patientId === patient.id).sort((a, b) => String(b.recordedAt).localeCompare(String(a.recordedAt)));
   return (<>
-    <h3>Vital Signs {!readOnly && <SaveBtn onClick={save} testId="vitals-save" />}</h3>
-    <div className="evs-grid3">{inp('sys', 'Systolic B.P.')}{inp('dia', 'Diastolic B.P.')}{inp('temperature', 'Temperature (°F)')}{inp('weight', 'Weight (Kg)')}{inp('height', 'Height (cm)')}{inp('bmi', 'BMI (Kg/m2)', true)}{inp('respiratoryRate', 'Respiratory Rate (/Min)')}{inp('pulse', 'Heart Rate (BPM)')}{inp('spo2', 'SPO2')}{inp('sugarF', 'Blood Sugar(F)')}{inp('sugarR', 'Blood Sugar(R)')}</div>
+    <h3>Vital Signs <span className="flex items-center gap-2">{live && <button type="button" className="evs-score" style={{ background: TRIAGE_BG[live.color] }} onClick={() => setTriage(true)} title="Triage score. Click for the triage table" data-testid="v-live-score">Score {live.score} · {live.color}</button>}
+      {!readOnly && <><button type="button" className="ecl-ibtn" style={{ width: 36, height: 28 }} onClick={save} title="Save" data-testid="vitals-save"><Save size={16} /></button><button type="button" className="ecl-ibtn" style={{ width: 36, height: 28 }} onClick={clear} title="Clear" data-testid="vitals-clear"><Eraser size={16} /></button></>}</span></h3>
+    <div className="evs-grid3">{inp('sys', 'Systolic B.P.')}{inp('dia', 'Diastolic B.P.')}{inp('temperature', 'Temperature (°F)')}{inp('weight', 'Weight (Kg)')}{inp('height', 'Height (cm)')}{inp('bmi', 'BMI (Kg/m2)', true)}{inp('respiratoryRate', 'Respiratory Rate (/Min)')}{inp('pulse', 'Heart Rate (BPM)')}{inp('urineOutput', 'Urine Output')}{inp('sugarF', 'Blood Sugar(F)')}{inp('sugarR', 'Blood Sugar(R)')}{inp('spo2', 'SPO2')}
+      {sel('avpu', 'AVPU', AVPU)}{sel('trauma', 'Trauma', ['No', 'Yes'])}{sel('mobility', 'Mobility', MOBILITY)}{sel('oxygen', 'Oxygen supplementation', ['No', 'Yes'])}</div>
     <Row2 label="Comments" wide><input value={f.comments} onChange={set('comments')} disabled={readOnly} data-testid="v-comments" /></Row2>
     <h3 style={{ marginTop: 14 }}>Current Vitals <span className="evs-link">Normal Range: BP 90-120 / 60-80, Pulse 60-100, SpO2 95-100</span></h3>
-    <div style={{ overflowX: 'auto' }}><table className="evs-table" data-testid="vitals-table"><thead><tr>{['Visit Type', 'Date & Time', 'SBP', 'DBP', 'Temp.', 'RR', 'HR', 'SPO2', 'BS(F)', 'BS(R)', 'Vital Taken'].map((h) => <th key={h}>{h}</th>)}</tr></thead>
-      <tbody>{all.map((v) => { const [s, d] = String(v.bp || '').split('/'); return <tr key={v.id}><td>Out-Patient</td><td>{dateTimeOf(v.recordedAt)}</td><td>{s}</td><td>{d}</td><td>{v.temperature}</td><td>{v.respiratoryRate}</td><td>{v.pulse}</td><td>{v.spo2}</td><td>{v.sugarF}</td><td>{v.sugarR}</td><td>{v.recordedBy}</td></tr>; })}{!all.length && <tr><td colSpan={11} className="evs-none">No vitals recorded yet.</td></tr>}</tbody></table></div>
+    <div style={{ overflowX: 'auto' }}><table className="evs-table" data-testid="vitals-table"><thead><tr>{['Visit Type', 'Score', 'Date & Time', 'SBP', 'DBP', 'Temp.', 'RR', 'HR', 'Urine OP', 'BS(F)', 'BS(R)', 'SPO2', 'AVPU', 'Trauma', 'Mobility', 'Vital Taken'].map((h) => <th key={h}>{h}</th>)}</tr></thead>
+      <tbody>{all.map((v) => { const [s, d] = String(v.bp || '').split('/'); return <tr key={v.id}><td>Out-Patient</td><td style={{ background: v.triage ? TRIAGE_BG[v.triage] : undefined, textAlign: 'center', cursor: v.triage ? 'pointer' : 'default' }} onClick={() => v.triage && setTriage(true)} data-testid="vitals-score">{v.score !== undefined && v.score !== '' ? v.score : ''}</td><td>{dateTimeOf(v.recordedAt)}</td><td>{s}</td><td>{d}</td><td>{v.temperature}</td><td>{v.respiratoryRate}</td><td>{v.pulse}</td><td>{v.urineOutput}</td><td>{v.sugarF}</td><td>{v.sugarR}</td><td>{v.spo2}</td><td>{v.avpu}</td><td>{v.trauma}</td><td>{v.mobility}</td><td>{v.recordedBy}</td></tr>; })}{!all.length && <tr><td colSpan={16} className="evs-none">No records found.</td></tr>}</tbody></table></div>
+    {triage && <TriageDialog onClose={() => setTriage(false)} score={live?.score ?? all[0]?.score} color={live?.color ?? all[0]?.triage} />}
   </>);
 }
 
 // ---------------------------------------------------------------- allergies
-function Allergies({ patient, readOnly, notify }: P) {
+export function Allergies({ patient, readOnly, notify }: P) {
   const db = useDb(); const p = patientOf(db, patient.id)!; const list: Allergy[] = p.allergies || [];
-  const [f, setF] = useState({ name: '', reaction: '', severity: 'Mild', since: '' });
-  const add = () => { try { addAllergy(p.id, f); setF({ name: '', reaction: '', severity: 'Mild', since: '' }); notify('Allergy recorded.'); } catch (e) { notify(errText(e), true); } };
+  const [f, setF] = useState({ type: '', name: '', reaction: '', severity: 'Mild', since: '' });
+  const add = () => { try { if (!f.type) throw new DbError('Choose the allergy type'); addAllergy(p.id, f); setF({ type: '', name: '', reaction: '', severity: 'Mild', since: '' }); notify('Allergy recorded.'); } catch (e) { notify(errText(e), true); } };
   return (<>
     <h3>Allergies</h3>
-    {!readOnly && <div className="evs-grid3"><Row2 label="Allergen"><input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="e.g. Penicillin" data-testid="al-name" /></Row2><Row2 label="Reaction"><input value={f.reaction} onChange={(e) => setF({ ...f, reaction: e.target.value })} placeholder="e.g. Rash" data-testid="al-reaction" /></Row2>
+    {!readOnly && <div className="evs-grid3"><Row2 label="Allergy Type *"><select value={f.type} onChange={(e) => setF({ ...f, type: e.target.value })} data-testid="al-type"><option value="">Select</option>{['Drug', 'Food', 'Environmental', 'Insect', 'Other'].map((t) => <option key={t}>{t}</option>)}</select></Row2>
+      <Row2 label="Allergen"><input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} placeholder="e.g. Penicillin" data-testid="al-name" /></Row2><Row2 label="Reaction"><input value={f.reaction} onChange={(e) => setF({ ...f, reaction: e.target.value })} placeholder="e.g. Rash" data-testid="al-reaction" /></Row2>
       <Row2 label="Severity"><select value={f.severity} onChange={(e) => setF({ ...f, severity: e.target.value })} data-testid="al-sev">{['Mild', 'Moderate', 'Severe'].map((s) => <option key={s}>{s}</option>)}</select></Row2><Row2 label="Since"><input type="date" max={todayStr()} value={f.since} onChange={(e) => setF({ ...f, since: e.target.value })} /></Row2>
       <div className="flex items-end gap-2"><button type="button" className="ecl-ibtn" style={{ width: 40 }} onClick={add} title="Add allergy" data-testid="al-add"><Plus size={17} /></button></div></div>}
-    <table className="evs-table" style={{ marginTop: 12 }} data-testid="al-table"><thead><tr><th>SN</th><th>Allergen</th><th>Reaction</th><th>Severity</th><th>Since</th><th /></tr></thead>
-      <tbody>{list.map((a, i) => <tr key={a.id}><td>{i + 1}</td><td>{a.name}</td><td>{a.reaction}</td><td>{a.severity}</td><td>{dmy(a.since)}</td><td>{!readOnly && <button type="button" onClick={() => { try { removeAllergy(p.id, a.id); } catch (e) { notify(errText(e), true); } }} title="Remove" data-testid={`al-del-${i}`}><Trash2 size={14} color="#d32f2f" /></button>}</td></tr>)}{!list.length && <tr><td colSpan={6} className="evs-none">No known allergies recorded.</td></tr>}</tbody></table>
+    <table className="evs-table" style={{ marginTop: 12 }} data-testid="al-table"><thead><tr><th>SN</th><th>Allergy Type</th><th>Allergen</th><th>Reaction</th><th>Severity</th><th>Since</th><th /></tr></thead>
+      <tbody>{list.map((a, i) => <tr key={a.id}><td>{i + 1}</td><td>{a.type || ''}</td><td>{a.name}</td><td>{a.reaction}</td><td>{a.severity}</td><td>{dmy(a.since)}</td><td>{!readOnly && <button type="button" onClick={() => { try { removeAllergy(p.id, a.id); } catch (e) { notify(errText(e), true); } }} title="Remove" data-testid={`al-del-${i}`}><Trash2 size={14} color="#d32f2f" /></button>}</td></tr>)}{!list.length && <tr><td colSpan={7} className="evs-none">No known allergies recorded.</td></tr>}</tbody></table>
   </>);
 }
-
 // ---------------------------------------------------------------- current medication
-function Meds({ patient, readOnly, notify }: P) {
+export function Meds({ patient, readOnly, notify }: P) {
   const db = useDb(); const p = patientOf(db, patient.id)!; const [show, setShow] = useState<'current' | 'previous'>('current'); const t = todayStr(); const stopped = p.stoppedMeds || {};
   const rows = useMemo(() => db.prescriptions.filter((r) => r.patientId === patient.id && r.status !== 'Draft' && r.status !== 'Cancelled').flatMap((r) => (r.items || []).map((m: any, i: number) => {
     const start = String(r.approvedAt || r.issuedAt || r.createdAt || '').slice(0, 10) || t; const end = new Date(Date.parse(`${start}T00:00:00`) + (Number(m.duration) || 0) * 86400000).toISOString().slice(0, 10);

@@ -1,4 +1,4 @@
-import { Activity, AlertCircle, BarChart3, Clipboard, ClipboardList, Clock, FlaskConical, HeartPulse, LayoutDashboard, Pill, Users } from "lucide-react";
+import { Stethoscope, Activity, AlertCircle, BarChart3, Clipboard, ClipboardList, Clock, FlaskConical, HeartPulse, LayoutDashboard, Pill, Users } from "lucide-react";
 import type { NavItem } from "./types";
 
 // Workflow menu: only the sections this department uses, in the order the work flows.
@@ -7,6 +7,24 @@ export const nurseMenu: NavItem[] = [
       icon: LayoutDashboard,
       label: "Dashboard",
       href: "/dashboard",
+    },
+    {
+      icon: Stethoscope,
+      label: "Clinical Management",
+      href: "/nurse/visit-dashboard",
+      tourId: "patients-nav",
+      subItems: [
+        { label: "Visit Dashboard", href: "/nurse/visit-dashboard" },
+      ],
+    },
+    {
+      icon: Users,
+      label: "Clinical Management",
+      href: "/nurse/visit-dashboard",
+      tourId: "patients-nav",
+      subItems: [
+        { label: "Visit Dashboard", href: "/nurse/visit-dashboard" },
+      ],
     },
     {
       icon: Clock,

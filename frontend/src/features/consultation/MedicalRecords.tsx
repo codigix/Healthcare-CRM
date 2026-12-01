@@ -33,12 +33,13 @@ export default function MedicalRecords({ section, patient, readOnly, notify, all
   }
 }
 
-function Immunizations({ patient, readOnly, notify }: P) {
+export const VACCINES = ['BCG', 'Fully Immunized', 'Hep B', 'IPV', 'LLIN - Children', 'LLIN-Pregnant Women', 'Measles Rubella 1', 'Measles Rubella 2 (at 18 Months)', 'Men A', 'OPV-1', 'OPV-2', 'OPV-3', 'OPV0', 'PCV-1', 'PCV-2', 'PCV-3', 'Rota virus-1', 'Rota virus-2', 'Tetanus', 'Other'];
+export function Immunizations({ patient, readOnly, notify }: P) {
   const db = useDb(); const p = patientOf(db, patient.id)!; const list: Immunization[] = p.immunizations || [];
   const [f, setF] = useState({ vaccine: '', date: todayStr(), dose: '', notes: '' });
   const add = () => { try { addImmunization(p.id, f); setF({ vaccine: '', date: todayStr(), dose: '', notes: '' }); notify('Immunization recorded.'); } catch (e) { notify(errText(e), true); } };
   return (<><h3>Immunization</h3>
-    {!readOnly && <div className="evs-grid3"><F label="Vaccine"><input value={f.vaccine} onChange={(e) => setF({ ...f, vaccine: e.target.value })} placeholder="e.g. Tetanus" data-testid="im-vaccine" /></F><F label="Date given"><input type="date" max={todayStr()} value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} data-testid="im-date" /></F><F label="Dose"><input value={f.dose} onChange={(e) => setF({ ...f, dose: e.target.value })} placeholder="e.g. Booster" data-testid="im-dose" /></F>
+    {!readOnly && <div className="evs-grid3"><F label="Immunization"><select value={f.vaccine} onChange={(e) => setF({ ...f, vaccine: e.target.value })} data-testid="im-vaccine"><option value="">Select</option>{VACCINES.map((v) => <option key={v}>{v}</option>)}</select></F><F label="Given Date"><input type="date" max={todayStr()} value={f.date} onChange={(e) => setF({ ...f, date: e.target.value })} data-testid="im-date" /></F><F label="Dose"><input value={f.dose} onChange={(e) => setF({ ...f, dose: e.target.value })} placeholder="e.g. Booster" data-testid="im-dose" /></F>
       <F label="Notes"><input value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} /></F><span /><div className="flex items-start"><button type="button" className="ecl-ibtn" style={{ width: 40 }} onClick={add} title="Add" data-testid="im-add"><Plus size={17} /></button></div></div>}
     <table className="evs-table" style={{ marginTop: 10 }} data-testid="im-table"><thead><tr><th>SN</th><th>Vaccine</th><th>Date</th><th>Dose</th><th>Notes</th><th /></tr></thead>
       <tbody>{list.map((x, i) => <tr key={x.id}><td>{i + 1}</td><td>{x.vaccine}</td><td>{dmy(x.date)}</td><td>{x.dose}</td><td>{x.notes}</td><td>{!readOnly && <button type="button" onClick={() => { try { removeImmunization(p.id, x.id); } catch (e) { notify(errText(e), true); } }} title="Remove"><Trash2 size={14} color="#d32f2f" /></button>}</td></tr>)}{!list.length && <tr><td colSpan={6} className="evs-none">No immunization recorded.</td></tr>}</tbody></table></>);

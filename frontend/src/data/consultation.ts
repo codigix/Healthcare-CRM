@@ -93,16 +93,53 @@ export function startManualConsultation(patientId: string, doctorId: string, rea
 }
 // ---------------------------------------------------------------- vitals
 export interface VitalsInput { bp: string; pulse: string; temperature: string; spo2: string; respiratoryRate: string; weight: string; height: string }
-export function saveVitals(encId: string, v: VitalsInput, recordedBy: string): Row {
-  const db = getDb(); const e = needEnc(db, encId);
+export const AVPU = ['Alert', 'Reacts to voice', 'Reacts to pain', 'Unresponsive'];
+export const MOBILITY = ['Walking', 'With help', 'Stretcher/Immobile'];
+/** Adult triage early warning score (TEWS) from the vital signs. Temperature is in °F. Null when nothing that counts has been entered. */
+export function triageScore(v: Record<string, any>): { score: number; color: string } | null {
+  const num = (x: any) => (blank(x) ? null : Number(x)); let score = 0; let any = false;
+  const add = (n: number | null, fn: (n: number) => number) => { if (n === null || Number.isNaN(n)) return; any = true; score += fn(n); };
+  const [sysS] = String(v.bp || '').split('/');
+  add(num(v.respiratoryRate), (n) => (n < 9 ? 2 : n <= 14 ? 0 : n <= 20 ? 1 : n <= 29 ? 2 : 3));
+  add(num(v.pulse), (n) => (n < 41 ? 2 : n <= 50 ? 1 : n <= 100 ? 0 : n <= 110 ? 1 : n <= 129 ? 2 : 3));
+  add(num(sysS), (n) => (n < 71 ? 3 : n <= 80 ? 2 : n <= 100 ? 1 : n <= 199 ? 0 : 2));
+  add(num(v.temperature), (n) => { const c = (n - 32) * 5 / 9; return c < 35 ? 2 : c <= 38.4 ? 0 : 2; });
+  if (!blank(v.avpu)) { any = true; score += Math.max(0, AVPU.indexOf(v.avpu)); }
+  if (!blank(v.trauma)) { any = true; score += v.trauma === 'Yes' ? 1 : 0; }
+  if (!blank(v.mobility)) { any = true; score += Math.max(0, MOBILITY.indexOf(v.mobility)); }
+  if (!any) return null;
+  return { score, color: score >= 7 ? 'RED' : score >= 5 ? 'ORANGE' : score >= 3 ? 'YELLOW' : 'GREEN' };
+}
+function checkVitals(v: VitalsInput) {
   if (!blank(v.bp)) { const m = String(v.bp).trim().match(/^(\d{2,3})\/(\d{2,3})$/); if (!m) throw new DbError('Blood pressure should look like 120/80'); const sys = Number(m[1]), dia = Number(m[2]); if (sys < 50 || sys > 260 || dia < 30 || dia > 160 || dia >= sys) throw new DbError('Blood pressure looks wrong. Systolic should be 50 to 260, diastolic 30 to 160 and lower than systolic.'); }
   const num = (label: string, x: any, lo: number, hi: number) => { if (blank(x)) return; const n = Number(x); if (!(n >= lo && n <= hi)) throw new DbError(`${label} should be between ${lo} and ${hi}`); };
   num('Pulse', v.pulse, 20, 250); num('Temperature (°F)', v.temperature, 85, 110); num('SpO2', v.spo2, 50, 100); num('Respiratory rate', v.respiratoryRate, 4, 80); num('Weight (kg)', v.weight, 1, 400); num('Height (cm)', v.height, 30, 250);
+}
+export function saveVitals(encId: string, v: VitalsInput, recordedBy: string): Row {
+  const db = getDb(); const e = needEnc(db, encId);
+  checkVitals(v);
   const old = db.vitals.find((x) => x.appointmentId === e.appointmentId);
-  const data = { patientId: e.patientId, appointmentId: e.appointmentId, ...v, recordedBy, recordedAt: nowIso() };
+  const t = triageScore(v as any);
+  const data = { patientId: e.patientId, appointmentId: e.appointmentId, ...v, score: t ? t.score : '', triage: t ? t.color : '', recordedBy, recordedAt: nowIso() };
   return old ? update('vitals', old.id, data) : create('vitals', data);
 }
-
+/** The nurse records the vital signs before the doctor starts the consultation: saved against the visit (appointment). */
+export function saveNurseVitals(appointmentId: string, v: VitalsInput, recordedBy: string): Row {
+  const db = getDb(); const a = apptOf(db, appointmentId);
+  if (!['Checked-in', 'In consultation', 'Completed'].includes(a.status)) throw new DbError('The patient has not been checked in at reception yet');
+  checkVitals(v);
+  if (Object.entries(v).every(([k, x]) => ['comments', 'bmi'].includes(k) || blank(x))) throw new DbError('Enter at least one vital sign');
+  const old = db.vitals.find((x) => x.appointmentId === a.id);
+  const t = triageScore(v as any);
+  const data = { patientId: a.patientId, appointmentId: a.id, ...v, score: t ? t.score : '', triage: t ? t.color : '', recordedBy, recordedAt: nowIso() };
+  return old ? update('vitals', old.id, data) : create('vitals', data);
+}
+/** The nurse takes the patient on the Visit Dashboard. */
+export function acknowledgeVisit(appointmentId: string, by: string): Row {
+  const a = apptOf(getDb(), appointmentId); if (a.nurseAckAt) return a;
+  if (!['Checked-in', 'In consultation'].includes(a.status)) throw new DbError(`This visit is ${String(a.status).toLowerCase()}, so it cannot be acknowledged`);
+  return update('appointments', a.id, { nurseAckAt: nowIso(), nurseAckBy: by });
+}
 function needEnc(db: Db, id: string): Row {
   const e = encounterOf(db, id); if (!e) throw new DbError('This consultation no longer exists');
   if (!isActive(e)) throw new DbError('This consultation is already completed');
@@ -328,7 +365,7 @@ export const patientLabel = (db: Db, patientId: string) => { const p = db.patien
 // ---------------------------------------------------------------- eClinic "Patient Visits" sections (kept on the encounter / patient record)
 export const NURSE_FORMS = ['ER Nurse Note', 'History and Examination', 'Medical History', 'Social history', 'Triage/Emergency Unit Admission Form 1', 'Triage/Emergency Unit Admission Form 2'];
 export const ATTENDANCE = ['Emergency/Acute', 'Chronic', 'Follow-up', 'Routine'];
-export interface Allergy { id: string; name: string; reaction: string; severity: string; since: string }
+export interface Allergy { id: string; name: string; reaction: string; severity: string; since: string; type?: string }
 export interface Certificate { id: string; type: string; fromDate: string; toDate: string; remarks: string; issuedAt: string; issuedBy: string; body?: string; authorizedId?: string; finalized?: boolean }
 export const ADVICE_FLAGS = ['Refer to Emergency', 'Refer to Admission', 'Visit Complete', 'Refer to Mental Health', 'Refer to Antenatal Care', 'Surgery Request', 'Refer to Outside Hospital'];
 const uid = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
@@ -351,11 +388,11 @@ export function saveAdvice(encId: string, x: { advice: string; investigationAdvi
     return out;
   }) as any;
 }
-export function addAllergy(patientId: string, a: { name: string; reaction: string; severity: string; since: string }): Row {
+export function addAllergy(patientId: string, a: { name: string; reaction: string; severity: string; since: string; type?: string }): Row {
   const p = getDb().patients.find((x) => x.id === patientId); if (!p) throw new DbError('Patient not found');
   if (blank(a.name)) throw new DbError('Enter the allergen, for example Penicillin');
   if ((p.allergies || []).some((x: Allergy) => norm(x.name) === norm(a.name))) throw new DbError('This allergy is already recorded');
-  return update('patients', p.id, { allergies: [...(p.allergies || []), { id: uid(), name: a.name.trim(), reaction: a.reaction.trim(), severity: a.severity, since: a.since }] });
+  return update('patients', p.id, { allergies: [...(p.allergies || []), { id: uid(), type: a.type || '', name: a.name.trim(), reaction: a.reaction.trim(), severity: a.severity, since: a.since }] });
 }
 export function removeAllergy(patientId: string, id: string): Row {
   const p = getDb().patients.find((x) => x.id === patientId); if (!p) throw new DbError('Patient not found');
@@ -401,3 +438,6 @@ export function setHealthIssueStatus(patientId: string, id: string, status: stri
 export function removeHealthIssue(patientId: string, id: string): Row { const p = patientOrThrow(patientId); return update('patients', p.id, { healthIssues: (p.healthIssues || []).filter((x: HealthIssue) => x.id !== id) }); }
 export function saveMedicalHistory(patientId: string, v: { past: string; surgical: string; family: string }): Row { const p = patientOrThrow(patientId); return update('patients', p.id, { medicalHistory: { past: v.past.trim(), surgical: v.surgical.trim(), family: v.family.trim(), savedAt: nowIso() } }); }
 export function saveSocialHistory(patientId: string, v: { smoking: string; alcohol: string; tobacco: string; exercise: string; notes: string }): Row { const p = patientOrThrow(patientId); return update('patients', p.id, { socialHistory: { ...v, notes: v.notes.trim(), savedAt: nowIso() } }); }
+
+/** A nurse login (local staff login or a server account in the nursing department). */
+export const isNurseUser = (u?: { role?: string; department?: string } | null) => /nurs/i.test(`${u?.role || ''} ${u?.department || ''}`);

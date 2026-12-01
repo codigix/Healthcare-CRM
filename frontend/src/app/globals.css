@@ -1198,3 +1198,13 @@ body .ecl-ptable th { background: #cfe0f1; color: #3b4148; font-weight: 500; tex
 @media (max-width:900px){.evs-rxform,.evs-advgrid{grid-template-columns:1fr}}
 
 .evs-save{display:inline-flex!important;flex-direction:row!important;align-items:center;justify-content:center}
+
+.evs-score{font-size:11px;font-weight:700;padding:3px 10px;color:#000;border:1px solid rgba(0,0,0,.2)}
+
+/* nurse visit screen */
+.evs-tabs5{grid-template-columns:repeat(5,1fr)}
+.evs-subtabs{display:flex;background:#eef2f7}
+.evs-subtabs button{padding:7px 14px;font-size:11px;font-weight:600;color:#1b6fb0;letter-spacing:.02em}
+.evs-subtabs button.on{background:#1b7fc7;color:#fff}
+.evs-acc{margin-bottom:8px}.evs-acc>button{display:flex;align-items:center;gap:8px;width:100%;text-align:left;background:#eceef1;border:1px solid #d9dee5;padding:8px 10px;font-size:13px}
+.evs-acc-body{padding:10px 4px}

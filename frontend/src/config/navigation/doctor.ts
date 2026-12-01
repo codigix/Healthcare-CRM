@@ -1,4 +1,4 @@
-import { LayoutDashboard, Users, Calendar, Pill, FlaskConical, Hotel } from "lucide-react";
+import { LayoutDashboard, Stethoscope, Calendar, Pill, FlaskConical, Hotel } from "lucide-react";
 import type { NavItem } from "./types";
 
 // Doctor department menu: 8 sections. Most items reuse screens that already existed
@@ -11,7 +11,7 @@ export const doctorMenu: NavItem[] = [
 
       },
       {
-        icon: Users,
+        icon: Stethoscope,
         label: "Clinical Management",
         href: "/patients",
         tourId: "patients-nav",
