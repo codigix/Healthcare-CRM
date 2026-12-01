@@ -1208,3 +1208,38 @@ body .ecl-ptable th { background: #cfe0f1; color: #3b4148; font-weight: 500; tex
 .evs-subtabs button.on{background:#1b7fc7;color:#fff}
 .evs-acc{margin-bottom:8px}.evs-acc>button{display:flex;align-items:center;gap:8px;width:100%;text-align:left;background:#eceef1;border:1px solid #d9dee5;padding:8px 10px;font-size:13px}
 .evs-acc-body{padding:10px 4px}
+
+/* Patient Details (profile) in the system form style */
+.evp{background:#fff;border:1px solid #cfd8e3;font-size:12.5px;color:#2f3b49}
+.evp-banner{display:flex;align-items:flex-start;gap:14px;padding:14px;background:#eaf2fb;border-bottom:1px solid #cfd8e3;flex-wrap:wrap}
+.evp-back{width:34px!important;height:30px!important;flex:none}
+.evp-photo{width:74px;height:92px;object-fit:cover;border:1px solid #b9c4d1;background:#fff;flex:none}
+.evp-initials{display:flex;align-items:center;justify-content:center;font-size:24px;font-weight:600;color:#1f4e8c;background:#d9e8f7}
+.evp-id{flex:1;min-width:260px}.evp-name{font-size:20px;font-weight:500;color:#17365c}
+.evp-meta{display:flex;flex-wrap:wrap;gap:6px 22px;margin-top:6px;color:#4a5b6e}.evp-meta b{color:#17365c;font-weight:600}
+.evp-actions{display:flex;gap:6px;margin-left:auto}.evp-ib{width:38px!important;height:32px!important}.evp-del{background:#c62828!important}
+.evp-tabs{display:flex;flex-wrap:wrap;background:#1e9bea}
+.evp-tabs button{padding:9px 16px;font-size:11px;font-weight:700;letter-spacing:.05em;color:#fff;text-transform:uppercase;border-bottom:3px solid transparent}
+.evp-tabs button.on{background:#d98a3a;border-bottom-color:#9a5a17}.evp-tabs button:not(.on):hover{background:#1a8cd8}
+.evp-cols{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:0}
+.evp-main{padding:6px 16px 20px;min-height:380px;border-right:1px solid #e1e8f0}
+.evp-side{padding:12px;background:#f7f9fc;display:flex;flex-direction:column;gap:12px}
+.evp-sec{display:flex;align-items:center;justify-content:space-between;font-size:15px;color:#2f3b49;margin:14px 0 10px;padding-bottom:6px;border-bottom:1px solid #cfd8e3}
+.evp-act{display:inline-flex;align-items:center;gap:5px;background:#0d59a0;color:#fff!important;font-size:11.5px;padding:4px 10px}
+.evp-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px 26px}
+.evp-f{display:grid;grid-template-columns:118px minmax(0,1fr);gap:8px;align-items:center}.evp-f>span{color:#33445a}
+.evp-val{border:1px solid #cdd7e3;background:#f5f8fc;min-height:28px;padding:5px 8px;color:#17365c;overflow-wrap:anywhere}
+.evp-sub{font-size:11px;color:#6b7480}
+.evp-tl{list-style:none;margin:6px 0 0;padding:0}.evp-tl li{display:flex;gap:12px;padding:7px 0;border-bottom:1px dashed #dde5ee}
+.evp-dot{width:10px;height:10px;border-radius:50%;margin-top:5px;flex:none}.evp-tl-t{font-size:12.5px;font-weight:600;color:#17365c}
+.evp-card{border:1px solid #cfd8e3;padding:10px;margin-bottom:10px;background:#fff}
+.evp-card-h{display:flex;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-bottom:8px}
+.evp-links{display:flex;gap:14px;margin-top:8px}.evp-links button{color:#1b5fa8;text-decoration:underline;font-size:11.5px}
+.evp-panel{border:1px solid #cfd8e3;background:#fff}.evp-ph{display:flex;justify-content:space-between;align-items:center;background:#bad7f2;color:#0d3b6e;padding:6px 10px;font-size:12.5px;font-weight:600}.evp-ph a{font-size:11px;font-weight:400;text-decoration:underline}
+.evp-subh{font-size:11px;font-weight:600;color:#6b7480;margin:8px 10px 2px}
+.evp-list{list-style:none;margin:0;padding:6px 10px 10px;display:flex;flex-direction:column;gap:8px}.evp-list li{display:flex;gap:8px;align-items:center}
+@media (max-width:1100px){.evp-cols{grid-template-columns:1fr}.evp-main{border-right:0}.evp-grid{grid-template-columns:1fr 1fr}}
+@media (max-width:700px){.evp-grid{grid-template-columns:1fr}}
+
+.evp .ecl-ibtn,.evs .ecl-ibtn,.evd .ecl-ibtn,.ecl-opv .ecl-ibtn{display:inline-flex;align-items:center;justify-content:center;background:#0d59a0;color:#fff}
+.evp .evp-del{background:#c62828}
