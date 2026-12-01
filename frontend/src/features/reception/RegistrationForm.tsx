@@ -84,6 +84,7 @@ export default function RegistrationForm({ initial, submitLabel, onSubmit, onVal
   const [v, setV] = useState<Record<string, any>>(start);
   const [errs, setErrs] = useState<Errs>({}); const [error, setError] = useState(''); const [photoErr, setPhotoErr] = useState(''); const [menu, setMenu] = useState(false);
   const photoRef = useRef<HTMLInputElement>(null);
+  const [proof, setProof] = useState<{ fileName: string; fileSize: number; fileData: string } | null>(null); const [proofErr, setProofErr] = useState(''); const proofRef = useRef<HTMLInputElement>(null);
   const router = useRouter();
   const [visitOpen, setVisitOpen] = useState(false); const [photoOpen, setPhotoOpen] = useState(false); const [viewer, setViewer] = useState<null | 'card' | 'info'>(null); const [cam, setCam] = useState<MediaStream | null>(null); const [camErr, setCamErr] = useState(''); const videoRef = useRef<HTMLVideoElement>(null);
   const isNew = !initial?.uhid;
@@ -106,14 +107,22 @@ export default function RegistrationForm({ initial, submitLabel, onSubmit, onVal
     if (f.size > PHOTO_MAX) return setPhotoErr('Larger than 2 MB');
     const url = await shrink(await readAsDataUrl(f)); setV((x) => ({ ...x, photo: url }));
   };
+  const hasProof = !!v.idProofType && v.idProofType !== 'None';
+  const pickProof = async (f?: File) => {
+    if (!f) return; setProofErr('');
+    if (!['image/jpeg', 'image/png', 'application/pdf'].includes(f.type)) return setProofErr('Only JPG, PNG or PDF');
+    if (f.size > PHOTO_MAX) return setProofErr('Larger than 2 MB');
+    setProof({ fileName: f.name, fileSize: f.size, fileData: await readAsDataUrl(f) }); setErrs((x) => { const n = { ...x }; delete n.proofFile; return n; });
+  };
   const run = (andNew: boolean | 'visit') => {
     setMenu(false);
-    const e = validatePatient(v); setErrs(e);
+    const e: Errs = validatePatient(v); if (hasProof && v.fileRequired === 'Yes' && !proof && !initial?.hasIdProofFile) e.proofFile = 'Attach the ID proof file'; setErrs(e);
     if (Object.keys(e).length) { setError('Please correct the highlighted fields.'); setTimeout(() => { const el = document.querySelector('[data-field-error]') as HTMLElement | null; const m = document.querySelector('main'); if (el && m) m.scrollTo({ top: m.scrollTop + el.getBoundingClientRect().top - m.getBoundingClientRect().top - 140, behavior: 'smooth' }); }, 50); return; }
     const values: Record<string, any> = { ...v, hasInsurance: insured || String(v.insuranceProvider || '').trim() ? 'Yes' : 'No' };
     if (isNew) values.registeredBy = userName;
-    const msg = onSubmit(values, [], andNew); setError(msg || '');
-    if (!msg && andNew === true) { setV({ ...emptyPatient(), branchId: db.branches[0]?.id || '', registrationType: start.registrationType }); setErrs({}); document.querySelector('main')?.scrollTo?.({ top: 0 }); }
+    const docs: NewDoc[] = hasProof && proof ? [{ docType: 'Identity Proof', title: `${v.idProofType}${v.idProofNumber ? ' - ' + v.idProofNumber : ''}`, fileName: proof.fileName, fileSize: proof.fileSize, fileData: proof.fileData }] : [];
+    const msg = onSubmit(values, docs, andNew); setError(msg || '');
+    if (!msg && andNew === true) { setProof(null); setV({ ...emptyPatient(), branchId: db.branches[0]?.id || '', registrationType: start.registrationType }); setErrs({}); document.querySelector('main')?.scrollTo?.({ top: 0 }); }
   };
   const stopCam = () => { setCam((s) => { s?.getTracks().forEach((t) => t.stop()); return null; }); };
   const closePhoto = () => { stopCam(); setCamErr(''); setPhotoOpen(false); };
@@ -122,7 +131,7 @@ export default function RegistrationForm({ initial, submitLabel, onSubmit, onVal
   const docValues = () => ({ ...v, uhid: initial?.uhid || previewUhid(db), mrn: initial?.mrn || previewMrn(db), registeredAt: initial?.registeredAt });
   const branchName = db.branches.find((b: any) => b.id === v.branchId)?.name || '';
   const openVisit = () => { setMenu(false); if (isNew) run('visit'); else setVisitOpen(true); };
-  const reset = () => { setMenu(false); setV(start); setErrs({}); setError(''); setPhotoErr(''); };
+  const reset = () => { setMenu(false); setProof(null); setProofErr(''); setV(start); setErrs({}); setError(''); setPhotoErr(''); };
 
   return (
     <form onSubmit={(e) => { e.preventDefault(); run(false); }} noValidate data-testid="patient-form" className="ecl">
@@ -178,7 +187,13 @@ export default function RegistrationForm({ initial, submitLabel, onSubmit, onVal
           <F label="ID Proof" err={errs.idProofType}>{sel('idProofType', ID_PROOFS, 'None')}</F>
 
           <F label="ID Number" err={errs.idProofNumber}>{text('idProofNumber', v.idProofType === 'Aadhaar Card' ? '12 digits' : 'ID number')}</F>
-          <F label="File Required"><label className="ecl-chk"><input type="checkbox" checked={v.fileRequired === 'Yes'} onChange={flag('fileRequired')} /> </label></F>
+          <F label="File Required"><label className="ecl-chk"><input type="checkbox" checked={v.fileRequired === 'Yes'} onChange={flag('fileRequired')} data-testid="file-required" /> </label></F>
+          {hasProof && <F label="ID Proof File" err={errs.proofFile || proofErr}>
+            <div className="ecl-proof" data-testid="proof-box">
+              <button type="button" className="ecl-photo-btn" onClick={() => proofRef.current?.click()} data-testid="proof-choose">Choose File</button>
+              <input ref={proofRef} type="file" accept=".jpg,.jpeg,.png,.pdf,image/jpeg,image/png,application/pdf" className="hidden" data-testid="proof-input" onChange={(e) => { pickProof(e.target.files?.[0]); e.target.value = ''; }} />
+              {proof ? <span className="ecl-proof-file" data-testid="proof-name"><a href={proof.fileData} target="_blank" rel="noreferrer" title="Open">{proof.fileName}</a> <span style={{ color: '#6b7480' }}>({Math.max(1, Math.round(proof.fileSize / 1024))} KB)</span> <button type="button" onClick={() => setProof(null)} style={{ color: '#c62828', textDecoration: 'underline' }} data-testid="proof-remove">Remove</button></span> : <span style={{ color: '#7b8794', fontSize: 12 }}>No file chosen · JPG, PNG or PDF, up to 2 MB</span>}
+            </div></F>}
         </div>
 
         <h2 className="ecl-sec">Home Address</h2>

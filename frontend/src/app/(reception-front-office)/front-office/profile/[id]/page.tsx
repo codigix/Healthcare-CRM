@@ -5,7 +5,7 @@ import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { ArrowLeft, CalendarCheck, FileText, Pencil, Plus, Power, Star, Trash2 } from 'lucide-react';
 import Modal from '@/components/UI/Modal';
-import { useDb, update, remove, DbError, type Row } from '@/data/db';
+import { useDb, update, create, remove, DbError, type Row } from '@/data/db';
 import { ageOf, dateTimeOf, deptName, fullName, staffName, tokenLabel, activeAdmission, careStatus } from '@/data/receptionActions';
 import { fmtDate } from '@/data/actions';
 import { todayStr } from '@/data/slots';
@@ -52,7 +52,7 @@ export default function PatientProfilePage() {
     if (!window.confirm(`Delete the record of ${fullName(p)} (${p.uhid})? This cannot be undone.`)) return;
     try { remove('patients', p.id); router.push('/front-office/search'); } catch (e) { setMsg({ k: 'err', t: e instanceof DbError ? e.message : 'Could not delete' }); }
   };
-  const save = (v: Record<string, any>) => { try { update('patients', p.id, v); setEditing(false); setMsg({ k: 'ok', t: 'Profile updated' }); } catch (e) { return e instanceof DbError ? e.message : 'Could not save'; } };
+  const save = (v: Record<string, any>, newDocs: { docType: string; title: string; fileName: string; fileSize: number; fileData: string }[] = []) => { try { update('patients', p.id, v); newDocs.forEach((d) => create('patientDocuments', { patientId: p.id, ...d, verified: 'No', notes: '' })); setEditing(false); setMsg({ k: 'ok', t: 'Profile updated' }); } catch (e) { return e instanceof DbError ? e.message : 'Could not save'; } };
 
   const upcoming = visits.filter((a) => ['Booked', 'Checked-in', 'In consultation'].includes(a.status) && a.date >= todayStr()).reverse();
   const history = visits.filter((a) => !upcoming.includes(a));
