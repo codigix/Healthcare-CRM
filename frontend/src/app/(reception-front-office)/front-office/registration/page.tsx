@@ -10,7 +10,8 @@ import { convertEnquiry, findDuplicates, fullName, previewMrn, previewUhid, regi
 import { PageHeader, Panel, useMounted } from '@/features/admin/ui';
 import PatientForm, { emptyPatient } from '@/features/reception/PatientForm';
 import { Alert, PatientSearchBox, btnGhost, btnPrimary } from '@/features/reception/parts';
-import Modal from '@/components/UI/Modal';
+import RegisteredPatientSearch from '@/features/reception/RegisteredPatientSearch';
+import OutPatientVisitDialog from '@/features/reception/OutPatientVisitDialog';
 
 function RegistrationInner() {
   const db = useDb();
@@ -24,7 +25,7 @@ function RegistrationInner() {
   const enquiry = db.enquiries.find((e) => e.id === enquiryId);
   const [values, setValues] = useState<Record<string, any>>({});
   const [confirmDifferent, setConfirmDifferent] = useState(false);
-  const [done, setDone] = useState<Row | null>(null);
+  const [done, setDone] = useState<Row | null>(null); const [visitFor, setVisitFor] = useState<Row | null>(null);
   const [formKey, setFormKey] = useState(0);
 
   const dups = useMemo(() => findDuplicates(db, values), [db, values]);
@@ -38,6 +39,7 @@ function RegistrationInner() {
   if (done) {
     return (
       <div className="space-y-6">
+        {visitFor && <OutPatientVisitDialog patient={visitFor} onClose={() => setVisitFor(null)} />}
         <PageHeader icon={UserPlus} step="Step 3 · Patient Registration" title="Patient registered" description="The patient now has a unique UHID and a profile." />
         <Panel title="Registration complete">
           <div className="flex flex-col items-center text-center gap-3 py-4" data-testid="registration-done">
@@ -56,12 +58,13 @@ function RegistrationInner() {
     );
   }
 
-  const onSubmit = (v: Record<string, any>, docs: NewDoc[], andNew: boolean) => {
+  const onSubmit = (v: Record<string, any>, docs: NewDoc[], andNew: boolean | 'visit') => {
     const phoneMatches = findDuplicates(db, { phone: v.phone });
     if (phoneMatches.length && !confirmDifferent) return `A patient with this mobile number is already registered (${phoneMatches.map((p) => `${fullName(p)}, ${p.uhid}`).join('; ')}). If this is a different person, for example a family member, tick the box above and save again.`;
     try {
       const p = registerPatient(v, docs);
       if (enquiry) convertEnquiry(enquiry.id, p.id);
+      if (andNew === 'visit') { setVisitFor(p); setDone(p); return; }
       if (andNew) { setSaved(`${fullName(p)} registered with UHID ${p.uhid}. The form is ready for the next patient.`); setValues({}); setConfirmDifferent(false); }
       else setDone(p);
     } catch (e) { return e instanceof DbError ? e.message : 'Could not register the patient'; }
@@ -80,7 +83,7 @@ function RegistrationInner() {
           </Alert>
         </div>
       )}
-      {searching && <Modal isOpen onClose={() => setSearching(false)} title="Search existing patient" size="lg"><div className="space-y-3"><p className="text-sm text-gray-500">Search by name, UHID, MRN or mobile number. Choosing a patient opens their record, so nobody is registered twice.</p><PatientSearchBox value={found} onChange={(p) => { setFound(p); if (p) router.push(`/front-office/profile/${p.id}`); }} /></div></Modal>}
+      {searching && <RegisteredPatientSearch onClose={() => setSearching(false)} onSelect={(p) => { setSearching(false); router.push(`/front-office/profile/${p.id}`); }} />}
       <PatientForm key={`${formKey}-${enquiry?.id || ''}`} initial={initial} submitLabel="Save and generate UHID" onSubmit={onSubmit} onValues={setValues} showDocuments showSaveNew userName={userName} onSearchExisting={() => setSearching(true)} onCancel={() => router.push('/front-office')} />
     </div>
   );

@@ -127,7 +127,7 @@ export default function ConsultationWorkspace({ id }: { id: string }) {
 }
 
 // ================================================================= step 1
-function ExamStep({ enc, vit, readOnly, doctorName, onSaved }: { enc: Row; vit?: Row; readOnly: boolean; doctorName: string; onSaved: () => void }) {
+export function ExamStep({ enc, vit, readOnly, doctorName, onSaved }: { enc: Row; vit?: Row; readOnly: boolean; doctorName: string; onSaved: () => void }) {
   const [f, setF] = useState({ chiefComplaint: enc.chiefComplaint || '', generalExam: enc.generalExam || '', systemicExam: enc.systemicExam || '', physicalFindings: enc.physicalFindings || '', observations: enc.observations || '', clinicalNotes: enc.clinicalNotes || '' });
   const [v, setV] = useState({ bp: vit?.bp || '', pulse: vit?.pulse || '', temperature: vit?.temperature || '', spo2: vit?.spo2 || '', respiratoryRate: vit?.respiratoryRate || '', weight: vit?.weight || '', height: vit?.height || '' });
   const [err, setErr] = useState('');
@@ -181,7 +181,7 @@ function DiagnosisStep({ enc, readOnly, onSaved }: { enc: Row; readOnly: boolean
 }
 
 // ================================================================= step 3
-function PrescriptionStep({ enc, rx, readOnly, wantNew, onOrder, onApproved }: { enc: Row; rx?: Row; readOnly: boolean; wantNew?: boolean; onOrder: () => void; onApproved: (m: string) => void }) {
+export function PrescriptionStep({ enc, rx, readOnly, wantNew, onOrder, onApproved }: { enc: Row; rx?: Row; readOnly: boolean; wantNew?: boolean; onOrder: () => void; onApproved: (m: string) => void }) {
   const db = useDb();
   const created = useRef(false); const asked = useRef(false);
   useEffect(() => { if (!rx && !readOnly && enc.diagnosisSavedAt && !created.current) { created.current = true; try { ensureDraft(enc.id); } catch { /* shown by the empty state below */ } } }, [rx, readOnly, enc.id, enc.diagnosisSavedAt]);
@@ -285,7 +285,7 @@ function ApprovedView({ enc, rx, db, readOnly, onRetryDone }: { enc: Row; rx: Ro
 }
 
 // ================================================================= step 4
-function PharmacyStep({ enc, rx, order }: { enc: Row; rx?: Row; order?: Row }) {
+export function PharmacyStep({ enc, rx, order }: { enc: Row; rx?: Row; order?: Row }) {
   const [err, setErr] = useState(''); const [busy, setBusy] = useState('');
   if (!rx || rx.status === 'Draft') return <div className={`${card} p-8 text-center text-sm text-gray-500`}>Approve the prescription first. The PDF and the pharmacy order are created after approval.</div>;
   const compact = async () => { setBusy('compact'); setErr(''); try { const p = await buildPrescriptionPdf(getDb(), rx, 'compact'); viewPdf(p.dataUrl); } catch (x) { setErr(errText(x)); } finally { setBusy(''); } };
@@ -311,7 +311,7 @@ function PharmacyStep({ enc, rx, order }: { enc: Row; rx?: Row; order?: Row }) {
 }
 
 // ================================================================= step 5
-function CompleteStep({ enc, rx, order, readOnly, onDone }: { enc: Row; rx?: Row; order?: Row; readOnly: boolean; onDone: () => void }) {
+export function CompleteStep({ enc, rx, order, readOnly, onDone }: { enc: Row; rx?: Row; order?: Row; readOnly: boolean; onDone: () => void }) {
   const [notes, setNotes] = useState(enc.summaryNotes || enc.clinicalNotes || ''); const [follow, setFollow] = useState(enc.followUpDate || rx?.followUpDate || ''); const [confirm, setConfirm] = useState(false); const [err, setErr] = useState('');
   const draft = rx?.status === 'Draft';
   const finish = () => { setErr(''); if (!confirm) return setErr('Tick the box to confirm that you want to complete this consultation'); try { completeConsultation(enc.id, { summaryNotes: notes, followUpDate: follow }); onDone(); } catch (x) { setErr(errText(x)); } };

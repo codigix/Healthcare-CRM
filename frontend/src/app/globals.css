@@ -923,7 +923,7 @@ body .ecl .ecl-req input:not([type="checkbox"]):not([type="radio"]):not([type="f
 .ecl .ecl-menu { position: absolute; right: 0; top: 40px; z-index: 30; min-width: 190px; background: #fff; border: 1px solid #d6dbe0; border-radius: 4px; box-shadow: 0 8px 24px rgba(0,0,0,.12); padding: 4px 0; }
 .ecl .ecl-menu button { display: block; width: 100%; text-align: left; padding: 8px 14px; font-size: 13px; color: #333 !important; background: transparent; }
 .ecl .ecl-menu button:hover { background: #eef5fc; }
-.ecl .ecl-band-sticky { position: sticky; top: 0; z-index: 20; }
+.ecl .ecl-band-sticky { position: sticky; top: -16px; z-index: 20; box-shadow: 0 -16px 0 0 var(--ecl-page, #e9f0f8); }
 
 /* ==========================================================================
    eClinic skin for the whole ERP (light theme): navy icon-rail sidebar, white header, light-blue title bar,
@@ -1087,3 +1087,98 @@ body .ecl-input:focus { border-color: #0d59a0; box-shadow: 0 0 0 3px rgba(13, 89
 .ecl-dept-on { background: color-mix(in srgb, var(--ac) 8%, white); border-color: var(--ac); }
 .ecl-dept-icon { width: 30px; height: 30px; border-radius: 9999px; display: inline-flex; align-items: center; justify-content: center; background: #fff; color: var(--ac); box-shadow: inset 0 0 0 3px color-mix(in srgb, var(--ac) 16%, white); flex-shrink: 0; }
 @media (prefers-reduced-motion: reduce) { .ecl-bg-shape, .ecl-rise, .ecl-card, .ecl-demo-card { animation: none !important; } }
+
+/* Registered Patient Search dialog (eClinic style): bright-blue header, key colours, blue table header */
+.ecl.ecl-rps { width: min(1180px, 100%); border: 0; border-radius: 3px; box-shadow: 0 16px 50px rgba(0, 0, 0, 0.35); }
+.ecl-rps-head { background: #2b9af3; display: flex; align-items: center; justify-content: space-between; padding: 10px 16px; border-radius: 3px 3px 0 0; }
+.ecl-rps-head h2 { color: #fff; font-size: 17px; font-weight: 700; }
+.ecl-rps-close { width: 22px; height: 22px; border-radius: 9999px; background: #ee3b2f; color: #fff !important; display: inline-flex; align-items: center; justify-content: center; border: 2px solid #fff; }
+.ecl-rps-close svg { color: #fff !important; }
+.ecl .ecl-rps-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); column-gap: 28px; }
+@media (max-width: 1000px) { .ecl .ecl-rps-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.ecl-key { display: inline-flex; align-items: center; gap: 8px; color: #3b4148; }
+.ecl-key i { width: 16px; height: 16px; display: inline-block; border-radius: 2px; }
+.ecl-ptable { width: 100%; border-collapse: collapse; font-size: 13px; color: #3b4148; }
+.ecl-ptable thead { background: #cfe0f1 !important; }
+body .ecl-ptable th { background: #cfe0f1; color: #3b4148; font-weight: 500; text-align: left; padding: 8px 8px; font-size: 14px; border-radius: 0; line-height: 1.25; text-transform: none; letter-spacing: 0; }
+.ecl-ptable td { padding: 11px 8px; border-bottom: 1px solid #e3e8ee; vertical-align: middle; background: #fff; }
+.ecl-ptable tbody tr:hover td { background: #eef5fc; }
+.ecl-ptable td.ecl-flag-admitted { background: #fff200 !important; }
+.ecl-ptable td.ecl-flag-emergency { background: #ff4d3d !important; color: #fff; }
+.ecl-ptable td.ecl-flag-dead { background: #3f9c8a !important; color: #fff; }
+.ecl-pick { color: #4a5560 !important; display: inline-flex; padding: 2px; }
+.ecl-pick:hover { color: #0d59a0 !important; }
+.ecl-pg { min-width: 38px; height: 32px; border: 1px solid #d3dde9; background: #fff; color: #0d59a0 !important; font-size: 13px; }
+.ecl-pg:hover { background: #eaf3fc; }
+.ecl-pg-on { background: #0d59a0 !important; color: #fff !important; border-color: #0d59a0; }
+
+/* eClinic patient photo dialog and PDF viewer */
+.ecl-menu button{display:flex;align-items:center;gap:8px}
+.ecl-photo{background:#fff;width:340px;max-width:94vw;box-shadow:0 10px 40px rgba(0,0,0,.35)}
+.ecl-photo-body{padding:16px;display:flex;flex-direction:column;gap:12px;align-items:stretch}
+.ecl-photo-big{width:200px;height:200px;margin:0 auto;border-radius:50%;background:#e1ecf8;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.ecl-photo-big img,.ecl-photo-big video{width:100%;height:100%;object-fit:cover}
+.ecl-photo-file{display:flex;align-items:center;gap:8px;font-size:12px;color:#556}
+.ecl-photo-btn{background:#e6e9ee;border:1px solid #9aa4b0;padding:3px 10px;border-radius:3px;color:#222;cursor:pointer}
+.ecl-photo-file input{font-size:12px}
+.ecl-photo-ok{background:#0d59a0;color:#fff;font-weight:600;padding:8px 0;border-radius:3px;margin-top:4px}
+.ecl-viewer{background:#fff;width:1000px;max-width:96vw;box-shadow:0 10px 40px rgba(0,0,0,.35)}
+.ecl-viewer-bar{display:flex;align-items:center;justify-content:space-between;background:#323639;color:#fff;font-size:13px;padding:8px 16px}
+.ecl-viewer-bar button{color:#fff;display:flex}.ecl-viewer-bar button:disabled{opacity:.4}
+.ecl-viewer-body{background:#525659;height:calc(100vh - 150px);min-height:420px}
+.ecl-viewer-body iframe{width:100%;height:100%;border:0}
+
+/* eClinic Out-Patient Visit dialog */
+.ecl-opv{background:#fff;width:760px;max-width:96vw;position:relative;box-shadow:0 10px 40px rgba(0,0,0,.35)}
+.ecl-opv-form th{background:#bad7f2}.ecl-opv-form td{padding:6px}.ecl-opv-form select,.ecl-opv-form input{width:100%}
+.ecl-opv-ok-wrap{position:absolute;inset:0;background:rgba(255,255,255,.35);display:flex;align-items:center;justify-content:center}
+.ecl-opv-ok{background:#fff;border:1px solid #cfd8e3;box-shadow:0 6px 24px rgba(0,0,0,.3);padding:16px 22px;display:flex;gap:14px;align-items:center}
+
+/* eClinic Patient Visits screen */
+.evs{background:#fff;border:1px solid #cfd8e3;margin:-4px -4px 0;min-height:70vh;font-size:12.5px}
+.evs-h1{position:absolute;left:-9999px}
+.evs-info{display:flex;gap:26px;justify-content:flex-end;align-items:center;padding:8px 14px;background:#bad7f2;color:#0d3b6e;font-size:12px;flex-wrap:wrap}
+.evs-tabs{display:grid;grid-template-columns:1fr 1fr}
+.evs-tab{padding:9px 0;text-align:center;font-size:11px;font-weight:700;letter-spacing:.06em;color:#fff;opacity:.72;border-bottom:3px solid transparent}
+.evs-tab-blue{background:#1e9bea}.evs-tab-orange{background:#d98a3a}.evs-tab.on{opacity:1;border-bottom-color:#0d3b6e}
+.evs-bar{display:flex;justify-content:space-between;align-items:center;padding:8px 14px;border-bottom:1px solid #dfe6ee;color:#2f3b49}
+.evs-note{margin:8px 14px 0;padding:6px 10px;font-size:12px;background:#eef5fc;border:1px solid #bad7f2;color:#0d3b6e}
+.evs-note.bad{background:#fdeceb;border-color:#f3b8b4;color:#b3261e}.evs-note.ok{background:#e9f7ee;border-color:#b6e0c4;color:#1d7a43}
+.evs-body{display:grid;grid-template-columns:200px minmax(0,1fr);gap:0;padding:10px 14px 18px;align-items:start}
+.evs-menu{background:#eaeff5;border:1px solid #d3dce7;display:flex;flex-direction:column}
+.evs-menu button{text-align:left;padding:8px 9px;font-size:10.5px;color:#1f4e8c;border-bottom:1px solid #dbe3ec;letter-spacing:.02em}
+.evs-menu button.on{background:#1b7fc7;color:#fff;font-weight:600}.evs-menu button:hover:not(.on){background:#dde8f4}
+.evs-panel{padding:4px 16px 16px;min-height:420px;color:#2f3b49}
+.evs-panel h3{font-size:14px;margin:6px 0 10px;display:flex;align-items:center;gap:12px;justify-content:space-between}
+.evs-panel h4{font-size:13px;margin:12px 0 6px}
+.evs-panel input:not([type=checkbox]):not([type=radio]),.evs-panel select,.evs-panel textarea{width:100%;border:1px solid #b9c4d1;background:#fff;padding:5px 8px;font-size:12.5px;border-radius:0;color:#222}
+.evs-panel textarea{resize:vertical}.evs-panel .evs-ro{background:#eef1f5}
+.evs-f{display:grid;grid-template-columns:132px minmax(0,1fr);gap:8px;align-items:center;margin-bottom:8px}.evs-f.wide{grid-template-columns:132px minmax(0,1fr)}
+.evs-f>span{color:#33445a}
+.evs-grid3{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:2px 22px}
+.evs-grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 28px}
+.evs-table{width:100%;border-collapse:collapse;font-size:11.5px}
+.evs-table th{background:#c9ddf1;color:#243a55;text-align:left;padding:6px 8px;font-weight:600;border:1px solid #bccde0;white-space:nowrap}
+.evs-table td{padding:6px 8px;border:1px solid #dbe3ec;vertical-align:top}
+.evs-none{text-align:center;color:#8a94a0;padding:14px 0!important}
+.evs-link{font-size:11px;color:#1b7fc7;font-weight:400;text-decoration:underline}
+.evs-save{width:auto!important;padding:0 12px;gap:6px;height:30px;font-size:12px;font-weight:500}
+.evs-stop{width:16px;height:16px;background:#ff5a36;border:1px solid #d9441f}
+.evs-hint{padding:30px 0;text-align:center;color:#6b7480}
+.evs-empty{padding:30px;text-align:center}
+.evs-light{padding:14px}.evs-light .space-y-5>*+*{margin-top:16px}
+.evs-consult>*+*{margin-top:18px}
+@media (max-width:900px){.evs-body{grid-template-columns:1fr}.evs-grid3,.evs-grid2{grid-template-columns:1fr}}
+
+/* eClinic Visit Dashboard */
+.evd{background:#fff;border:1px solid #cfd8e3;margin:-4px -4px 0;min-height:60vh;font-size:12.5px}
+.evd-filter{background:#bad7f2;padding:10px 12px 12px}
+.evd-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;color:#2f3b49}
+.evd-row select,.evd-row input{border:1px solid #b9c4d1;background:#fff;padding:4px 8px;font-size:12px;border-radius:0}
+.evd-tiles{display:flex;gap:14px;flex-wrap:wrap;margin-top:12px}
+.evd-tile{background:#f39a38;color:#fff;font-size:11.5px;padding:9px 0;width:150px;text-align:left;padding-left:8px;border-radius:2px;opacity:.9}
+.evd-tile.on{outline:2px solid #0d3b6e;opacity:1}.evd-tile:hover{opacity:1}
+.evd-table th{background:#e3edf8}
+.evd-vno{background:#fff200;font-weight:600;text-align:center}
+.evd-link{color:#1b5fa8;text-decoration:underline}
+.evd-ack{color:#1b5fa8;text-decoration:underline;font-size:11.5px}

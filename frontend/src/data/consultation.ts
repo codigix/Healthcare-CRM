@@ -323,3 +323,54 @@ export function restockMedicine(medicineId: string, qty: number, by: string, ext
 }
 
 export const patientLabel = (db: Db, patientId: string) => { const p = db.patients.find((x) => x.id === patientId); return p ? `${fullName(p)} (${p.uhid})` : ''; };
+
+
+// ---------------------------------------------------------------- eClinic "Patient Visits" sections (kept on the encounter / patient record)
+export const NURSE_FORMS = ['ER Nurse Note', 'History and Examination', 'Medical History', 'Social history', 'Triage/Emergency Unit Admission Form 1', 'Triage/Emergency Unit Admission Form 2'];
+export const ATTENDANCE = ['Emergency/Acute', 'Chronic', 'Follow-up', 'Routine'];
+export interface Allergy { id: string; name: string; reaction: string; severity: string; since: string }
+export interface Certificate { id: string; type: string; fromDate: string; toDate: string; remarks: string; issuedAt: string; issuedBy: string }
+const uid = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+
+export function saveNurseAssessment(encId: string, form: string, text: string): Row {
+  const e = needEnc(getDb(), encId); if (blank(form)) throw new DbError('Choose the nurse form'); if (blank(text)) throw new DbError('Write the nurse assessment');
+  const rest = (e.nurseAssessments || []).filter((n: any) => n.form !== form);
+  return update('encounters', e.id, { nurseAssessments: [...rest, { form, text: text.trim(), savedAt: nowIso() }] });
+}
+export function saveComplaint(encId: string, text: string): Row {
+  const e = needEnc(getDb(), encId); if (blank(text)) throw new DbError('Enter the presenting complaint');
+  return update('encounters', e.id, { chiefComplaint: text.trim() });
+}
+export function saveAdvice(encId: string, x: { advice: string; investigationAdvice: string; followUpDate: string }): Row {
+  const db = getDb(); const e = needEnc(db, encId);
+  if (x.followUpDate && x.followUpDate <= todayStr()) throw new DbError('The follow-up date must be after today');
+  return transaction((tx) => {
+    const out = tx.update('encounters', e.id, { adviceText: x.advice.trim(), investigationAdviceText: x.investigationAdvice.trim(), followUpDate: x.followUpDate });
+    const rx = prescriptionOfEncounter(getDb(), e.id); if (rx && rx.status === 'Draft') tx.update('prescriptions', rx.id, { advice: x.advice.trim(), investigationAdvice: x.investigationAdvice.trim(), followUpDate: x.followUpDate }); // the draft follows the advice
+    return out;
+  }) as any;
+}
+export function addAllergy(patientId: string, a: { name: string; reaction: string; severity: string; since: string }): Row {
+  const p = getDb().patients.find((x) => x.id === patientId); if (!p) throw new DbError('Patient not found');
+  if (blank(a.name)) throw new DbError('Enter the allergen, for example Penicillin');
+  if ((p.allergies || []).some((x: Allergy) => norm(x.name) === norm(a.name))) throw new DbError('This allergy is already recorded');
+  return update('patients', p.id, { allergies: [...(p.allergies || []), { id: uid(), name: a.name.trim(), reaction: a.reaction.trim(), severity: a.severity, since: a.since }] });
+}
+export function removeAllergy(patientId: string, id: string): Row {
+  const p = getDb().patients.find((x) => x.id === patientId); if (!p) throw new DbError('Patient not found');
+  return update('patients', p.id, { allergies: (p.allergies || []).filter((x: Allergy) => x.id !== id) });
+}
+export const medKey = (rxId: string, i: number) => `${rxId}:${i}`;
+export function stopMedication(patientId: string, key: string): Row {
+  const p = getDb().patients.find((x) => x.id === patientId); if (!p) throw new DbError('Patient not found');
+  return update('patients', p.id, { stoppedMeds: { ...(p.stoppedMeds || {}), [key]: todayStr() } });
+}
+export function addCertificate(encId: string, c: { type: string; fromDate: string; toDate: string; remarks: string }, by: string): Row {
+  const e = encounterOf(getDb(), encId); if (!e) throw new DbError('This consultation no longer exists');
+  if (blank(c.fromDate) || blank(c.toDate)) throw new DbError('Enter the from and to dates');
+  if (c.toDate < c.fromDate) throw new DbError('The to date cannot be before the from date');
+  return update('encounters', e.id, { certificates: [...(e.certificates || []), { id: uid(), ...c, remarks: c.remarks.trim(), issuedAt: nowIso(), issuedBy: by }] });
+}
+export function removeCertificate(encId: string, id: string): Row {
+  const e = needEnc(getDb(), encId); return update('encounters', e.id, { certificates: (e.certificates || []).filter((c: Certificate) => c.id !== id) });
+}

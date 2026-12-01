@@ -1,7 +1,11 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Camera, CheckCheck, MoreVertical, Save, Search, UserRound } from 'lucide-react';
+import { Camera, CheckCheck, MoreVertical, Pencil, Printer, RefreshCw, Save, Search, UserRound, X } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import PdfViewerDialog from './PdfViewerDialog';
+import OutPatientVisitDialog from './OutPatientVisitDialog';
+import { buildOpdCardPdf, buildPatientInfoPdf } from '@/data/patientPdf';
 import { useDb } from '@/data/db';
 import { previewMrn, previewUhid, type NewDoc } from '@/data/receptionActions';
 import { todayStr } from '@/data/slots';
@@ -72,7 +76,7 @@ function F({ label, req, err, children, full }: { label: string; req?: boolean; 
 /** Patient registration and edit form. `showDocuments` marks the full page (title bar with icon buttons); otherwise it is shown inside a dialog. */
 export default function RegistrationForm({ initial, submitLabel, onSubmit, onValues, onCancel, showDocuments = false, showSaveNew = false, userName = '', onSearchExisting }: {
   initial?: Record<string, any>; submitLabel: string; userName?: string; showDocuments?: boolean; showSaveNew?: boolean; onSearchExisting?: () => void;
-  onSubmit: (values: Record<string, any>, docs: NewDoc[], andNew: boolean) => string | void; onValues?: (v: Record<string, any>) => void; onCancel?: () => void;
+  onSubmit: (values: Record<string, any>, docs: NewDoc[], andNew: boolean | 'visit') => string | void; onValues?: (v: Record<string, any>) => void; onCancel?: () => void;
 }) {
   const db = useDb();
   const page = showDocuments;
@@ -80,6 +84,8 @@ export default function RegistrationForm({ initial, submitLabel, onSubmit, onVal
   const [v, setV] = useState<Record<string, any>>(start);
   const [errs, setErrs] = useState<Errs>({}); const [error, setError] = useState(''); const [photoErr, setPhotoErr] = useState(''); const [menu, setMenu] = useState(false);
   const photoRef = useRef<HTMLInputElement>(null);
+  const router = useRouter();
+  const [visitOpen, setVisitOpen] = useState(false); const [photoOpen, setPhotoOpen] = useState(false); const [viewer, setViewer] = useState<null | 'card' | 'info'>(null); const [cam, setCam] = useState<MediaStream | null>(null); const [camErr, setCamErr] = useState(''); const videoRef = useRef<HTMLVideoElement>(null);
   const isNew = !initial?.uhid;
   useEffect(() => { onValues?.(v); }, [v]); // eslint-disable-line react-hooks/exhaustive-deps
   // next of kin follows the patient's address while "same address" is ticked
@@ -100,15 +106,22 @@ export default function RegistrationForm({ initial, submitLabel, onSubmit, onVal
     if (f.size > PHOTO_MAX) return setPhotoErr('Larger than 2 MB');
     const url = await shrink(await readAsDataUrl(f)); setV((x) => ({ ...x, photo: url }));
   };
-  const run = (andNew: boolean) => {
+  const run = (andNew: boolean | 'visit') => {
     setMenu(false);
     const e = validatePatient(v); setErrs(e);
-    if (Object.keys(e).length) { setError('Please correct the highlighted fields.'); setTimeout(() => document.querySelector('[data-field-error]')?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 50); return; }
+    if (Object.keys(e).length) { setError('Please correct the highlighted fields.'); setTimeout(() => { const el = document.querySelector('[data-field-error]') as HTMLElement | null; const m = document.querySelector('main'); if (el && m) m.scrollTo({ top: m.scrollTop + el.getBoundingClientRect().top - m.getBoundingClientRect().top - 140, behavior: 'smooth' }); }, 50); return; }
     const values: Record<string, any> = { ...v, hasInsurance: insured || String(v.insuranceProvider || '').trim() ? 'Yes' : 'No' };
     if (isNew) values.registeredBy = userName;
     const msg = onSubmit(values, [], andNew); setError(msg || '');
-    if (!msg && andNew) { setV({ ...emptyPatient(), branchId: db.branches[0]?.id || '', registrationType: start.registrationType }); setErrs({}); document.querySelector('main')?.scrollTo?.({ top: 0 }); }
+    if (!msg && andNew === true) { setV({ ...emptyPatient(), branchId: db.branches[0]?.id || '', registrationType: start.registrationType }); setErrs({}); document.querySelector('main')?.scrollTo?.({ top: 0 }); }
   };
+  const stopCam = () => { setCam((s) => { s?.getTracks().forEach((t) => t.stop()); return null; }); };
+  const closePhoto = () => { stopCam(); setCamErr(''); setPhotoOpen(false); };
+  const startCam = async () => { setCamErr(''); try { const s = await navigator.mediaDevices.getUserMedia({ video: true }); setCam(s); setTimeout(() => { if (videoRef.current) { videoRef.current.srcObject = s; videoRef.current.play().catch(() => {}); } }, 50); } catch { setCamErr('The camera is not available. Choose a file instead.'); } };
+  const snap = async () => { const el = videoRef.current; if (!el || !el.videoWidth) return; const cv = document.createElement('canvas'); cv.width = el.videoWidth; cv.height = el.videoHeight; cv.getContext('2d')?.drawImage(el, 0, 0); const url = await shrink(cv.toDataURL('image/jpeg', 0.9)); setV((x) => ({ ...x, photo: url })); stopCam(); };
+  const docValues = () => ({ ...v, uhid: initial?.uhid || previewUhid(db), mrn: initial?.mrn || previewMrn(db), registeredAt: initial?.registeredAt });
+  const branchName = db.branches.find((b: any) => b.id === v.branchId)?.name || '';
+  const openVisit = () => { setMenu(false); if (isNew) run('visit'); else setVisitOpen(true); };
   const reset = () => { setMenu(false); setV(start); setErrs({}); setError(''); setPhotoErr(''); };
 
   return (
@@ -119,7 +132,7 @@ export default function RegistrationForm({ initial, submitLabel, onSubmit, onVal
           {showSaveNew && <button type="button" className="ecl-ibtn" title="Save and register the next patient" onClick={() => run(true)} data-testid="save-new"><CheckCheck size={18} /></button>}
           <button type="submit" className="ecl-ibtn" title={submitLabel} data-testid="form-save"><Save size={18} /></button>
           <button type="button" className="ecl-ibtn" style={{ width: 34 }} title="More" onClick={() => setMenu((m) => !m)} data-testid="form-more"><MoreVertical size={18} /></button>
-          {menu && <div className="ecl-menu" data-testid="form-menu"><button type="button" onClick={reset} data-testid="form-reset">Reset form</button>{onSearchExisting && <button type="button" onClick={() => { setMenu(false); onSearchExisting(); }}>Search existing patient</button>}{onCancel && <button type="button" onClick={() => { setMenu(false); onCancel(); }} data-testid="form-cancel">Cancel</button>}</div>}
+          {menu && <div className="ecl-menu" data-testid="form-menu"><button type="button" onClick={openVisit} data-testid="form-visit"><Pencil size={15} />Out-Patient Visit</button><button type="button" onClick={() => { setMenu(false); setViewer('card'); }} data-testid="form-print-card"><Printer size={15} />Print Registration Card</button><button type="button" onClick={() => { setMenu(false); setViewer('info'); }} data-testid="form-print-info"><Printer size={15} />Print Patient Info</button><button type="button" onClick={reset} data-testid="form-reset"><RefreshCw size={15} />Clear</button>{onCancel && <button type="button" onClick={() => { setMenu(false); onCancel(); }} data-testid="form-cancel"><X size={15} />Cancel</button>}</div>}
         </div>
       </div>
 
@@ -131,13 +144,13 @@ export default function RegistrationForm({ initial, submitLabel, onSubmit, onVal
           <div className="ecl-f" style={{ justifyContent: 'space-between' }}>
             <label className="ecl-chk"><input type="checkbox" checked={v.newBorn === 'Yes'} onChange={flag('newBorn')} data-testid="newborn" /> New Born</label>
             <div>
-              <div className="ecl-avatar" onClick={() => photoRef.current?.click()} title={v.photo ? 'Change photo' : 'Upload photo'} data-testid="photo-box">
+              <div className="ecl-avatar" onClick={() => setPhotoOpen(true)} title={v.photo ? 'Change photo' : 'Add photo'} data-testid="photo-box">
                 {v.photo ? <img src={v.photo} alt="Patient" className="w-full h-full object-cover" data-testid="photo-preview" /> : <UserRound size={44} color="#1f4e8c" data-testid="photo-default" />}
                 <span style={{ position: 'absolute', right: 2, bottom: 2, background: 'rgba(13,89,160,.9)', borderRadius: 3, padding: 2, display: 'flex' }}><Camera size={11} color="#fff" /></span>
               </div>
-              <input ref={photoRef} type="file" accept=".jpg,.jpeg,.png,image/jpeg,image/png" className="hidden" data-testid="photo-input" onChange={(e) => { pickPhoto(e.target.files?.[0]); e.target.value = ''; }} />
-              {v.photo && <button type="button" onClick={() => setV((x) => ({ ...x, photo: '' }))} style={{ fontSize: 11, color: '#c62828', textDecoration: 'underline' }} data-testid="photo-remove">Remove</button>}
-              {photoErr && <p style={{ fontSize: 11, color: '#c62828' }} role="alert">{photoErr}</p>}
+                                                        {visitOpen && initial?.id && <OutPatientVisitDialog patient={initial as any} onClose={() => setVisitOpen(false)} />}
+              {viewer && <PdfViewerDialog key={viewer} docName={viewer === 'card' ? 'PrintOpdCard' : 'PrintPatientInfo'} build={() => viewer === 'card' ? buildOpdCardPdf(db, docValues(), { unsaved: isNew }) : buildPatientInfoPdf(db, docValues(), { branchName, unsaved: isNew })} onClose={() => setViewer(null)} />}
+              {photoOpen && <div className="fixed inset-0 z-[90] flex items-start justify-center bg-black/40 p-4 pt-16" onMouseDown={(e) => { if (e.target === e.currentTarget) closePhoto(); }}><div role="dialog" aria-label="Photo" className="ecl-photo" data-testid="photo-dialog"><div className="ecl-rps-head"><h2 style={{ fontSize: 14 }}>Photo</h2><button type="button" onClick={closePhoto} className="ecl-rps-close" aria-label="Close" data-testid="photo-close"><X size={14} strokeWidth={3} /></button></div><div className="ecl-photo-body"><div className="ecl-photo-big">{cam ? <video ref={videoRef} muted playsInline /> : v.photo ? <img src={v.photo} alt="Patient" data-testid="photo-big" /> : <UserRound size={90} color="#1f4e8c" />}</div><div className="flex items-center justify-center gap-3">{cam ? <button type="button" className="ecl-ibtn" style={{ width: 'auto', padding: '0 12px' }} onClick={snap} data-testid="photo-snap">Capture</button> : <button type="button" className="ecl-ibtn" onClick={startCam} title="Take a photo with the camera" data-testid="photo-camera"><Camera size={18} /></button>}{v.photo && !cam && <button type="button" onClick={() => setV((x) => ({ ...x, photo: '' }))} style={{ fontSize: 12, color: '#c62828', textDecoration: 'underline' }} data-testid="photo-remove">Remove</button>}</div><label className="ecl-photo-file"><span className="ecl-photo-btn">Choose File</span><input ref={photoRef} type="file" accept=".jpg,.jpeg,.png,image/jpeg,image/png" data-testid="photo-input" onChange={(e) => { pickPhoto(e.target.files?.[0]); e.target.value = ''; }} /></label>{camErr && <p style={{ fontSize: 11, color: '#c62828' }} role="alert">{camErr}</p>}{photoErr && <p style={{ fontSize: 11, color: '#c62828' }} role="alert">{photoErr}</p>}<button type="button" className="ecl-photo-ok" onClick={closePhoto} data-testid="photo-ok">OK</button></div></div></div>}
             </div>
           </div>
         </div>
