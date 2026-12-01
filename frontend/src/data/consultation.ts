@@ -329,7 +329,8 @@ export const patientLabel = (db: Db, patientId: string) => { const p = db.patien
 export const NURSE_FORMS = ['ER Nurse Note', 'History and Examination', 'Medical History', 'Social history', 'Triage/Emergency Unit Admission Form 1', 'Triage/Emergency Unit Admission Form 2'];
 export const ATTENDANCE = ['Emergency/Acute', 'Chronic', 'Follow-up', 'Routine'];
 export interface Allergy { id: string; name: string; reaction: string; severity: string; since: string }
-export interface Certificate { id: string; type: string; fromDate: string; toDate: string; remarks: string; issuedAt: string; issuedBy: string }
+export interface Certificate { id: string; type: string; fromDate: string; toDate: string; remarks: string; issuedAt: string; issuedBy: string; body?: string; authorizedId?: string; finalized?: boolean }
+export const ADVICE_FLAGS = ['Refer to Emergency', 'Refer to Admission', 'Visit Complete', 'Refer to Mental Health', 'Refer to Antenatal Care', 'Surgery Request', 'Refer to Outside Hospital'];
 const uid = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
 export function saveNurseAssessment(encId: string, form: string, text: string): Row {
@@ -341,11 +342,11 @@ export function saveComplaint(encId: string, text: string): Row {
   const e = needEnc(getDb(), encId); if (blank(text)) throw new DbError('Enter the presenting complaint');
   return update('encounters', e.id, { chiefComplaint: text.trim() });
 }
-export function saveAdvice(encId: string, x: { advice: string; investigationAdvice: string; followUpDate: string }): Row {
+export function saveAdvice(encId: string, x: { advice: string; investigationAdvice: string; followUpDate: string; flags?: string[] }): Row {
   const db = getDb(); const e = needEnc(db, encId);
   if (x.followUpDate && x.followUpDate <= todayStr()) throw new DbError('The follow-up date must be after today');
   return transaction((tx) => {
-    const out = tx.update('encounters', e.id, { adviceText: x.advice.trim(), investigationAdviceText: x.investigationAdvice.trim(), followUpDate: x.followUpDate });
+    const out = tx.update('encounters', e.id, { adviceText: x.advice.trim(), investigationAdviceText: x.investigationAdvice.trim(), followUpDate: x.followUpDate, adviceFlags: x.flags || e.adviceFlags || [] });
     const rx = prescriptionOfEncounter(getDb(), e.id); if (rx && rx.status === 'Draft') tx.update('prescriptions', rx.id, { advice: x.advice.trim(), investigationAdvice: x.investigationAdvice.trim(), followUpDate: x.followUpDate }); // the draft follows the advice
     return out;
   }) as any;
@@ -365,12 +366,19 @@ export function stopMedication(patientId: string, key: string): Row {
   const p = getDb().patients.find((x) => x.id === patientId); if (!p) throw new DbError('Patient not found');
   return update('patients', p.id, { stoppedMeds: { ...(p.stoppedMeds || {}), [key]: todayStr() } });
 }
-export function addCertificate(encId: string, c: { type: string; fromDate: string; toDate: string; remarks: string }, by: string): Row {
+export interface CertInput { id?: string; type: string; fromDate: string; toDate: string; remarks: string; body: string; authorizedId: string; finalized: boolean }
+/** Creates a certificate, or updates one that is not finalized yet. */
+export function saveCertificate(encId: string, c: CertInput, by: string): Row {
   const e = encounterOf(getDb(), encId); if (!e) throw new DbError('This consultation no longer exists');
+  if (blank(c.type)) throw new DbError('Choose the template');
+  if (blank(c.authorizedId)) throw new DbError('Choose the authorized doctor');
   if (blank(c.fromDate) || blank(c.toDate)) throw new DbError('Enter the from and to dates');
   if (c.toDate < c.fromDate) throw new DbError('The to date cannot be before the from date');
-  return update('encounters', e.id, { certificates: [...(e.certificates || []), { id: uid(), ...c, remarks: c.remarks.trim(), issuedAt: nowIso(), issuedBy: by }] });
-}
-export function removeCertificate(encId: string, id: string): Row {
+  if (blank(c.body)) throw new DbError('The certificate text is empty');
+  const list: Certificate[] = e.certificates || []; const old = c.id ? list.find((x) => x.id === c.id) : undefined;
+  if (old?.finalized) throw new DbError('This certificate is finalized and cannot be changed');
+  const rec: Certificate = { id: old?.id || uid(), type: c.type, fromDate: c.fromDate, toDate: c.toDate, remarks: c.remarks.trim(), body: c.body.trim(), authorizedId: c.authorizedId, finalized: c.finalized, issuedAt: old?.issuedAt || nowIso(), issuedBy: by };
+  return update('encounters', e.id, { certificates: old ? list.map((x) => (x.id === old.id ? rec : x)) : [...list, rec] });
+}export function removeCertificate(encId: string, id: string): Row {
   const e = needEnc(getDb(), encId); return update('encounters', e.id, { certificates: (e.certificates || []).filter((c: Certificate) => c.id !== id) });
 }

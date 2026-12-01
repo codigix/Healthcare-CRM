@@ -32,5 +32,6 @@ export default function PageTitleBar() {
     return () => mo.disconnect();
   }, [pathname, user]);
 
-  if (pathname === "/front-office/registration") return null; // the form carries its own title band, as in eClinic`n  return <div className="ecl-titlebar" data-testid="page-titlebar"><h2>{title || humanize(pathname)}</h2></div>;
+  if (pathname === "/front-office/registration") return null; // the form carries its own title band, as in eClinic
+  return <div className="ecl-titlebar" data-testid="page-titlebar"><h2>{title || humanize(pathname)}</h2></div>;
 }

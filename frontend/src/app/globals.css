@@ -1182,3 +1182,19 @@ body .ecl-ptable th { background: #cfe0f1; color: #3b4148; font-weight: 500; tex
 .evd-vno{background:#fff200;font-weight:600;text-align:center}
 .evd-link{color:#1b5fa8;text-decoration:underline}
 .evd-ack{color:#1b5fa8;text-decoration:underline;font-size:11.5px}
+
+/* eClinic visit panels: prescription, investigation, advice, certificate */
+.evs-f2{display:grid;grid-template-columns:110px minmax(0,1fr);gap:8px;align-items:center;margin-bottom:8px}.evs-f2>span{color:#33445a}.evs-f2.span2{grid-column:1 / -1;grid-template-columns:110px minmax(0,1fr)}
+.evs-rxform{display:grid;grid-template-columns:1fr 1fr;gap:0 26px;margin-bottom:10px}.evs-rxform .span2{grid-column:1 / -1}
+.evs-stock{font-size:11px;color:#6b7480;margin:-4px 0 6px 118px}
+.evs-sub{font-size:11px;color:#6b7480}
+.evs-approve{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:12px;padding:10px;border:1px solid #cfd8e3;background:#f5f8fc;font-size:12px}
+.evs-invform{display:flex;align-items:center;gap:10px;margin-bottom:10px;flex-wrap:wrap}.evs-invform input[list]{width:320px}
+.evs-advgrid{display:grid;grid-template-columns:minmax(0,320px) minmax(0,1fr);gap:12px;margin-top:10px}
+.evs-box{border:1px solid #cfd8e3;min-height:300px;padding:10px;background:#fff}
+.evs-chk{display:flex;align-items:center;gap:8px;font-size:12px;padding:5px 0 5px 118px}
+.evs-certbar,.evs-certdates{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:6px}
+.evs-certdates input{width:150px!important}
+@media (max-width:900px){.evs-rxform,.evs-advgrid{grid-template-columns:1fr}}
+
+.evs-save{display:inline-flex!important;flex-direction:row!important;align-items:center;justify-content:center}

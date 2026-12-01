@@ -89,7 +89,7 @@ export async function buildPatientInfoPdf(db: Db, p: P, opts: { branchName?: str
 }
 
 /** Medical certificate (sick leave, fitness ...) issued from the doctor's visit screen. */
-export async function buildCertificatePdf(db: Db, p: P, c: { type: string; fromDate: string; toDate: string; remarks: string; issuedAt: string; issuedBy: string }, doctorName: string): Promise<BuiltDoc> {
+export async function buildCertificatePdf(db: Db, p: P, c: { type: string; fromDate: string; toDate: string; remarks: string; issuedAt: string; issuedBy: string; body?: string }, doctorName: string): Promise<BuiltDoc> {
   const { jsPDF } = await import('jspdf');
   const doc = new jsPDF({ unit: 'mm', format: 'a4' }); const h: any = db.hospitalProfile[0] || {};
   doc.setFillColor(31, 58, 95); doc.rect(0, 0, 210, 26, 'F'); doc.setTextColor(255, 255, 255); doc.setFont('helvetica', 'bold'); doc.setFontSize(15); doc.text(clean(h.name || 'MedixPro Hospital').toUpperCase(), 14, 12);
@@ -98,8 +98,8 @@ export async function buildCertificatePdf(db: Db, p: P, c: { type: string; fromD
   doc.setTextColor(30, 30, 30); doc.setFont('helvetica', 'normal'); doc.setFontSize(11);
   const days = Math.max(1, Math.round((Date.parse(c.toDate) - Date.parse(c.fromDate)) / 86400000) + 1);
   const body = `This is to certify that ${fullName(p)} (Reg. No. ${p.uhid}, ${ageParts(p.dob)?.y ?? ''} years, ${p.gender || ''}) was examined by ${doctorName || 'the undersigned'} and is advised ${c.type.toLowerCase()} for ${days} day${days === 1 ? '' : 's'}, from ${fmt(c.fromDate)} to ${fmt(c.toDate)}.`;
-  doc.text(doc.splitTextToSize(clean(body), 180), 15, 62);
-  if (c.remarks) { doc.setFont('helvetica', 'bold'); doc.text('Remarks:', 15, 92); doc.setFont('helvetica', 'normal'); doc.text(doc.splitTextToSize(clean(c.remarks), 180), 15, 99); }
+  doc.text(c.body ? c.body.split('\n').flatMap((l) => doc.splitTextToSize(clean(l) || ' ', 180)) : doc.splitTextToSize(clean(body), 180), 15, 62);
+  if (c.remarks && !c.body) { doc.setFont('helvetica', 'bold'); doc.text('Remarks:', 15, 92); doc.setFont('helvetica', 'normal'); doc.text(doc.splitTextToSize(clean(c.remarks), 180), 15, 99); }
   doc.setFontSize(9); doc.setTextColor(110, 120, 130); doc.text(`Issued on ${new Date(c.issuedAt).toLocaleDateString('en-GB')}`, 15, 140);
   doc.setTextColor(30, 30, 30); doc.setFontSize(11); doc.line(135, 168, 195, 168); doc.text(clean(doctorName || ''), 165, 175, { align: 'center' }); doc.setFontSize(8.5); doc.text('Signature', 165, 180, { align: 'center' });
   const blob = doc.output('blob') as Blob;

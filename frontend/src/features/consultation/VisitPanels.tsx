@@ -1,0 +1,174 @@
+"use client";
+
+import React, { useEffect, useRef, useState } from 'react';
+import { Eraser, Plus, Printer, Save, Trash2, FlaskConical } from 'lucide-react';
+import { useDb, getDb, DbError, type Row } from '@/data/db';
+import { ageOf, dateTimeOf, doctorsOf, fullName, staffName } from '@/data/receptionActions';
+import { todayStr } from '@/data/slots';
+import { ADVICE_FLAGS, FOOD, ROUTES, approvePrescription, blankLine, calcQuantity, diagnosisText, dispatchApproved, ensureDraft, prescriptionOfEncounter, removeCertificate, saveAdvice, saveCertificate, saveDraft, stockFor, type Certificate, type RxLine } from '@/data/consultation';
+import { FREQUENCIES, LAB_TESTS, RADIOLOGY_TESTS } from '@/data/clinical';
+import { createRequest } from '@/data/diagnostics';
+import { buildPrescriptionPdf } from '@/data/prescriptionPdf';
+import { buildCertificatePdf } from '@/data/patientPdf';
+import PdfViewerDialog from '@/features/reception/PdfViewerDialog';
+import { PrescriptionStep } from '@/features/consultation/ConsultationWorkspace';
+
+const errText = (e: unknown) => (e instanceof DbError ? e.message : e instanceof Error ? e.message : 'Something went wrong. Please try again.');
+const dmy = (d?: string) => (d ? String(d).slice(0, 10).split('-').reverse().join('/') : '');
+interface P { enc: Row; patient: Row; readOnly: boolean; notify: (m: string, bad?: boolean) => void; doctorName: string }
+const F = ({ label, children, className = '' }: { label: string; children: React.ReactNode; className?: string }) => <label className={`evs-f2 ${className}`}><span>{label}</span><div>{children}</div></label>;
+const IconBtns = ({ onAdd, onClear, addTitle = 'Add', testId }: { onAdd: () => void; onClear: () => void; addTitle?: string; testId: string }) => <span className="flex gap-1.5"><button type="button" className="ecl-ibtn" style={{ width: 36, height: 28 }} onClick={onAdd} title={addTitle} data-testid={`${testId}-add`}><Plus size={16} /></button><button type="button" className="ecl-ibtn" style={{ width: 36, height: 28 }} onClick={onClear} title="Clear" data-testid={`${testId}-clear`}><Eraser size={16} /></button></span>;
+const UNITS = ['tablet', 'capsule', 'sachet', 'puff', 'ml', 'drop', 'unit'];
+const DUR = [['Day', 1], ['Week', 7], ['Month', 30]] as const;
+
+// ---------------------------------------------------------------- prescription medicine (eClinic form + grid)
+export function RxPanel({ enc, readOnly, notify, onOrder }: P & { onOrder: () => void }) {
+  const db = useDb(); const rx = prescriptionOfEncounter(db, enc.id);
+  const asked = useRef(false);
+  useEffect(() => { if (!rx && !readOnly && enc.diagnosisSavedAt && !asked.current) { asked.current = true; try { ensureDraft(enc.id); } catch { /* shown below */ } } }, [rx, readOnly, enc.id, enc.diagnosisSavedAt]);
+  if (!enc.diagnosisSavedAt) return <p className="evs-hint">Save the diagnosis first. The prescription is prepared from it.</p>;
+  if (rx && rx.status !== 'Draft') return <div className="evs-light"><PrescriptionStep enc={enc} rx={rx} readOnly={readOnly} onOrder={onOrder} onApproved={(m) => notify(m)} /></div>;
+  if (!rx) return <p className="evs-hint">Preparing the prescription...</p>;
+  return <RxDraft key={rx.id} enc={enc} rx={rx} readOnly={readOnly} notify={notify} onOrder={onOrder} />;
+}
+
+const blankForm = { medicine: '', dose: '', unit: 'tablet', frequency: '', days: '', durUnit: 'Day', food: '', route: 'Oral', notes: '' };
+function RxDraft({ enc, rx, readOnly, notify, onOrder }: { enc: Row; rx: Row; readOnly: boolean; notify: (m: string, bad?: boolean) => void; onOrder: () => void }) {
+  const db = useDb(); const items: RxLine[] = (rx.items || []).filter((l: RxLine) => l.medicine);
+  const [f, setF] = useState({ ...blankForm }); const [confirm, setConfirm] = useState(false); const [busy, setBusy] = useState(false);
+  const set = (k: keyof typeof blankForm) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF((x) => ({ ...x, [k]: e.target.value }));
+  const persist = (next: RxLine[], ok: string) => { try { saveDraft(rx.id, { items: next.length ? next : [blankLine()], advice: rx.advice || '', investigationAdvice: rx.investigationAdvice || '', followUpDate: rx.followUpDate || '' }); if (ok) notify(ok); return true; } catch (e) { notify(errText(e), true); return false; } };
+  const add = () => {
+    if (!f.medicine.trim()) return notify('Enter the medicine.', true);
+    if (!f.dose.trim()) return notify('Enter the dosage.', true);
+    if (!f.frequency) return notify('Choose how often.', true);
+    if (!(Number(f.days) > 0)) return notify('Enter the number of days.', true);
+    const s = db.medicineStock.find((m) => m.name.toLowerCase() === f.medicine.trim().toLowerCase());
+    const days = Math.round(Number(f.days) * (DUR.find((d) => d[0] === f.durUnit)?.[1] || 1));
+    const line: RxLine = { ...blankLine(), medicine: f.medicine.trim(), generic: s?.generic || '', strength: s?.strength || '', dosage: `${f.dose.trim()} ${f.unit}`, route: f.route, frequency: f.frequency, duration: String(days), food: f.food, notes: f.notes.trim() };
+    const q = calcQuantity(line); line.quantity = q ?? '';
+    if (persist([...items, line], `${line.medicine} added.`)) setF({ ...blankForm });
+  };
+  const del = (i: number) => persist(items.filter((_, j) => j !== i), 'Medicine removed.');
+  const setQty = (i: number, v: string) => persist(items.map((l, j) => (j === i ? { ...l, quantity: v } : l)), '');
+  const approve = async () => {
+    setBusy(true);
+    try {
+      if (!items.length) throw new DbError('Add at least one medicine');
+      const approved = approvePrescription(rx.id, confirm);
+      try { const pdf = await buildPrescriptionPdf(getDb(), approved, 'a4'); dispatchApproved(approved.id, { dataUrl: pdf.dataUrl, fileName: pdf.fileName, size: pdf.size }); notify(`Prescription ${approved.rxNo} approved. The PDF was generated, attached to the patient record and sent to the pharmacy.`); }
+      catch (x) { notify(`Prescription ${approved.rxNo} is approved, but the PDF step failed: ${errText(x)} Open the Consultation tab to retry.`, true); }
+    } catch (x) { notify(errText(x), true); } finally { setBusy(false); }
+  };
+  const stock = f.medicine ? stockFor(db, { ...blankLine(), medicine: f.medicine }) : undefined;
+  return (<div data-testid="rx-editor">
+    <h3>Prescription Medicine {!readOnly && <button type="button" className="ecl-ibtn evs-save" onClick={onOrder} data-testid="rx-order-test"><FlaskConical size={15} /><span>Order lab / radiology test</span></button>}</h3>
+    <datalist id="rx-med-list">{db.medicineStock.map((m) => <option key={m.id} value={m.name} />)}</datalist>
+    {!readOnly && <div className="evs-rxform">
+      <F label="Medicine" className="span2"><input list="rx-med-list" value={f.medicine} onChange={set('medicine')} data-testid="rx-medicine" /></F>
+      {f.medicine && <p className="evs-stock span2">{stock ? <>Pharmacy stock: <b style={{ color: Number(stock.stock) > 0 ? '#1d7a43' : '#b3261e' }}>{stock.stock}</b> · Rs. {stock.unitPrice} each</> : 'Not in the pharmacy stock list. The pharmacy may mark it unavailable.'}</p>}
+      <F label="Dosage"><span className="flex gap-1.5"><input type="number" min={0} step="0.5" value={f.dose} onChange={set('dose')} style={{ width: 80 }} data-testid="rx-dose" /><select value={f.unit} onChange={set('unit')} data-testid="rx-unit">{UNITS.map((u) => <option key={u}>{u}</option>)}</select></span></F>
+      <F label="Frequency"><select value={f.frequency} onChange={set('frequency')} data-testid="rx-frequency"><option value="">Select</option>{FREQUENCIES.map((x) => <option key={x}>{x}</option>)}</select></F>
+      <F label="No. of Days"><span className="flex gap-1.5"><input type="number" min={1} value={f.days} onChange={set('days')} style={{ width: 80 }} data-testid="rx-days" /><select value={f.durUnit} onChange={set('durUnit')}>{DUR.map((d) => <option key={d[0]}>{d[0]}</option>)}</select></span></F>
+      <F label="Food Relation"><select value={f.food} onChange={set('food')} data-testid="rx-food">{FOOD.map((x) => <option key={x} value={x}>{x || 'Select'}</option>)}</select></F>
+      <F label="Route"><select value={f.route} onChange={set('route')} data-testid="rx-route">{ROUTES.map((x) => <option key={x}>{x}</option>)}</select></F><span />
+      <F label="Instruction" className="span2"><input value={f.notes} onChange={set('notes')} data-testid="rx-notes" /></F>
+      <div className="span2 flex justify-end"><IconBtns onAdd={add} onClear={() => setF({ ...blankForm })} addTitle="Add medicine" testId="rx" /></div>
+    </div>}
+    <div style={{ overflowX: 'auto' }}><table className="evs-table" data-testid="rx-table"><thead><tr>{['SN', 'Medicine', 'Dosage', 'Frequency', 'Duration', 'Route', 'Total Qty', ''].map((h, i) => <th key={i}>{h}</th>)}</tr></thead>
+      <tbody>{items.map((l, i) => <tr key={i} data-testid="rx-line"><td>{i + 1}</td><td>{l.medicine}{l.strength ? ` ${l.strength}` : ''}{l.food ? <span className="evs-sub"> · {l.food}</span> : null}</td><td>{l.dosage}</td><td>{l.frequency}</td><td>{l.duration} day(s)</td><td>{l.route}</td>
+        <td style={{ width: 90 }}>{readOnly ? l.quantity : <input type="number" min={1} value={l.quantity} onChange={(e) => setQty(i, e.target.value)} style={{ width: 70 }} data-testid={`rx-qty-${i}`} />}</td><td>{!readOnly && <button type="button" onClick={() => del(i)} title="Remove" data-testid={`rx-del-${i}`}><Trash2 size={14} color="#d32f2f" /></button>}</td></tr>)}
+        {!items.length && <tr><td colSpan={8} className="evs-none">No medicine added.</td></tr>}</tbody></table></div>
+    <p className="evs-sub" style={{ margin: '8px 0 0' }}>Diagnosis: {rx.diagnosis || diagnosisText(enc.diagnoses || [])}</p>
+    {!readOnly && <div className="evs-approve"><label><input type="checkbox" checked={confirm} onChange={(e) => setConfirm(e.target.checked)} data-testid="rx-confirm" /> I have reviewed every medicine, dosage and quantity and I approve this prescription. My digital signature will be added.</label>
+      <button type="button" className="ecl-ibtn evs-save" disabled={busy} onClick={approve} data-testid="rx-approve"><Save size={15} /><span>{busy ? 'Approving...' : 'Approve and sign'}</span></button></div>}
+  </div>);
+}
+
+// ---------------------------------------------------------------- investigation / procedure
+export function InvestigationPanel({ enc, patient, readOnly, notify, onOrder }: P & { onOrder: () => void }) {
+  const db = useDb(); const [q, setQ] = useState(''); const [stat, setStat] = useState(false);
+  const rows = db.diagnosticOrders.filter((o) => o.patientId === enc.patientId && (o.encounterId === enc.id || o.appointmentId === enc.appointmentId)).sort((a, b) => String(a.orderedAt || a.createdAt).localeCompare(String(b.orderedAt || b.createdAt)));
+  const add = () => {
+    const name = q.trim(); if (!name) return notify('Choose or type the investigation.', true);
+    const lab = LAB_TESTS.find((t) => t.toLowerCase() === name.toLowerCase()); const rad = RADIOLOGY_TESTS.find((t) => t.toLowerCase() === name.toLowerCase());
+    if (!lab && !rad) return notify('Pick the investigation from the list. For anything else use "Detailed request form".', true);
+    if (rows.some((o) => o.testName === (lab || rad) && !['Cancelled', 'Completed'].includes(o.status))) return notify('This investigation is already ordered for this visit.', true);
+    try {
+      createRequest({ category: lab ? 'Laboratory' : 'Radiology', patientId: enc.patientId, doctorId: enc.doctorId, appointmentId: enc.appointmentId, encounterId: enc.id, priority: stat ? 'STAT' : 'Routine', requestedFor: todayStr(),
+        clinicalHistory: enc.chiefComplaint || 'As per the visit', provisionalDiagnosis: diagnosisText(enc.diagnoses || []) || enc.chiefComplaint || 'Under evaluation', tests: [(lab || rad)!], declared: true,
+        ...(rad ? { bodyPart: 'As per study', contrast: 'No', pregnant: patient.gender === 'Female' ? 'No' : 'Not applicable', laterality: 'Not applicable', allergy: '', implants: '' } : {}) } as any);
+      setQ(''); setStat(false); notify(`${lab || rad} ordered.`);
+    } catch (e) { notify(errText(e), true); }
+  };
+  return (<>
+    <h3>Investigation/Procedure</h3>
+    <datalist id="inv-list">{[...LAB_TESTS, ...RADIOLOGY_TESTS].map((t) => <option key={t} value={t} />)}</datalist>
+    {!readOnly && <div className="evs-invform"><label>Investigation/Procedure</label><input list="inv-list" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } }} placeholder="Investigation/Procedure" data-testid="inv-input" />
+      <label className="flex items-center gap-1.5"><span>STAT</span><input type="checkbox" checked={stat} onChange={(e) => setStat(e.target.checked)} data-testid="inv-stat" /></label>
+      <span className="ml-auto flex items-center gap-3"><button type="button" className="evs-link" onClick={onOrder} data-testid="order-test">Detailed request form</button><IconBtns onAdd={add} onClear={() => { setQ(''); setStat(false); }} addTitle="Order" testId="inv" /></span></div>}
+    <table className="evs-table" data-testid="inv-table"><thead><tr>{['SN', 'Investigation/Procedure', 'Result', 'Status', 'STAT', 'OT Required'].map((h) => <th key={h}>{h}</th>)}</tr></thead>
+      <tbody>{rows.map((o, i) => <tr key={o.id}><td>{i + 1}</td><td>{o.testName}<span className="evs-sub"> · {o.category} · {o.requestNo}</span></td><td>{o.result ? (o.abnormal ? `${o.result} (abnormal)` : o.result) : ''}</td><td>{o.status}</td><td>{o.priority === 'STAT' ? 'Yes' : ''}</td><td>No</td></tr>)}
+        {!rows.length && <tr><td colSpan={6} className="evs-none">No investigation ordered for this visit.</td></tr>}</tbody></table>
+  </>);
+}
+
+// ---------------------------------------------------------------- advice
+export function AdvicePanel({ enc, readOnly, notify }: P) {
+  const [f, setF] = useState({ advice: enc.adviceText || '', followUpDate: enc.followUpDate || '', flags: (enc.adviceFlags || []) as string[] });
+  const min = new Date(Date.parse(`${todayStr()}T00:00:00`) + 86400000).toISOString().slice(0, 10);
+  const toggle = (x: string) => setF((s) => ({ ...s, flags: s.flags.includes(x) ? s.flags.filter((y) => y !== x) : [...s.flags, x] }));
+  const save = () => { try { saveAdvice(enc.id, { advice: f.advice, investigationAdvice: enc.investigationAdviceText || '', followUpDate: f.followUpDate, flags: f.flags }); notify('Advice saved.'); } catch (e) { notify(errText(e), true); } };
+  const clear = () => setF({ advice: '', followUpDate: '', flags: [] });
+  return (<>
+    <h3>Advice {!readOnly && <span className="flex gap-1.5"><button type="button" className="ecl-ibtn" style={{ width: 36, height: 28 }} onClick={save} title="Save" data-testid="advice-save"><Save size={16} /></button><button type="button" className="ecl-ibtn" style={{ width: 36, height: 28 }} onClick={clear} title="Clear" data-testid="advice-clear"><Eraser size={16} /></button></span>}</h3>
+    <textarea rows={4} value={f.advice} onChange={(e) => setF({ ...f, advice: e.target.value })} disabled={readOnly} placeholder="Enter Advice" data-testid="advice-text" />
+    <div className="evs-advgrid">
+      <div className="evs-box">
+        <F label="Follow-up Date"><input type="date" min={min} value={f.followUpDate} onChange={(e) => setF({ ...f, followUpDate: e.target.value })} disabled={readOnly} data-testid="advice-follow" /></F>
+        {ADVICE_FLAGS.map((x) => <label key={x} className="evs-chk"><input type="checkbox" checked={f.flags.includes(x)} onChange={() => toggle(x)} disabled={readOnly} data-testid={`flag-${x.replace(/\s+/g, '-').toLowerCase()}`} />{x}</label>)}
+      </div>
+      <div className="evs-box"><p className="evs-sub" style={{ margin: 0 }}>{f.flags.length || f.followUpDate ? 'Selected for this visit' : 'Nothing selected yet.'}</p>
+        <ul style={{ margin: '6px 0 0 16px', listStyle: 'disc' }}>{f.followUpDate && <li>Follow-up on {dmy(f.followUpDate)}</li>}{f.flags.map((x) => <li key={x}>{x}</li>)}</ul></div>
+    </div>
+  </>);
+}
+
+// ---------------------------------------------------------------- medical certificate
+const TEMPLATES: Record<string, (p: { name: string; reg: string; age: string; gender: string; from: string; to: string; days: number; doctor: string }) => string> = {
+  'Sick leave': (x) => `This is to certify that ${x.name} (Reg. No. ${x.reg}, ${x.age}, ${x.gender}) was examined by ${x.doctor} and is advised sick leave for ${x.days} day${x.days === 1 ? '' : 's'}, from ${x.from} to ${x.to}.`,
+  'Fitness certificate': (x) => `This is to certify that ${x.name} (Reg. No. ${x.reg}, ${x.age}, ${x.gender}) was examined by ${x.doctor} on ${x.from} and is found medically fit to resume normal duties.`,
+  'Medical certificate': (x) => `This is to certify that ${x.name} (Reg. No. ${x.reg}, ${x.age}, ${x.gender}) is under the treatment of ${x.doctor} from ${x.from} to ${x.to}. The patient needs rest and regular follow-up.`,
+};
+export function CertificatePanel({ enc, patient, readOnly, notify, doctorName }: P) {
+  const db = useDb(); const list: Certificate[] = enc.certificates || [];
+  const docs = doctorsOf(db);
+  const blank = () => ({ id: '', type: '', authorizedId: enc.doctorId || '', fromDate: todayStr(), toDate: todayStr(), body: '', finalized: false });
+  const [f, setF] = useState(blank()); const [view, setView] = useState<Certificate | null>(null);
+  const days = Math.max(1, Math.round((Date.parse(f.toDate) - Date.parse(f.fromDate)) / 86400000) + 1) || 1;
+  const make = (type: string, from = f.fromDate, to = f.toDate, authId = f.authorizedId) => { const t = TEMPLATES[type]; if (!t) return ''; const d = Math.max(1, Math.round((Date.parse(to) - Date.parse(from)) / 86400000) + 1) || 1; return t({ name: fullName(patient), reg: patient.uhid, age: `${ageOf(patient.dob)}`, gender: patient.gender || '', from: dmy(from), to: dmy(to), days: d, doctor: staffName(db, authId) || doctorName }); };
+  void days;
+  const pickTemplate = (type: string) => setF((x) => ({ ...x, type, body: make(type, x.fromDate, x.toDate, x.authorizedId) }));
+  const dates = (k: 'fromDate' | 'toDate', v: string) => setF((x) => { const n = { ...x, [k]: v }; return { ...n, body: n.type ? make(n.type, n.fromDate, n.toDate, n.authorizedId) : n.body }; });
+  const save = () => { try { saveCertificate(enc.id, { id: f.id || undefined, type: f.type, fromDate: f.fromDate, toDate: f.toDate, remarks: '', body: f.body, authorizedId: f.authorizedId, finalized: f.finalized }, doctorName); notify(f.finalized ? 'Medical certificate finalized.' : 'Medical certificate saved.'); setF(blank()); } catch (e) { notify(errText(e), true); } };
+  const edit = (c: Certificate) => setF({ id: c.id, type: c.type, authorizedId: c.authorizedId || enc.doctorId || '', fromDate: c.fromDate, toDate: c.toDate, body: c.body || '', finalized: !!c.finalized });
+  const draftView = (): Certificate => ({ id: f.id || 'draft', type: f.type, fromDate: f.fromDate, toDate: f.toDate, remarks: '', body: f.body, authorizedId: f.authorizedId, finalized: f.finalized, issuedAt: new Date().toISOString(), issuedBy: doctorName });
+  return (<>
+    <h3>Medical Certificate</h3>
+    <div className="evs-certbar">
+      <label>Template</label><select value={f.type} onChange={(e) => pickTemplate(e.target.value)} disabled={readOnly} data-testid="cert-template" style={{ width: 170 }}><option value="">Select</option>{Object.keys(TEMPLATES).map((t) => <option key={t}>{t}</option>)}</select>
+      <label>Authorized Dr.</label><select value={f.authorizedId} onChange={(e) => setF((x) => ({ ...x, authorizedId: e.target.value, body: x.type ? make(x.type, x.fromDate, x.toDate, e.target.value) : x.body }))} disabled={readOnly} data-testid="cert-doctor" style={{ width: 190 }}><option value="">Select</option>{docs.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select>
+      <label className="flex items-center gap-1.5"><input type="checkbox" checked={f.finalized} onChange={(e) => setF((x) => ({ ...x, finalized: e.target.checked }))} disabled={readOnly} data-testid="cert-final" />Finalized</label>
+      <span className="ml-auto flex gap-1.5"><button type="button" className="ecl-ibtn" style={{ width: 36, height: 28 }} onClick={save} disabled={readOnly} title="Save" data-testid="cert-save"><Save size={16} /></button><button type="button" className="ecl-ibtn" style={{ width: 36, height: 28 }} onClick={() => { if (!f.body.trim()) return notify('Choose a template first.', true); setView(draftView()); }} title="Print" data-testid="cert-print"><Printer size={16} /></button></span>
+    </div>
+    <div className="evs-certdates"><label>From</label><input type="date" value={f.fromDate} onChange={(e) => dates('fromDate', e.target.value)} disabled={readOnly} data-testid="cert-from" /><label>To</label><input type="date" value={f.toDate} onChange={(e) => dates('toDate', e.target.value)} disabled={readOnly} data-testid="cert-to" /></div>
+    <textarea rows={9} value={f.body} onChange={(e) => setF({ ...f, body: e.target.value })} disabled={readOnly || (!!f.id && list.find((c) => c.id === f.id)?.finalized)} placeholder="Select a template. The certificate text appears here and can be edited." data-testid="cert-body" style={{ marginTop: 10 }} />
+    <table className="evs-table" style={{ marginTop: 12 }} data-testid="cert-table"><thead><tr><th>SN</th><th>Template</th><th>From</th><th>To</th><th>Authorized Dr.</th><th>Status</th><th /></tr></thead>
+      <tbody>{list.map((c, i) => <tr key={c.id}><td>{i + 1}</td><td>{c.type}</td><td>{dmy(c.fromDate)}</td><td>{dmy(c.toDate)}</td><td>{staffName(db, c.authorizedId) || c.issuedBy}</td><td>{c.finalized ? 'Finalized' : 'Draft'}</td>
+        <td style={{ whiteSpace: 'nowrap' }}><button type="button" onClick={() => setView(c)} title="Print" data-testid={`cert-print-${i}`}><Printer size={15} /></button>
+          {!readOnly && !c.finalized && <button type="button" className="evs-link" style={{ marginLeft: 8 }} onClick={() => edit(c)} data-testid={`cert-edit-${i}`}>Edit</button>}
+          {!readOnly && !c.finalized && <button type="button" style={{ marginLeft: 8 }} onClick={() => { try { removeCertificate(enc.id, c.id); } catch (e) { notify(errText(e), true); } }} title="Remove" data-testid={`cert-del-${i}`}><Trash2 size={14} color="#d32f2f" /></button>}</td></tr>)}
+        {!list.length && <tr><td colSpan={7} className="evs-none">No certificate for this visit.</td></tr>}</tbody></table>
+    {view && <PdfViewerDialog docName="MedicalCertificate" build={() => buildCertificatePdf(db, patient, view, staffName(db, view.authorizedId || enc.doctorId))} onClose={() => setView(null)} />}
+  </>);
+}
