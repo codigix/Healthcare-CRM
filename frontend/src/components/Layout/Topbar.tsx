@@ -5,14 +5,15 @@ import { useAuthStore, useUIStore } from "@/lib/store";
 import {
   Bell, User, Settings, Moon, Sun,
   Info, CheckCircle, AlertTriangle, AlertCircle,
-  Trash2, X, CheckCheck, BellOff
+  Trash2, X, CheckCheck, BellOff, LogOut, Menu
 } from "lucide-react";
 import { notificationAPI } from "@/lib/api";
 import ComprehensiveSystemTour from "@/components/ComprehensiveSystemTour";
 
 export default function Topbar() {
-  const { user } = useAuthStore();
-  const { theme, setTheme } = useUIStore();
+  const { user, logout } = useAuthStore();
+  const { theme, setTheme, sidebarRail, setSidebarRail } = useUIStore();
+  const handleLogout = () => { localStorage.removeItem("token"); logout(); window.location.href = "/login"; };
 
   // Notification States
   const [showNotifications, setShowNotifications] = useState(false);
@@ -138,9 +139,13 @@ export default function Topbar() {
   };
 
   return (
-    <div className="topbar h-16 px-6 flex items-center justify-between">
-      <div className="text-lg font-semibold">
-        Welcome back, {user?.name || "User"}!
+    <div className="topbar ecl-topbar h-14 px-3 flex items-center justify-between">
+      <div className="flex items-center gap-3">
+        <button type="button" onClick={() => setSidebarRail(!sidebarRail)} suppressHydrationWarning aria-label="Toggle menu labels" title={sidebarRail ? "Show menu names" : "Collapse menu to icons"} className="ecl-hamburger hidden lg:flex" data-testid="rail-toggle"><Menu size={20} /></button>
+        <div className="flex items-center gap-2.5" data-testid="brand">
+          <span className="ecl-logo" aria-hidden="true"><i /><i /></span>
+          <div className="leading-tight"><p className="text-[15px] font-semibold ecl-brand-name">MedixPro</p><p className="text-[10px] uppercase tracking-wide text-gray-500">Hospital Management</p></div>
+        </div>
       </div>
 
       <div className="flex items-center gap-4 relative">
@@ -274,16 +279,17 @@ export default function Topbar() {
           <Settings size={20} />
         </button>
 
-        <div className="flex items-center gap-2 pl-4 border-l border-dark-tertiary">
-          <div>
-            <div className="text-mdfont-semibold">{user?.name}</div>
-            <div className="text-xs text-gray-400">
+        <div className="flex items-center gap-2 pl-4 border-l border-dark-tertiary" data-testid="user-cluster">
+          <div className="text-right leading-tight">
+            <div className="ecl-username text-sm font-medium">{user?.name}</div>
+            <div className="text-[10px] text-gray-500">
               {user?.department ? user.department.toUpperCase() : user?.role?.toUpperCase()}
             </div>
           </div>
-          <div className="w-8 h-8 bg-blue-600 rounded-full flex items-center justify-center ">
-            {user?.name?.charAt(0) || "U"}
+          <div className="w-9 h-9 rounded-full flex items-center justify-center ecl-avatar-top text-sm font-semibold">
+            {user?.name?.charAt(0)?.toUpperCase() || "U"}
           </div>
+          <button type="button" onClick={handleLogout} suppressHydrationWarning title="Sign out" aria-label="Sign out" className="p-2 rounded transition-colors text-gray-400 hover:text-white" data-testid="logout"><LogOut size={19} /></button>
         </div>
       </div>
     </div>

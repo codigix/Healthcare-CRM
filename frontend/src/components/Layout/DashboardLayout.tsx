@@ -1,16 +1,18 @@
 "use client";
 
 import { ReactNode, useEffect } from "react";
-import { useAuthStore } from "@/lib/store";
+import { useAuthStore, useUIStore } from "@/lib/store";
 import { useRouter } from "next/navigation";
 import Sidebar from "./Sidebar";
 import Topbar from "./Topbar";
+import PageTitleBar from "./PageTitleBar";
 import DashboardTour from "@/components/DashboardTour";
 import { LOCAL_TOKEN_PREFIX, localUserFromToken } from "@/data/localAuth";
 
 export default function DashboardLayout({ children }: { children: ReactNode }) {
     const router = useRouter();
     const { user, token, setAuth, logout } = useAuthStore();
+    useEffect(() => { try { const v = localStorage.getItem("sidebarRail"); if (v !== null) useUIStore.setState({ sidebarRail: v === "1" }); } catch { /* ignore */ } }, []);
 
     useEffect(() => {
         const storedToken = localStorage.getItem("token");
@@ -62,11 +64,14 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
     }
 
     return (
-        <div className="flex h-screen bg-dark-primary">
-            <Sidebar />
-            <div className="flex-1 flex flex-col overflow-hidden">
-                <Topbar />
-                <main className="flex-1 overflow-auto p-4">{children}</main>
+        <div className="flex flex-col h-screen bg-dark-primary">
+            <Topbar />
+            <div className="flex flex-1 overflow-hidden">
+                <Sidebar />
+                <div className="flex-1 flex flex-col overflow-hidden min-w-0">
+                    <PageTitleBar />
+                    <main className="flex-1 overflow-auto p-4">{children}</main>
+                </div>
             </div>
             <DashboardTour showStartButton={true} />
         </div>

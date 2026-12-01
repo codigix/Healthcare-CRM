@@ -29,6 +29,7 @@ import {
     EyeOff,
     PlusCircle,
     LogIn,
+    ArrowRight,
     CheckCircle2,
     AlertCircle
 } from "lucide-react";
@@ -52,6 +53,11 @@ const DEPARTMENTS = [
     { id: 'MIS', label: 'Executive MIS', icon: BarChart3, desc: 'Analytics & reporting', role: 'executive', color: 'border-violet-500/30 hover:border-violet-500 text-violet-400 bg-violet-500/5 hover:bg-violet-500/10' }
 ];
 
+/** Accent colour of each department's tile (demo logins and registration). */
+const ACCENT: Record<string, string> = {
+    superadmin: '#d64545', admin: '#0d59a0', receptionist: '#d6458f', doctor: '#1f9d63', nurse: '#e0536b', laboratory: '#7b4fd1', ot: '#df8a16', pharmacy: '#1796a8',
+    inventory: '#c98a00', finance: '#2e9e4f', hr: '#4f5bd1', records: '#1796c8', crm: '#b142c8', facilities: '#7a746b', it: '#2b8fd6', executive: '#6b4fd1',
+};
 // Quick-login buttons shown first, in this order; every other department follows in its usual order.
 const QUICK_LOGIN_FIRST = ['admin', 'superadmin', 'receptionist', 'doctor', 'nurse'];
 const quickOrder = (role: string) => {
@@ -206,307 +212,110 @@ export default function LoginPage() {
         setSuccess("");
     };
 
+    const sortedDemo = [...dummyUsers].sort((a, b) => quickOrder(a.role) - quickOrder(b.role));
+
     return (
-        <div className="min-h-screen bg-[#111315] relative flex items-center justify-center p-4 overflow-hidden">
-            {/* Background Glowing Orbs for premium look */}
-            <div className="absolute top-[-10%] left-[-10%] w-[50%] h-[50%] rounded-full bg-[#1abc9c]/10 blur-[120px] pointer-events-none"></div>
-            <div className="absolute bottom-[-10%] right-[-10%] w-[50%] h-[50%] rounded-full bg-blue-600/10 blur-[120px] pointer-events-none"></div>
-
-            <div className="w-full max-w-2xl z-10 transition-all duration-300">
-                <div className="text-center mb-8">
-                    <div className="flex justify-center mb-4">
-                        <div className="relative group">
-                            <div className="absolute -inset-1 rounded-2xl bg-gradient-to-r from-[#1abc9c] to-blue-600 opacity-75 blur-md group-hover:opacity-100 transition duration-300"></div>
-                            <div className="relative w-16 h-16 bg-[#1e1f27] rounded-2xl flex items-center justify-center border border-white/10">
-                                <span className="text-3xl font-extrabold bg-gradient-to-r from-[#1abc9c] to-blue-500 bg-clip-text text-transparent">M</span>
-                            </div>
-                        </div>
+        <div className="ecl-login ecl-login2 min-h-screen relative overflow-hidden flex items-center justify-center p-4 md:p-8">
+            <span className="ecl-bg-shape s1" /><span className="ecl-bg-shape s2" /><span className="ecl-bg-shape s3" />
+            <div className={`relative z-10 w-full ${isRegister ? "max-w-3xl" : "max-w-6xl"}`}>
+                <header className="text-center mb-6 ecl-rise">
+                    <div className="flex items-center justify-center gap-3">
+                        <span className="ecl-logo" style={{ transform: "scale(1.15)" }} aria-hidden="true"><i /><i /></span>
+                        <div className="text-left leading-tight"><h1 className="text-3xl font-semibold tracking-tight" style={{ color: "#0d3c6e" }}>MedixPro</h1><p className="text-xs uppercase tracking-[0.18em] text-gray-500">Hospital Management System</p></div>
                     </div>
-                    <h1 className="text-4xl font-extrabold text-white tracking-tight mb-2">MedixPro</h1>
-                    <p className="text-gray-400 font-medium">Next-Gen Intelligent Healthcare CRM</p>
-                </div>
+                </header>
 
-                <div className="bg-[#1e1f27] border border-white/[0.08] rounded-2xl p-8 shadow-2xl backdrop-blur-xl relative overflow-hidden">
-                    {/* Subtle top indicator border */}
-                    <div className="absolute top-0 left-0 right-0 h-[2px] bg-gradient-to-r from-[#1abc9c] to-blue-600"></div>
-
-                    <div className="flex justify-between items-center my-3 my-3 mb-6">
-                        <h2 className="text-2xl  text-white">
-                            {isRegister ? "Create Clinical Account" : "Access Portal"}
-                        </h2>
-                        <button
-                            onClick={toggleView}
-                            suppressHydrationWarning
-                            className="text-[#1abc9c] hover:text-[#0d9b7f] font-semibold text-sm flex items-center gap-1 transition-colors"
-                        >
-                            {isRegister ? (
-                                <>
-                                    <LogIn size={16} /> Already registered? Sign In
-                                </>
-                            ) : (
-                                <>
-                                    <PlusCircle size={16} /> Register new user
-                                </>
-                            )}
-                        </button>
-                    </div>
-
-                    {error && (
-                        <div className="mb-6 p-4 bg-red-500/10 border border-red-500/20 roundedxt-red-400 text-sm flex items-center gap-2 animate-shake">
-                            <AlertCircle size={20} className="flex-shrink-0" />
-                            <span>{error}</span>
+                <div className={isRegister ? "" : "grid gap-6 lg:grid-cols-[minmax(0,430px)_minmax(0,1fr)] items-start"}>
+                    {/* ------------------------------------------------ sign in / register */}
+                    <section className="ecl-card ecl-rise" data-testid="login-card">
+                        <div className="ecl-card-band">
+                            <h2>{isRegister ? "Create Clinical Account" : "Access Portal"}</h2>
+                            <button onClick={toggleView} suppressHydrationWarning type="button" className="ecl-link-btn">
+                                {isRegister ? <><LogIn size={16} /> Already registered? Sign In</> : <><PlusCircle size={16} /> Register new user</>}
+                            </button>
                         </div>
-                    )}
+                        <div className="ecl-card-body">
+                            {error && <div className="ecl-alert ecl-alert-err" role="alert"><AlertCircle size={18} className="shrink-0" /><span>{error}</span></div>}
+                            {success && <div className="ecl-alert ecl-alert-ok" role="status"><CheckCircle2 size={18} className="shrink-0" /><span>{success}</span></div>}
 
-                    {success && (
-                        <div className="mb-6 p-4 bg-emerald-500/10 border border-emerald-500/20 roundedxt-emerald-400 text-sm flex items-center gap-2">
-                            <CheckCircle2 size={20} className="flex-shrink-0" />
-                            <span>{success}</span>
-                        </div>
-                    )}
-
-                    {!isRegister ? (
-                        /* Login Form */
-                        <form onSubmit={handleLogin} className="space-y-5">
-                            <div>
-                                <label className="block text-xs font-medium text-gray-300 mb-2">
-                                    Email Address
-                                </label>
-                                <div className="relative">
-                                    <Mail className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500" size={15} />
-                                    <input
-                                        type="email"
-                                        value={loginEmail}
-                                        onChange={(e) => setLoginEmail(e.target.value)}
-                                        suppressHydrationWarning
-                                        className="w-full bg-[#171b1e] border border-white/[0.08] focus:border-[#1abc9c] rounded-10 pr-4 py-3 text-white placeholder-gray-500 outline-none transition-all duration-200"
-                                        placeholder="admin@medixpro.com"
-                                        required
-                                    />
-                                </div>
-                            </div>
-
-                            <div>
-                                <label className="block text-xs font-medium text-gray-300 mb-2">
-                                    Password
-                                </label>
-                                <div className="relative">
-                                    <Lock className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500" size={15} />
-                                    <input
-                                        type={showPassword ? "text" : "password"}
-                                        value={loginPassword}
-                                        onChange={(e) => setLoginPassword(e.target.value)}
-                                        suppressHydrationWarning
-                                        className="w-full bg-[#171b1e] border border-white/[0.08] focus:border-[#1abc9c] rounded-10 pr-10 py-3 text-white placeholder-gray-500 outline-none transition-all duration-200"
-                                        placeholder="••••••••"
-                                        required
-                                    />
-                                    <button
-                                        type="button"
-                                        onClick={() => setShowPassword(!showPassword)}
-                                        suppressHydrationWarning
-                                        className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-300 transition-colors"
-                                    >
-                                        {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
+                            {!isRegister ? (
+                                <form onSubmit={handleLogin} className="space-y-4">
+                                    <p className="text-sm text-gray-500">Sign in with your hospital email and password.</p>
+                                    <div>
+                                        <label className="ecl-label">Email Address</label>
+                                        <div className="relative"><Mail className="ecl-field-icon" size={15} />
+                                            <input type="email" required value={loginEmail} onChange={(e) => setLoginEmail(e.target.value)} placeholder="you@hospital.com" className="ecl-input" autoComplete="username" /></div>
+                                    </div>
+                                    <div>
+                                        <label className="ecl-label">Password</label>
+                                        <div className="relative"><Lock className="ecl-field-icon" size={15} />
+                                            <input type={showPassword ? "text" : "password"} required value={loginPassword} onChange={(e) => setLoginPassword(e.target.value)} placeholder="Password" className="ecl-input pr-10" autoComplete="current-password" />
+                                            <button type="button" onClick={() => setShowPassword(!showPassword)} suppressHydrationWarning className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700" aria-label={showPassword ? "Hide password" : "Show password"}>{showPassword ? <EyeOff size={16} /> : <Eye size={16} />}</button></div>
+                                    </div>
+                                    <button type="submit" disabled={loading} className="ecl-primary-btn">
+                                        {loading ? <span className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin"></span> : <><LogIn size={18} /> Access Dashboard</>}
                                     </button>
-                                </div>
-                            </div>
-
-                            <button
-                                type="submit"
-                                disabled={loading}
-                                suppressHydrationWarning
-                                className="w-full py-3 bg-[#1abc9c] hover:bg-[#0d9b7f] disabled:bg-gray-700 text-white font-semibold roundedansition-all duration-200 shadow-lg shadow-[#1abc9c]/10 flex items-center justify-center gap-2 mt-4"
-                            >
-                                {loading ? (
-                                    <span className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
-                                ) : (
-                                    <>
-                                        <LogIn size={15} /> Access Dashboard
-                                    </>
-                                )}
-                            </button>
-                        </form>
-                    ) : (
-                        /* Register Form */
-                        <form onSubmit={handleRegister} className="space-y-6">
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                                <div>
-                                    <label className="block text-xs font-medium text-gray-300 mb-2">
-                                        Full Name
-                                    </label>
-                                    <div className="relative">
-                                        <User className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500" size={15} />
-                                        <input
-                                            type="text"
-                                            value={regName}
-                                            onChange={(e) => setRegName(e.target.value)}
-                                            suppressHydrationWarning
-                                            className="w-full bg-[#171b1e] border border-white/[0.08] focus:border-[#1abc9c] rounded-10 pr-4 py-3 text-white placeholder-gray-500 outline-none transition-all duration-200"
-                                            placeholder="e.g. Dr. Arthur Conan"
-                                            required
-                                        />
-                                    </div>
-                                </div>
-
-                                <div>
-                                    <label className="block text-xs font-medium text-gray-300 mb-2">
-                                        Email Address
-                                    </label>
-                                    <div className="relative">
-                                        <Mail className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500" size={15} />
-                                        <input
-                                            type="email"
-                                            value={regEmail}
-                                            onChange={(e) => setRegEmail(e.target.value)}
-                                            suppressHydrationWarning
-                                            className="w-full bg-[#171b1e] border border-white/[0.08] focus:border-[#1abc9c] rounded-10 pr-4 py-3 text-white placeholder-gray-500 outline-none transition-all duration-200"
-                                            placeholder="e.g. arthur@medixpro.com"
-                                            required
-                                        />
-                                    </div>
-                                </div>
-
-                                <div>
-                                    <label className="block text-xs font-medium text-gray-300 mb-2">
-                                        Create Password
-                                    </label>
-                                    <div className="relative">
-                                        <Lock className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500" size={15} />
-                                        <input
-                                            type={showPassword ? "text" : "password"}
-                                            value={regPassword}
-                                            onChange={(e) => setRegPassword(e.target.value)}
-                                            suppressHydrationWarning
-                                            className="w-full bg-[#171b1e] border border-white/[0.08] focus:border-[#1abc9c] rounded-10 pr-10 py-3 text-white placeholder-gray-500 outline-none transition-all duration-200"
-                                            placeholder="••••••••"
-                                            required
-                                        />
-                                        <button
-                                            type="button"
-                                            onClick={() => setShowPassword(!showPassword)}
-                                            className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-300 transition-colors"
-                                        >
-                                            {showPassword ? <EyeOff size={15} /> : <Eye size={15} />}
-                                        </button>
-                                    </div>
-                                </div>
-
-                                <div>
-                                    <label className="block text-xs font-medium text-gray-300 mb-2">
-                                        Confirm Password
-                                    </label>
-                                    <div className="relative">
-                                        <Lock className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-500" size={15} />
-                                        <input
-                                            type={showPassword ? "text" : "password"}
-                                            value={regConfirmPassword}
-                                            onChange={(e) => setRegConfirmPassword(e.target.value)}
-                                            suppressHydrationWarning
-                                            className="w-full bg-[#171b1e] border border-white/[0.08] focus:border-[#1abc9c] rounded-10 pr-4 py-3 text-white placeholder-gray-500 outline-none transition-all duration-200"
-                                            placeholder="••••••••"
-                                            required
-                                        />
-                                    </div>
-                                </div>
-                            </div>
-
-                            <div>
-                                <label className="block text-sm font-semibold text-gray-300 mb-3 text-left">
-                                    Assign Department <span className="text-red-500">*</span>
-                                </label>
-                                <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-3">
-                                    {DEPARTMENTS.map((dept) => {
-                                        const Icon = dept.icon;
-                                        const isSelected = selectedDept === dept.id;
-                                        return (
-                                            <div
-                                                key={dept.id}
-                                                onClick={() => setSelectedDept(dept.id)}
-                                                className={`p-3 roundedrder-2 cursor-pointer transition-all duration-200 flex flex-col items-start gap-2 relative ${isSelected
-                                                    ? `${dept.color.split(' ')[0]} border-[#1abc9c] bg-[#1abc9c]/10 scale-[1.02] shadow-[#1abc9c]/5 shadow-md`
-                                                    : 'border-white/[0.05] bg-[#171b1e] hover:border-[#1abc9c]/40'
-                                                    }`}
-                                            >
-                                                <div className="flex items-center justify-between w-full">
-                                                    <div className={`p-2 rounded bg-[#1e1f27] border border-white/[0.05] ${isSelected ? 'text-[#1abc9c]' : 'text-gray-400'}`}>
-                                                        <Icon size={15} />
-                                                    </div>
-                                                    {isSelected && (
-                                                        <span className="w-4 h-4 bg-[#1abc9c] text-white rounded-full flex items-center justify-center text-[10px] ">
-                                                            ✓
-                                                        </span>
-                                                    )}
-                                                </div>
-                                                <div className="text-left mt-1">
-                                                    <div className="font-semibold text-white text-sm">{dept.label}</div>
-                                                    <div className="text-[11px] text-gray-400 mt-0.5 line-clamp-1 leading-tight">{dept.desc}</div>
-                                                </div>
-                                            </div>
-                                        );
-                                    })}
-                                </div>
-                            </div>
-
-                            <button
-                                type="submit"
-                                disabled={loading}
-                                suppressHydrationWarning
-                                className="w-full py-3 bg-[#1abc9c] hover:bg-[#0d9b7f] disabled:bg-gray-700 text-white font-semibold roundedansition-all duration-200 shadow-lg shadow-[#1abc9c]/10 flex items-center justify-center gap-2 mt-4"
-                            >
-                                {loading ? (
-                                    <span className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin"></span>
-                                ) : (
-                                    <>
-                                        <PlusCircle size={15} /> Create Clinical Account
-                                    </>
-                                )}
-                            </button>
-                        </form>
-                    )}
-
-                    {/* Hidden when the server provides no demo accounts (e.g. production). */}
-                    {(!dummyLoaded || dummyUsers.length > 0 || dummyFailed) && (
-                    <div className="mt-8 pt-6 border-t border-white/[0.05]">
-                        <p className="text-gray-300 text-sm font-semibold mb-4 text-center">
-                            Quick Department Logins
-                        </p>
-                        {dummyUsers.length > 0 ? (
-                            <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-                                {[...dummyUsers].sort((a, b) => quickOrder(a.role) - quickOrder(b.role)).map((user) => {
-                                    const dept = DEPARTMENTS.find(d => d.role === user.role) || DEPARTMENTS[0];
-                                    const Icon = dept.icon;
-                                    return (
-                                        <button
-                                            key={user.id}
-                                            type="button"
-                                            onClick={() => {
-                                                setLoginEmail(user.email);
-                                                setLoginPassword("password123");
-                                                executeLogin(user.email, "password123");
-                                            }}
-                                            className={`p-2 rounded flex items-center gap-2 border border-white/[0.05] hover:border-[#1abc9c]/50 bg-[#171b1e] hover:bg-[#1abc9c]/5 transition-all text-left group`}
-                                        >
-                                            <div className="p-1.5 rounded bg-[#1e1f27] text-gray-400 group-hover:text-[#1abc9c] transition-colors">
-                                                <Icon size={14} />
-                                            </div>
-                                            <div>
-                                                <div className="text-[11px] font-medium text-gray-200 group-hover:text-white transition-colors line-clamp-1">{dept.label}</div>
-                                            </div>
-                                        </button>
-                                    );
-                                })}
-                            </div>
-                        ) : (
-                            dummyFailed ? (
-                                <p className="text-amber-400 text-xs text-center">
-                                    Cannot reach the server, so demo logins cannot load. Start the backend (npm run dev) and refresh.
-                                </p>
+                                    <p className="text-[11px] text-gray-400 text-center">Doctors and nurses sign in with the login the administrator created for them.</p>
+                                </form>
                             ) : (
-                                <p className="text-gray-500 text-xs text-center animate-pulse">Loading dummy logins...</p>
-                            )
-                        )}
-                    </div>
+                                <form onSubmit={handleRegister} className="space-y-5">
+                                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                                        <div><label className="ecl-label">Full Name</label><div className="relative"><User className="ecl-field-icon" size={15} /><input type="text" required value={regName} onChange={(e) => setRegName(e.target.value)} placeholder="e.g. Dr. Arthur Conan" className="ecl-input" /></div></div>
+                                        <div><label className="ecl-label">Email Address</label><div className="relative"><Mail className="ecl-field-icon" size={15} /><input type="email" required value={regEmail} onChange={(e) => setRegEmail(e.target.value)} placeholder="e.g. arthur@medixpro.com" className="ecl-input" /></div></div>
+                                        <div><label className="ecl-label">Create Password</label><div className="relative"><Lock className="ecl-field-icon" size={15} /><input type={showPassword ? "text" : "password"} required value={regPassword} onChange={(e) => setRegPassword(e.target.value)} placeholder="At least 6 characters" className="ecl-input pr-10" />
+                                            <button type="button" onClick={() => setShowPassword(!showPassword)} suppressHydrationWarning className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700" aria-label="Show or hide password">{showPassword ? <EyeOff size={16} /> : <Eye size={16} />}</button></div></div>
+                                        <div><label className="ecl-label">Confirm Password</label><div className="relative"><Lock className="ecl-field-icon" size={15} /><input type={showPassword ? "text" : "password"} required value={regConfirmPassword} onChange={(e) => setRegConfirmPassword(e.target.value)} placeholder="Repeat the password" className="ecl-input" /></div></div>
+                                    </div>
+                                    <div>
+                                        <label className="ecl-label">Assign Department <span className="text-red-500">*</span></label>
+                                        <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2.5">
+                                            {DEPARTMENTS.map((dept) => { const Icon = dept.icon; const on = selectedDept === dept.id; const ac = ACCENT[dept.role] || "#0d59a0"; return (
+                                                <button key={dept.id} type="button" onClick={() => setSelectedDept(dept.id)} className={`ecl-dept ${on ? "ecl-dept-on" : ""}`} style={{ ["--ac" as any]: ac }}>
+                                                    <span className="ecl-dept-icon"><Icon size={16} /></span>
+                                                    <span className="text-left min-w-0"><span className="block text-[13px] font-semibold leading-tight">{dept.label}</span><span className="block text-[11px] text-gray-500 leading-tight">{dept.desc}</span></span>
+                                                    {on && <CheckCircle2 size={16} className="ml-auto shrink-0" style={{ color: ac }} />}
+                                                </button>); })}
+                                        </div>
+                                    </div>
+                                    <button type="submit" disabled={loading} className="ecl-primary-btn">{loading ? <span className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin"></span> : <><PlusCircle size={18} /> Create Account</>}</button>
+                                </form>
+                            )}
+                        </div>
+                    </section>
+
+                    {/* ------------------------------------------------ demo logins */}
+                    {!isRegister && (
+                        <aside className="ecl-card ecl-rise" style={{ animationDelay: "120ms" }} data-testid="demo-panel">
+                            <div className="ecl-card-band"><h2>Quick Department Logins</h2><span className="ecl-badge">Demo</span></div>
+                            <div className="ecl-card-body">
+                                <p className="text-sm text-gray-500 mb-4">Pick a department to sign in as its demo user. Every demo account uses the password <b className="text-gray-700">password123</b>.</p>
+                                {sortedDemo.length > 0 ? (
+                                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-3" data-testid="demo-grid">
+                                        {sortedDemo.map((user, i) => {
+                                            const dept = DEPARTMENTS.find((d) => d.role === user.role) || DEPARTMENTS[0];
+                                            const Icon = dept.icon; const ac = ACCENT[dept.role] || "#0d59a0";
+                                            return (
+                                                <button key={user.id} type="button" disabled={loading} data-demo={dept.label}
+                                                    onClick={() => { setLoginEmail(user.email); setLoginPassword("password123"); executeLogin(user.email, "password123"); }}
+                                                    className="ecl-demo-card" style={{ ["--ac" as any]: ac, ["--i" as any]: i }}>
+                                                    <span className="ecl-demo-icon"><Icon size={20} /></span>
+                                                    <span className="min-w-0 text-left flex-1">
+                                                        <span className="block text-[13px] font-semibold leading-tight ecl-demo-name">{dept.label}</span>
+                                                        <span className="block text-[11px] text-gray-500 leading-tight mt-0.5">{dept.desc}</span>
+                                                        <span className="block text-[10px] text-gray-400 mt-1 truncate" title={user.email}>{user.email}</span>
+                                                    </span>
+                                                    <ArrowRight size={15} className="ecl-demo-arrow" />
+                                                </button>
+                                            );
+                                        })}
+                                    </div>
+                                ) : dummyFailed ? (
+                                    <div className="ecl-alert ecl-alert-warn"><AlertCircle size={18} className="shrink-0" /><span>Cannot reach the server, so the demo logins cannot load. Start the backend (<b>npm run dev</b>) and refresh.</span></div>
+                                ) : (
+                                    <p className="text-gray-500 text-sm text-center animate-pulse py-6">Loading demo logins...</p>
+                                )}
+                            </div>
+                        </aside>
                     )}
                 </div>
             </div>

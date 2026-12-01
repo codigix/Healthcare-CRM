@@ -882,3 +882,208 @@ body.light .bg-blue-600, body.light .bg-blue-600 *, body.light .wn-tab-on { colo
 body.light .wn-tab-on { background-color: var(--wn-navy) !important; }
 body.light [class*="bg-red-7"], body.light [class*="bg-red-8"], body.light [class*="bg-red-6"] { color: #fff !important; }
 body.light .pill.text-emerald-500.bg-emerald-500\/10 { background-color: #e0faf8; }
+
+/* Compact type for page content and dialogs (menus and the top bar keep their size). Everything inside shrinks together: text, inputs, buttons, spacing. */
+main { zoom: 0.88; }
+[role="dialog"] { zoom: 0.88; }
+
+/* Anything with the system navy background always has white text, in both themes. */
+[class*="bg-[#1f3a5f]"], [class*="bg-[#1f3a5f]"] * { color: #fff !important; }
+
+/* ==========================================================================
+   Classic registration form (eClinic style): light-blue title bar, blue icon buttons, label-left / field-right grid.
+   Scoped to .ecl so it looks the same in light and dark theme.
+   ========================================================================== */
+.ecl { --ecl-band: #bad7f2; --ecl-blue: #0d59a0; --ecl-blue-dark: #0a477f; --ecl-line: #d6dbe0; --ecl-text: #3b4148; background: #fff; border: 1px solid #e3e7eb; border-radius: 4px; color: var(--ecl-text); }
+.ecl .ecl-band { background: var(--ecl-band); display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 8px 14px; border-radius: 4px 4px 0 0; }
+.ecl .ecl-band h1 { font-size: 20px; font-weight: 400; color: #3b4148; line-height: 1.2; }
+.ecl .ecl-ibtn { background: var(--ecl-blue); color: #fff !important; width: 44px; height: 36px; display: inline-flex; align-items: center; justify-content: center; border: 0; border-radius: 3px; cursor: pointer; }
+.ecl .ecl-ibtn:hover { background: var(--ecl-blue-dark); }
+.ecl .ecl-ibtn svg { color: #fff !important; }
+.ecl .ecl-body { padding: 10px 22px 22px; }
+.ecl .ecl-sec { font-size: 18px; font-weight: 400; color: #333; padding: 16px 0 8px; border-bottom: 1px solid var(--ecl-line); margin-bottom: 14px; }
+.ecl .ecl-grid { display: grid; grid-template-columns: repeat(1, minmax(0, 1fr)); column-gap: 40px; row-gap: 10px; }
+@media (min-width: 900px) { .ecl .ecl-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 1280px) { .ecl .ecl-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.ecl .ecl-f { display: flex; align-items: center; gap: 12px; min-width: 0; }
+.ecl .ecl-f > label.ecl-l { width: 118px; flex-shrink: 0; font-size: 14px; color: #3b4148; line-height: 1.2; }
+.ecl .ecl-f .ecl-c { flex: 1; min-width: 0; display: flex; align-items: center; gap: 4px; flex-wrap: wrap; }
+.ecl .ecl-f .ecl-c > * { flex: 1 1 0; min-width: 0; }
+.ecl .ecl-f .ecl-c > .ecl-fixed { flex: 0 0 auto; }
+.ecl .ecl-err { font-size: 11px; color: #c62828; flex-basis: 100%; }
+body .ecl input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]), body .ecl select, body .ecl textarea {
+  background: #fff; border: 1px solid #c8ced4; border-radius: 2px; height: 32px; padding: 0 8px; font-size: 13px; color: #2b3036; box-shadow: none; width: 100%; }
+body .ecl input::placeholder { color: #aeb5bc; }
+body .ecl input:focus, body .ecl select:focus { border-color: var(--ecl-blue); box-shadow: 0 0 0 2px rgba(13, 89, 160, 0.15); outline: none; }
+body .ecl input[readonly], body .ecl input:disabled, body .ecl select:disabled { background: #eef0f3; color: #6a727a; border-radius: 2px; }
+body .ecl .ecl-req input:not([type="checkbox"]):not([type="radio"]):not([type="file"]):not([type="hidden"]), body .ecl .ecl-req select { border-left: 3px solid #333; }
+.ecl .ecl-chk { display: inline-flex; align-items: center; gap: 8px; font-size: 14px; }
+.ecl .ecl-chk input { width: 15px; height: 15px; }
+.ecl .ecl-avatar { width: 64px; height: 64px; border: 1px solid #c8ced4; border-radius: 3px; background: #fff; display: flex; align-items: center; justify-content: center; overflow: hidden; cursor: pointer; position: relative; }
+.ecl .ecl-menu { position: absolute; right: 0; top: 40px; z-index: 30; min-width: 190px; background: #fff; border: 1px solid #d6dbe0; border-radius: 4px; box-shadow: 0 8px 24px rgba(0,0,0,.12); padding: 4px 0; }
+.ecl .ecl-menu button { display: block; width: 100%; text-align: left; padding: 8px 14px; font-size: 13px; color: #333 !important; background: transparent; }
+.ecl .ecl-menu button:hover { background: #eef5fc; }
+.ecl .ecl-band-sticky { position: sticky; top: 0; z-index: 20; }
+
+/* ==========================================================================
+   eClinic skin for the whole ERP (light theme): navy icon-rail sidebar, white header, light-blue title bar,
+   blue buttons, squarer cards and tables. Loaded last, so it replaces the earlier teal skin.
+   ========================================================================== */
+body.light {
+  --ecl-navy: #17365c; --ecl-navy-hover: rgba(255, 255, 255, 0.09); --ecl-blue: #0d59a0; --ecl-blue-dark: #0a477f; --ecl-band: #bad7f2; --ecl-bg: #e9f0f8; --ecl-line: #d3dde9;
+  --wn-navy: #0d59a0; --wn-navy-dark: #0a477f; --wn-teal: #cfe2f6; --wn-teal-ink: #0d3c6e; --wn-soft: #f1f5fa; --wn-line: #d3dde9; --wn-ink: #25303d; --wn-muted: #6b7480;
+  --accent: #0d59a0; --accent-dark: #0a477f;
+  background-color: var(--ecl-bg);
+}
+body.light .bg-dark-primary { background-color: var(--ecl-bg); }
+
+/* header */
+body.light .topbar.ecl-topbar { background: #fff; border-bottom: 1px solid var(--ecl-line); }
+.ecl-logo { position: relative; display: inline-block; width: 28px; height: 28px; flex-shrink: 0; }
+.ecl-logo i { position: absolute; background: #d9322f; border-radius: 2px; }
+.ecl-logo i:nth-child(1) { left: 10px; top: 0; width: 8px; height: 28px; }
+.ecl-logo i:nth-child(2) { left: 0; top: 10px; width: 28px; height: 8px; }
+body.light .ecl-brand-name { color: #0d3c6e; }
+.ecl-hamburger { width: 36px; height: 36px; align-items: center; justify-content: center; border-radius: 4px; color: #1d3a5e; }
+.ecl-hamburger:hover { background: #e5edf7; }
+body.light .ecl-username { color: var(--ecl-blue); }
+body.light .ecl-avatar-top { background: var(--ecl-blue); color: #fff; }
+
+/* sidebar */
+body.light .sidebar.ecl-sidebar, body .sidebar.ecl-sidebar { background: var(--ecl-navy); border-right: 0; }
+body.light .ecl-sidebar .text-gray-300, body.light .ecl-sidebar .text-gray-400, body.light .ecl-sidebar .text-gray-500 { color: #c5d3e6; }
+body.light .ecl-sidebar .border-dark-tertiary { border-color: rgba(255, 255, 255, 0.16); }
+body.light .ecl-sidebar .hover\:bg-dark-tertiary:hover { background: var(--ecl-navy-hover); }
+body.light .ecl-sidebar .bg-dark-tertiary\/60 { background: transparent; }
+body.light .ecl-sidebar .hover\:text-white:hover, body.light .ecl-sidebar .group-hover\:text-white { color: #fff; }
+body.light .ecl-sidebar a, body.light .ecl-sidebar button { border-radius: 3px; }
+body.light .ecl-sidebar .bg-accent\/10, body.light .ecl-sidebar a.bg-accent, body.light .ecl-sidebar a[aria-current="page"] { background-color: var(--ecl-blue) !important; color: #fff !important; border-radius: 3px; font-weight: 500; }
+body.light .ecl-sidebar span.bg-accent { background-color: transparent !important; color: #fff !important; }
+body.light .ecl-sidebar .text-accent { color: #fff; }
+body.light .ecl-sidebar input { background: rgba(255, 255, 255, 0.1); border: 1px solid rgba(255, 255, 255, 0.18); color: #fff; border-radius: 3px; }
+body.light .ecl-sidebar input::placeholder { color: #9eb6d4; }
+body.light .ecl-sidebar svg { color: inherit; }
+.ecl-rail-link { display: flex; align-items: center; justify-content: center; height: 46px; color: #9eb6d4; border-radius: 0 !important; transition: background .15s, color .15s; }
+.ecl-rail-link:hover { background: var(--ecl-navy-hover); color: #fff; }
+body.light .ecl-sidebar .ecl-rail-link.ecl-rail-active { background: var(--ecl-blue) !important; color: #fff !important; }
+.ecl-flyout { position: absolute; left: 100%; top: 0; z-index: 60; min-width: 220px; background: #fff; border: 1px solid var(--ecl-line); border-radius: 4px; box-shadow: 0 8px 26px rgba(15, 40, 70, 0.22); padding: 4px 0 6px; }
+.ecl-flyout-title { padding: 9px 14px; font-size: 13px; font-weight: 600; color: #0d3c6e; border-bottom: 1px solid #e3eaf2; margin-bottom: 4px; }
+.ecl-flyout-link { display: block; padding: 7px 14px; font-size: 13px; color: #2b3036 !important; border-radius: 0 !important; }
+.ecl-flyout-link:hover { background: #eaf3fc; }
+.ecl-flyout-link.ecl-flyout-active { background: #dbe9f8; color: var(--ecl-blue) !important; font-weight: 500; }
+
+/* light-blue page title bar */
+.ecl-titlebar { background: var(--ecl-band); border-bottom: 1px solid #a9c8e6; padding: 9px 18px; flex-shrink: 0; }
+.ecl-titlebar h2 { font-size: 20px; font-weight: 400; color: #2f3b49; line-height: 1.2; }
+[data-ecl-hidden] { display: none !important; }
+
+/* blue controls instead of navy / teal */
+body.light .bg-blue-600, body.light [class*="bg-[#1f3a5f]"], body.light .wn-tab-on { background-color: var(--ecl-blue) !important; }
+body.light .bg-blue-600:hover, body.light [class*="bg-[#1f3a5f]"]:hover { background-color: var(--ecl-blue-dark) !important; }
+body.light [class*="bg-[#a5f0ec]"] { background-color: #cfe2f6 !important; }
+body.light [class*="bg-[#e9fbfa]"], body.light [class*="from-[#e9fbfa]"] { background-color: #eaf3fc !important; }
+body.light [class*="bg-[#5fd6d0]"] { background-color: #5b9bd5 !important; }
+body.light [class*="text-[#0e4f55]"] { color: #0d3c6e !important; }
+body.light [class*="text-[#1b8a8f]"], body.light .text-blue-500, body.light .text-blue-400 { color: var(--ecl-blue); }
+body.light [class*="border-[#bfeeed]"], body.light [class*="border-[#5fd6d0]"] { border-color: #bcd4ee !important; }
+body.light .pill.text-emerald-500, body.light .pill.text-emerald-400 { background-color: #dcf3e6; color: #1c6b3c; }
+body.light .pill.text-blue-400, body.light .pill.text-blue-500 { background-color: #dbe9f8; color: #0d3c6e; }
+
+/* squarer surfaces, like the template */
+body.light .rounded-2xl, body.light .rounded-xl, body.light .rounded-lg { border-radius: 4px !important; }
+body.light .rounded-3xl { border-radius: 6px !important; }
+body.light .bg-dark-secondary { background-color: #fff; }
+body.light .bg-dark-secondary.border, body.light .border-gray-800 { border-color: var(--ecl-line); }
+body.light .bg-dark-secondary.border { box-shadow: 0 1px 2px rgba(20, 48, 80, 0.05); }
+body.light input:not(.ecl *), body.light select:not(.ecl *), body.light textarea:not(.ecl *) { background-color: #fff; border: 1px solid #c8ced4; border-radius: 3px; }
+body.light input:focus:not(.ecl *), body.light select:focus:not(.ecl *), body.light textarea:focus:not(.ecl *) { border-color: var(--ecl-blue); box-shadow: 0 0 0 2px rgba(13, 89, 160, 0.15); }
+body.light input[type="checkbox"], body.light input[type="radio"] { accent-color: var(--ecl-blue); }
+body.light thead { background-color: #dce9f6; }
+body.light th { color: #2f4258; font-weight: 600; }
+body.light thead th:first-child, body.light thead th:last-child { border-radius: 0; }
+body.light tbody tr:hover { background-color: #f1f6fc; }
+
+/* home screen: icon tiles */
+.ecl-launcher { background: #dfeaf6; border: 1px solid #c6d8ec; border-radius: 4px; padding: 24px 18px 28px; }
+.ecl-tiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 24px 10px; }
+.ecl-tile { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; text-decoration: none; }
+.ecl-tile-icon { width: 66px; height: 66px; border-radius: 9999px; display: flex; align-items: center; justify-content: center; transition: transform .15s; }
+.ecl-tile:hover .ecl-tile-icon { transform: scale(1.07); }
+.ecl-tile-label { font-size: 10.5px; letter-spacing: 0.04em; text-transform: uppercase; color: #5c6672; line-height: 1.25; max-width: 108px; font-weight: 500; }
+.ecl-tile:hover .ecl-tile-label { color: var(--ecl-blue); }
+.ecl-launcher-sub { margin: 26px 0 12px; font-size: 12px; letter-spacing: 0.08em; text-transform: uppercase; color: #5c6672; }
+
+/* Login page in the ERP's light look (the page keeps its markup; this block restyles the dark colours it was written with). */
+.ecl-login { background: #e9f0f8 !important; }
+.ecl-login > .absolute { display: none; }
+.ecl-login [class*="bg-[#1e1f27]"]:not(button):not(span):not(.p-2) { background: #fff !important; border: 1px solid #d3dde9 !important; border-radius: 4px !important; box-shadow: 0 4px 18px rgba(20, 48, 80, 0.12) !important; backdrop-filter: none; }
+.ecl-login [class*="h-[2px]"] { height: 0 !important; }
+.ecl-login .ecl-login-band { background: #bad7f2; margin: -32px -32px 24px; padding: 10px 20px; border-bottom: 1px solid #a9c8e6; }
+.ecl-login .ecl-login-band h2 { font-size: 20px; font-weight: 400; color: #2f3b49 !important; }
+.ecl-login .ecl-login-band button { color: #0d59a0 !important; }
+.ecl-login input[class*="bg-[#171b1e]"] { background: #fff !important; border: 1px solid #c8ced4 !important; border-radius: 3px !important; color: #2b3036 !important; }
+.ecl-login input[class*="bg-[#171b1e]"]:focus { border-color: #0d59a0 !important; box-shadow: 0 0 0 2px rgba(13, 89, 160, 0.15); }
+.ecl-login input::placeholder { color: #aeb5bc; }
+.ecl-login button[class*="bg-[#1abc9c]"] { background: #0d59a0 !important; border-radius: 3px !important; box-shadow: none !important; color: #fff !important; }
+.ecl-login button[class*="bg-[#1abc9c]"]:hover { background: #0a477f !important; }
+.ecl-login button[class*="bg-[#1abc9c]"] * { color: #fff !important; }
+.ecl-login [class*="text-[#1abc9c]"] { color: #0d59a0; }
+.ecl-login [class*="border-white/"] { border-color: #d3dde9 !important; }
+.ecl-login button[class*="bg-[#171b1e]"], .ecl-login div[class*="bg-[#171b1e]"] { background: #f4f7fb !important; border: 1px solid #d3dde9; border-radius: 3px !important; }
+.ecl-login button[class*="bg-[#171b1e]"]:hover { background: #e8f1fb !important; border-color: #0d59a0 !important; }
+.ecl-login [class*="bg-[#1e1f27]"].p-2, .ecl-login [class*="bg-[#1e1f27]"].p-1\.5 { background: #e8f1fb !important; }
+.ecl-login .text-white { color: #25303d; }
+.ecl-login .text-gray-300, .ecl-login .text-gray-400, .ecl-login .text-gray-200 { color: #5b6672; }
+.ecl-login .text-gray-500 { color: #7b8794; }
+.ecl-login input[class*="bg-[#171b1e]"] { padding-left: 38px !important; }
+.ecl-login [class*="bg-[#1abc9c]/"]:not(button) { background: #e8f1fb !important; border-color: #0d59a0 !important; }
+.ecl-login span[class*="bg-[#1abc9c]"] { background: #0d59a0 !important; }
+.ecl-login [class*="border-[#1abc9c]"] { border-color: #0d59a0 !important; }
+
+/* ==========================================================================
+   Login page, two columns: sign-in on the left, animated demo-login cards on the right.
+   ========================================================================== */
+.ecl-login2 { background: linear-gradient(135deg, #eaf2fb 0%, #d8e7f8 100%) !important; }
+.ecl-bg-shape { position: absolute; border-radius: 9999px; pointer-events: none; opacity: .55; filter: blur(2px); }
+.ecl-bg-shape.s1 { width: 420px; height: 420px; left: -120px; top: -140px; background: radial-gradient(circle at 30% 30%, #bad7f2, transparent 70%); animation: ecl-float 14s ease-in-out infinite; }
+.ecl-bg-shape.s2 { width: 520px; height: 520px; right: -160px; bottom: -200px; background: radial-gradient(circle at 60% 40%, #9fc6ec, transparent 70%); animation: ecl-float 18s ease-in-out infinite reverse; }
+.ecl-bg-shape.s3 { width: 240px; height: 240px; right: 18%; top: 6%; background: radial-gradient(circle, #cfe2f6, transparent 70%); animation: ecl-float 11s ease-in-out infinite; }
+@keyframes ecl-float { 0%, 100% { transform: translate(0, 0) scale(1); } 50% { transform: translate(24px, -18px) scale(1.06); } }
+@keyframes ecl-rise { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
+.ecl-rise { animation: ecl-rise .55s ease both; }
+.ecl-card { background: #fff; border: 1px solid #d3dde9; border-radius: 6px; box-shadow: 0 10px 34px rgba(20, 48, 80, 0.12); overflow: hidden; animation: ecl-rise .55s ease both; }
+.ecl-card-band { background: #bad7f2; border-bottom: 1px solid #a9c8e6; padding: 11px 20px; display: flex; align-items: center; justify-content: space-between; gap: 12px; }
+.ecl-card-band h2 { font-size: 19px; font-weight: 400; color: #2f3b49; }
+.ecl-card-body { padding: 22px 22px 24px; }
+.ecl-link-btn { color: #0d59a0; font-size: 13px; font-weight: 600; display: inline-flex; align-items: center; gap: 6px; }
+.ecl-link-btn:hover { color: #0a477f; text-decoration: underline; }
+.ecl-badge { font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: #0d59a0; background: #fff; border-radius: 9999px; padding: 2px 10px; }
+.ecl-label { display: block; font-size: 12px; font-weight: 600; color: #4a5560; margin-bottom: 5px; }
+body .ecl-input { width: 100%; background: #fff; border: 1px solid #c8ced4; border-radius: 3px; padding: 0 12px 0 38px; height: 40px; font-size: 14px; color: #2b3036; transition: border-color .15s, box-shadow .15s; }
+body .ecl-input.pr-10 { padding-right: 40px; }
+body .ecl-input:focus { border-color: #0d59a0; box-shadow: 0 0 0 3px rgba(13, 89, 160, 0.14); outline: none; }
+.ecl-field-icon { position: absolute; left: 13px; top: 50%; transform: translateY(-50%); color: #8a95a1; pointer-events: none; }
+.ecl-primary-btn { width: 100%; height: 42px; background: #0d59a0; color: #fff !important; border-radius: 3px; font-size: 15px; font-weight: 600; display: flex; align-items: center; justify-content: center; gap: 8px; transition: background .15s, transform .1s; }
+.ecl-primary-btn * { color: #fff !important; }
+.ecl-primary-btn:hover { background: #0a477f; }
+.ecl-primary-btn:active { transform: scale(.99); }
+.ecl-primary-btn:disabled { opacity: .6; }
+.ecl-alert { display: flex; align-items: flex-start; gap: 10px; padding: 10px 12px; border-radius: 3px; font-size: 13px; margin-bottom: 16px; }
+.ecl-alert-err { background: #fdecea; border: 1px solid #f5c6c2; color: #b3261e; }
+.ecl-alert-ok { background: #e6f6ee; border: 1px solid #b9e3cc; color: #1c6b3c; }
+.ecl-alert-warn { background: #fff6e0; border: 1px solid #f3dca3; color: #8a5a00; }
+.ecl-demo-card { display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px 12px 12px 14px; background: #fff; border: 1px solid #dbe4ee; border-left: 4px solid var(--ac); border-radius: 4px; cursor: pointer; text-align: left;
+  animation: ecl-rise .5s ease both; animation-delay: calc(var(--i, 0) * 45ms + 180ms); transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease, background .18s ease; }
+.ecl-demo-card:hover { transform: translateY(-3px); box-shadow: 0 10px 24px rgba(20, 48, 80, 0.16); border-color: var(--ac); background: #f7fbff; }
+.ecl-demo-card:active { transform: translateY(-1px); }
+.ecl-demo-card:disabled { opacity: .6; cursor: wait; }
+.ecl-demo-icon { width: 42px; height: 42px; border-radius: 9999px; display: inline-flex; align-items: center; justify-content: center; flex-shrink: 0; background: #fff; color: var(--ac); box-shadow: inset 0 0 0 4px color-mix(in srgb, var(--ac) 16%, white), 0 1px 3px rgba(20, 48, 80, .15); transition: transform .2s; }
+.ecl-demo-card:hover .ecl-demo-icon { transform: scale(1.1) rotate(-4deg); }
+.ecl-demo-name { color: #25303d; }
+.ecl-demo-arrow { color: var(--ac); opacity: 0; transform: translateX(-6px); transition: opacity .18s, transform .18s; flex-shrink: 0; }
+.ecl-demo-card:hover .ecl-demo-arrow { opacity: 1; transform: translateX(0); }
+.ecl-dept { display: flex; align-items: center; gap: 10px; padding: 9px 11px; background: #fff; border: 1px solid #d3dde9; border-left: 4px solid var(--ac); border-radius: 4px; cursor: pointer; transition: box-shadow .15s, background .15s; }
+.ecl-dept:hover { box-shadow: 0 4px 12px rgba(20, 48, 80, .12); }
+.ecl-dept-on { background: color-mix(in srgb, var(--ac) 8%, white); border-color: var(--ac); }
+.ecl-dept-icon { width: 30px; height: 30px; border-radius: 9999px; display: inline-flex; align-items: center; justify-content: center; background: #fff; color: var(--ac); box-shadow: inset 0 0 0 3px color-mix(in srgb, var(--ac) 16%, white); flex-shrink: 0; }
+@media (prefers-reduced-motion: reduce) { .ecl-bg-shape, .ecl-rise, .ecl-card, .ecl-demo-card { animation: none !important; } }

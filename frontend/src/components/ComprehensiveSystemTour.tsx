@@ -380,12 +380,12 @@ export default function ComprehensiveSystemTour({
             <button
                 onClick={handleStartTour}
                 suppressHydrationWarning
-                className="flex items-center gap-2 p-2 bg-red-800 hover:bg-red-700 text-white rounded transition-colors duration-200"
+                className="wn-tab-on flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium bg-[#1f3a5f] hover:opacity-90 text-white rounded-lg transition-opacity duration-200"
                 data-testid="comprehensive-tour-start-button"
                 title="Start complete interactive system tour"
             >
                 <svg
-                    className="w-5 h-5"
+                    className="w-4 h-4"
                     fill="none"
                     stroke="currentColor"
                     viewBox="0 0 24 24"

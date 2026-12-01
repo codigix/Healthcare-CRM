@@ -1,0 +1,227 @@
+"use client";
+
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { Camera, CheckCheck, MoreVertical, Save, Search, UserRound } from 'lucide-react';
+import { useDb } from '@/data/db';
+import { previewMrn, previewUhid, type NewDoc } from '@/data/receptionActions';
+import { todayStr } from '@/data/slots';
+import { fmtDate } from '@/data/actions';
+import { BLOOD_GROUPS, COUNTRIES, EDUCATION, GENDERS, ID_PROOFS, INSURERS, LANGUAGES, MARITAL_STATUS, NATIONALITIES, OCCUPATIONS, PAYERS, REGISTRATION_TYPES, RELATIONS, RELIGIONS, STATES, TITLES } from '@/data/lists';
+
+export const emptyPatient = () => ({
+  title: 'Mr.', firstName: '', middleName: '', lastName: '', gender: '', dob: '', bloodGroup: '', maritalStatus: '', occupation: '', language: 'Marathi', educationLevel: '', religion: '', nationality: 'Indian',
+  email: '', idProofType: '', idProofNumber: '', fileRequired: 'No', newBorn: 'No',
+  address: '', suburb: '', city: '', country: 'India', state: 'Maharashtra', pincode: '', phone: '', altPhone: '', postalDifferent: 'No', postalAddress: '',
+  kinSame: 'No', emergencyName: '', emergencyRelation: '', emergencyPhone: '', kinAddress: '', kinSuburb: '', kinCity: '', kinCountry: 'India', kinCode: '',
+  payer: 'Private Cash', insuranceProvider: '', policyNumber: '', tpaName: '', policyValidTill: '',
+  registrationType: 'Self', branchId: '', status: 'Active', photo: '',
+  patientType: 'OPD', isVip: 'No', hasInsurance: 'No', referredBy: '', notes: '', address2: '',
+});
+
+export const PHOTO_TYPES = ['image/jpeg', 'image/png'];
+const PHOTO_MAX = 2 * 1024 * 1024;
+const readAsDataUrl = (f: File) => new Promise<string>((res, rej) => { const r = new FileReader(); r.onload = () => res(String(r.result)); r.onerror = () => rej(new Error('read')); r.readAsDataURL(f); });
+const shrink = (dataUrl: string) => new Promise<string>((res) => {
+  const img = new Image();
+  img.onload = () => { const k = Math.min(1, 400 / Math.max(img.width, img.height)); const c = document.createElement('canvas'); c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); const x = c.getContext('2d'); if (!x) return res(dataUrl); x.fillStyle = '#fff'; x.fillRect(0, 0, c.width, c.height); x.drawImage(img, 0, 0, c.width, c.height); res(c.toDataURL('image/jpeg', 0.85)); };
+  img.onerror = () => res(dataUrl); img.src = dataUrl;
+});
+
+/** Age as years, months and days from a date of birth. */
+export function ageParts(dob?: string): { y: number; m: number; d: number } | null {
+  if (!dob) return null; const b = new Date(`${dob}T00:00:00`); const n = new Date(`${todayStr()}T00:00:00`);
+  if (Number.isNaN(b.getTime()) || b > n) return null;
+  let y = n.getFullYear() - b.getFullYear(); let m = n.getMonth() - b.getMonth(); let d = n.getDate() - b.getDate();
+  if (d < 0) { m--; d += new Date(n.getFullYear(), n.getMonth(), 0).getDate(); }
+  if (m < 0) { y--; m += 12; }
+  return { y, m, d };
+}
+
+type Errs = Record<string, string>;
+export function validatePatient(v: Record<string, any>): Errs {
+  const e: Errs = {}; const s = (k: string) => String(v[k] ?? '').trim(); const dg = (k: string) => s(k).replace(/\D/g, '');
+  if (!s('firstName')) e.firstName = 'First name is required'; else if (!/^[A-Za-z .'-]+$/.test(s('firstName'))) e.firstName = 'Use letters only';
+  if (s('middleName') && !/^[A-Za-z .'-]+$/.test(s('middleName'))) e.middleName = 'Use letters only';
+  if (!s('lastName')) e.lastName = 'Last name is required'; else if (!/^[A-Za-z .'-]+$/.test(s('lastName'))) e.lastName = 'Use letters only';
+  if (!s('gender')) e.gender = 'Gender is required';
+  if (!s('dob')) e.dob = 'Date of birth is required'; else if (s('dob') > todayStr()) e.dob = 'Date of birth cannot be in the future'; else if (s('dob') < '1900-01-01') e.dob = 'Enter a valid date of birth';
+  const mob = (k: string, req: boolean, label: string) => { if (!s(k)) { if (req) e[k] = `${label} is required`; } else if (!/^[6-9]\d{9}$/.test(dg(k)) || dg(k).length !== 10) e[k] = '10 digits, starting with 6, 7, 8 or 9'; };
+  mob('phone', true, 'Telephone'); mob('altPhone', false, ''); mob('emergencyPhone', false, '');
+  if (s('email') && !/^\S+@\S+\.\S+$/.test(s('email'))) e.email = 'Enter a valid email address';
+  if (s('pincode') && !/^\d{6}$/.test(s('pincode'))) e.pincode = 'Code must be 6 digits';
+  if (s('kinCode') && !/^\d{6}$/.test(s('kinCode'))) e.kinCode = 'Code must be 6 digits';
+  if (s('idProofType') && !s('idProofNumber')) e.idProofNumber = 'Enter the number';
+  if (s('idProofType') === 'Aadhaar Card' && s('idProofNumber') && dg('idProofNumber').length !== 12) e.idProofNumber = 'Aadhaar must be 12 digits';
+  if (s('idProofNumber') && !s('idProofType')) e.idProofType = 'Choose the type';
+  if (s('payer') === 'Insurance') { if (!s('insuranceProvider')) e.insuranceProvider = 'Choose the insurer'; if (!s('policyNumber')) e.policyNumber = 'Enter the policy number'; }
+  else if ((s('policyNumber') || s('tpaName')) && !s('insuranceProvider')) e.insuranceProvider = 'Choose the insurer';
+  if (s('emergencyName') && !s('emergencyPhone')) e.emergencyPhone = 'Enter the telephone';
+  return e;
+}
+
+/** A label on the left, the control on the right (the layout of the classic registration screen). */
+function F({ label, req, err, children, full }: { label: string; req?: boolean; err?: string; children: React.ReactNode; full?: boolean }) {
+  return (
+    <div className={`ecl-f ${req ? 'ecl-req' : ''} ${full ? 'xl:col-span-3 md:col-span-2' : ''}`}>
+      <label className="ecl-l">{label}</label>
+      <div className="ecl-c">{children}{err && <span className="ecl-err" data-field-error>{err}</span>}</div>
+    </div>
+  );
+}
+
+/** Patient registration and edit form. `showDocuments` marks the full page (title bar with icon buttons); otherwise it is shown inside a dialog. */
+export default function RegistrationForm({ initial, submitLabel, onSubmit, onValues, onCancel, showDocuments = false, showSaveNew = false, userName = '', onSearchExisting }: {
+  initial?: Record<string, any>; submitLabel: string; userName?: string; showDocuments?: boolean; showSaveNew?: boolean; onSearchExisting?: () => void;
+  onSubmit: (values: Record<string, any>, docs: NewDoc[], andNew: boolean) => string | void; onValues?: (v: Record<string, any>) => void; onCancel?: () => void;
+}) {
+  const db = useDb();
+  const page = showDocuments;
+  const start = useMemo(() => { const m: Record<string, any> = { ...emptyPatient(), ...(initial || {}) }; if (!m.branchId) m.branchId = db.branches[0]?.id || ''; if (!m.payer) m.payer = m.hasInsurance === 'Yes' || m.insuranceProvider ? 'Insurance' : 'Private Cash'; return m; }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  const [v, setV] = useState<Record<string, any>>(start);
+  const [errs, setErrs] = useState<Errs>({}); const [error, setError] = useState(''); const [photoErr, setPhotoErr] = useState(''); const [menu, setMenu] = useState(false);
+  const photoRef = useRef<HTMLInputElement>(null);
+  const isNew = !initial?.uhid;
+  useEffect(() => { onValues?.(v); }, [v]); // eslint-disable-line react-hooks/exhaustive-deps
+  // next of kin follows the patient's address while "same address" is ticked
+  useEffect(() => { if (v.kinSame === 'Yes') setV((x) => ({ ...x, kinAddress: x.address, kinSuburb: x.suburb, kinCity: x.city, kinCountry: x.country, kinCode: x.pincode })); }, [v.kinSame, v.address, v.suburb, v.city, v.country, v.pincode]);
+
+  const clear = (k: string) => { if (errs[k]) setErrs((x) => { const n = { ...x }; delete n[k]; return n; }); };
+  const set = (k: string) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => { const val = e.target.value; setV((x) => ({ ...x, [k]: val })); clear(k); };
+  const flag = (k: string) => (e: React.ChangeEvent<HTMLInputElement>) => { const on = e.target.checked ? 'Yes' : 'No'; setV((x) => ({ ...x, [k]: on, ...(k === 'newBorn' && on === 'Yes' ? { title: 'Baby', dob: x.dob || todayStr() } : {}) })); };
+  const text = (k: string, ph = '', type = 'text', extra: Record<string, any> = {}) => <input type={type} value={v[k] ?? ''} onChange={set(k)} placeholder={ph} {...extra} />;
+  const sel = (k: string, list: string[], blank = 'Select', disabled = false) => <select value={v[k] ?? ''} onChange={set(k)} disabled={disabled}><option value="">{blank}</option>{list.map((o) => <option key={o} value={o}>{o}</option>)}</select>;
+  const kinLocked = v.kinSame === 'Yes';
+  const age = ageParts(v.dob);
+  const insured = v.payer === 'Insurance';
+
+  const pickPhoto = async (f?: File) => {
+    if (!f) return; setPhotoErr('');
+    if (!PHOTO_TYPES.includes(f.type)) return setPhotoErr('Only JPG, JPEG or PNG');
+    if (f.size > PHOTO_MAX) return setPhotoErr('Larger than 2 MB');
+    const url = await shrink(await readAsDataUrl(f)); setV((x) => ({ ...x, photo: url }));
+  };
+  const run = (andNew: boolean) => {
+    setMenu(false);
+    const e = validatePatient(v); setErrs(e);
+    if (Object.keys(e).length) { setError('Please correct the highlighted fields.'); setTimeout(() => document.querySelector('[data-field-error]')?.scrollIntoView({ block: 'center', behavior: 'smooth' }), 50); return; }
+    const values: Record<string, any> = { ...v, hasInsurance: insured || String(v.insuranceProvider || '').trim() ? 'Yes' : 'No' };
+    if (isNew) values.registeredBy = userName;
+    const msg = onSubmit(values, [], andNew); setError(msg || '');
+    if (!msg && andNew) { setV({ ...emptyPatient(), branchId: db.branches[0]?.id || '', registrationType: start.registrationType }); setErrs({}); document.querySelector('main')?.scrollTo?.({ top: 0 }); }
+  };
+  const reset = () => { setMenu(false); setV(start); setErrs({}); setError(''); setPhotoErr(''); };
+
+  return (
+    <form onSubmit={(e) => { e.preventDefault(); run(false); }} noValidate data-testid="patient-form" className="ecl">
+      <div className={`ecl-band ${page ? 'ecl-band-sticky' : ''}`}>
+        <h1>{page ? 'Patient Registration' : `Edit patient ${initial?.uhid || ''}`}</h1>
+        <div className="flex items-center gap-1.5 relative">
+          {showSaveNew && <button type="button" className="ecl-ibtn" title="Save and register the next patient" onClick={() => run(true)} data-testid="save-new"><CheckCheck size={18} /></button>}
+          <button type="submit" className="ecl-ibtn" title={submitLabel} data-testid="form-save"><Save size={18} /></button>
+          <button type="button" className="ecl-ibtn" style={{ width: 34 }} title="More" onClick={() => setMenu((m) => !m)} data-testid="form-more"><MoreVertical size={18} /></button>
+          {menu && <div className="ecl-menu" data-testid="form-menu"><button type="button" onClick={reset} data-testid="form-reset">Reset form</button>{onSearchExisting && <button type="button" onClick={() => { setMenu(false); onSearchExisting(); }}>Search existing patient</button>}{onCancel && <button type="button" onClick={() => { setMenu(false); onCancel(); }} data-testid="form-cancel">Cancel</button>}</div>}
+        </div>
+      </div>
+
+      <div className="ecl-body">
+        {/* registration number, date, new born, photo */}
+        <div className="ecl-grid" style={{ alignItems: 'start' }}>
+          <F label="Registration Number"><input readOnly value={initial?.uhid || previewUhid(db)} data-testid="reg-uhid" />{onSearchExisting && <button type="button" className="ecl-ibtn ecl-fixed" style={{ width: 40, height: 32 }} onClick={onSearchExisting} title="Search an existing patient" data-testid="reg-search"><Search size={16} /></button>}</F>
+          <F label="Reg. Date"><input readOnly value={initial?.registeredAt ? fmtDate(initial.registeredAt) : fmtDate(todayStr())} /></F>
+          <div className="ecl-f" style={{ justifyContent: 'space-between' }}>
+            <label className="ecl-chk"><input type="checkbox" checked={v.newBorn === 'Yes'} onChange={flag('newBorn')} data-testid="newborn" /> New Born</label>
+            <div>
+              <div className="ecl-avatar" onClick={() => photoRef.current?.click()} title={v.photo ? 'Change photo' : 'Upload photo'} data-testid="photo-box">
+                {v.photo ? <img src={v.photo} alt="Patient" className="w-full h-full object-cover" data-testid="photo-preview" /> : <UserRound size={44} color="#1f4e8c" data-testid="photo-default" />}
+                <span style={{ position: 'absolute', right: 2, bottom: 2, background: 'rgba(13,89,160,.9)', borderRadius: 3, padding: 2, display: 'flex' }}><Camera size={11} color="#fff" /></span>
+              </div>
+              <input ref={photoRef} type="file" accept=".jpg,.jpeg,.png,image/jpeg,image/png" className="hidden" data-testid="photo-input" onChange={(e) => { pickPhoto(e.target.files?.[0]); e.target.value = ''; }} />
+              {v.photo && <button type="button" onClick={() => setV((x) => ({ ...x, photo: '' }))} style={{ fontSize: 11, color: '#c62828', textDecoration: 'underline' }} data-testid="photo-remove">Remove</button>}
+              {photoErr && <p style={{ fontSize: 11, color: '#c62828' }} role="alert">{photoErr}</p>}
+            </div>
+          </div>
+        </div>
+
+        <h2 className="ecl-sec">Personal Details</h2>
+        <div className="ecl-grid">
+          <F label="First Name" req err={errs.firstName}><select value={v.title ?? ''} onChange={set('title')} className="ecl-fixed" style={{ flex: '0 0 76px' }} aria-label="Title"><option value="">Title</option>{TITLES.map((t) => <option key={t}>{t}</option>)}</select><input value={v.firstName} onChange={set('firstName')} placeholder="Patient Name" data-testid="f-first" /></F>
+          <F label="Middle Name" err={errs.middleName}>{text('middleName', 'Middle Name')}</F>
+          <F label="Last Name" req err={errs.lastName}>{text('lastName', 'Last Name', 'text', { 'data-testid': 'f-last' })}</F>
+
+          <F label="DOB" req err={errs.dob}>{text('dob', 'dd/MM/yyyy', 'date', { max: todayStr(), 'data-testid': 'f-dob' })}</F>
+          <F label="Age(Y-M-D)"><input readOnly placeholder="Years" value={age ? age.y : ''} data-testid="age" /><input readOnly placeholder="Months" value={age ? age.m : ''} /><input readOnly placeholder="Day" value={age ? age.d : ''} /></F>
+          <F label="Gender" req err={errs.gender}>{sel('gender', GENDERS)}</F>
+
+          <F label="Marital Status">{sel('maritalStatus', MARITAL_STATUS, 'Select', v.newBorn === 'Yes')}</F>
+          <F label="Occupation">{sel('occupation', OCCUPATIONS, 'Select', v.newBorn === 'Yes')}</F>
+          <F label="Language">{sel('language', LANGUAGES, 'Select')}</F>
+
+          <F label="Education Level">{sel('educationLevel', EDUCATION, 'Select', v.newBorn === 'Yes')}</F>
+          <F label="Religion">{sel('religion', RELIGIONS, 'Select')}</F>
+          <F label="Citizen">{sel('nationality', NATIONALITIES, 'Select')}</F>
+
+          <F label="Email Id" err={errs.email}>{text('email', 'Email Id', 'email')}</F>
+          <F label="Blood Group">{sel('bloodGroup', BLOOD_GROUPS, 'Select')}</F>
+          <F label="ID Proof" err={errs.idProofType}>{sel('idProofType', ID_PROOFS, 'None')}</F>
+
+          <F label="ID Number" err={errs.idProofNumber}>{text('idProofNumber', v.idProofType === 'Aadhaar Card' ? '12 digits' : 'ID number')}</F>
+          <F label="File Required"><label className="ecl-chk"><input type="checkbox" checked={v.fileRequired === 'Yes'} onChange={flag('fileRequired')} /> </label></F>
+        </div>
+
+        <h2 className="ecl-sec">Home Address</h2>
+        <div className="ecl-grid">
+          <F label="Address">{text('address', 'Address')}</F>
+          <F label="Suburb">{text('suburb', 'Suburb / area')}</F>
+          <F label="City">{text('city', 'City')}</F>
+
+          <F label="Country">{sel('country', COUNTRIES, 'Select')}</F>
+          <F label="Code" err={errs.pincode}>{text('pincode', 'Code', 'text', { maxLength: 6 })}</F>
+          <F label="Telephone" req err={errs.phone}>{text('phone', 'Telephone', 'tel', { maxLength: 10, 'data-testid': 'f-phone' })}</F>
+
+          <F label="State">{sel('state', STATES, 'Select')}</F>
+          <F label="Alt. Telephone" err={errs.altPhone}>{text('altPhone', 'Telephone', 'tel', { maxLength: 10 })}</F>
+          <F label="Postal Address"><label className="ecl-chk"><input type="checkbox" checked={v.postalDifferent === 'Yes'} onChange={flag('postalDifferent')} /> Different from home address</label></F>
+          {v.postalDifferent === 'Yes' && <F label="Postal" full>{text('postalAddress', 'Postal address')}</F>}
+        </div>
+
+        <h2 className="ecl-sec">Next of Kin</h2>
+        <div className="ecl-grid">
+          <div className="ecl-f xl:col-span-3 md:col-span-2"><label className="ecl-chk"><input type="checkbox" checked={kinLocked} onChange={flag('kinSame')} data-testid="kin-same" /> Same address as patient</label></div>
+          <F label="Next of Kin Name">{text('emergencyName', 'Next of Kin Name')}</F>
+          <F label="Relation">{sel('emergencyRelation', RELATIONS, 'Select')}</F>
+          <F label="Telephone" err={errs.emergencyPhone}>{text('emergencyPhone', 'Telephone', 'tel', { maxLength: 10 })}</F>
+
+          <F label="Address"><input value={v.kinAddress ?? ''} onChange={set('kinAddress')} placeholder="Address" disabled={kinLocked} /></F>
+          <F label="Suburb"><input value={v.kinSuburb ?? ''} onChange={set('kinSuburb')} disabled={kinLocked} /></F>
+          <F label="City"><input value={v.kinCity ?? ''} onChange={set('kinCity')} disabled={kinLocked} /></F>
+
+          <F label="Country"><select value={v.kinCountry ?? ''} onChange={set('kinCountry')} disabled={kinLocked}><option value="">Select</option>{COUNTRIES.map((c) => <option key={c}>{c}</option>)}</select></F>
+          <F label="Code" err={errs.kinCode}><input value={v.kinCode ?? ''} onChange={set('kinCode')} placeholder="Code" maxLength={6} disabled={kinLocked} /></F>
+        </div>
+
+        <h2 className="ecl-sec">Payer Information</h2>
+        <div className="ecl-grid">
+          <F label="Payer"><select value={v.payer} onChange={set('payer')} data-testid="f-payer">{PAYERS.map((p) => <option key={p}>{p}</option>)}</select></F>
+          {v.payer !== 'Private Cash' && <>
+            <F label={insured ? 'Insurer' : 'Company'} req={insured} err={errs.insuranceProvider}>{sel('insuranceProvider', INSURERS, 'Select')}</F>
+            <F label="Policy Number" req={insured} err={errs.policyNumber}>{text('policyNumber', 'Policy number')}</F>
+            <F label="TPA Name">{text('tpaName', 'TPA name')}</F>
+            <F label="Valid Till">{text('policyValidTill', '', 'date')}</F>
+          </>}
+        </div>
+
+        <h2 className="ecl-sec">Registration Details</h2>
+        <div className="ecl-grid">
+          <F label="Registration Type">{sel('registrationType', REGISTRATION_TYPES, 'Select')}</F>
+          <F label="Hospital Branch"><select value={v.branchId ?? ''} onChange={set('branchId')}><option value="">Select</option>{db.branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></F>
+          <F label="Status"><select value={v.status || 'Active'} onChange={set('status')}><option>Active</option><option>Inactive</option></select></F>
+          <F label="MRN"><input readOnly value={initial?.mrn || previewMrn(db)} /></F>
+          <F label="Registered By"><input readOnly value={initial?.registeredBy || userName} /></F>
+        </div>
+
+        {error && <p role="alert" data-testid="step-error" style={{ marginTop: 16, fontSize: 13, color: '#c62828', background: '#fdecea', border: '1px solid #f5c6c2', borderRadius: 3, padding: '8px 12px' }}>{error}</p>}
+        {!page && <div className="flex justify-end gap-2" style={{ marginTop: 18 }}>{onCancel && <button type="button" onClick={onCancel} className="px-4 py-1.5 text-sm border border-gray-400 rounded">Cancel</button>}<button type="submit" className="ecl-ibtn" style={{ width: 'auto', padding: '0 16px', fontSize: 13 }}>{submitLabel}</button></div>}
+      </div>
+    </form>
+  );
+}

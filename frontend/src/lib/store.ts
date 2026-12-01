@@ -55,18 +55,22 @@ export const useAuthStore = create<AuthStore>((set) => ({
 
 interface UIStore {
  sidebarOpen: boolean;
+ sidebarRail: boolean;
  theme: 'light' | 'dark';
  isNavigating: boolean;
  setSidebarOpen: (open: boolean) => void;
+ setSidebarRail: (rail: boolean) => void;
  setTheme: (theme: 'light' | 'dark') => void;
  setIsNavigating: (navigating: boolean) => void;
 }
 
 export const useUIStore = create<UIStore>((set) => ({
  sidebarOpen: true,
+ sidebarRail: true,
  theme: 'light',
  isNavigating: false,
  setSidebarOpen: (open) => set({ sidebarOpen: open }),
+ setSidebarRail: (rail) => { try { localStorage.setItem('sidebarRail', rail ? '1' : '0'); } catch { /* storage unavailable */ } set({ sidebarRail: rail }); },
  setTheme: (theme) => set({ theme }),
  setIsNavigating: (navigating) => set({ isNavigating: navigating }),
 }));

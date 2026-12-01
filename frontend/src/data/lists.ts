@@ -26,3 +26,6 @@ export const DISCHARGE_TYPES = ['Normal discharge', 'Discharge against medical a
 export const FEEDBACK_CATEGORIES = ['Reception / registration', 'Doctor', 'Nursing', 'Waiting time', 'Cleanliness', 'Billing', 'Other'];
 
 export const RECEPTION_ROLES = ['Receptionist', 'Registration Executive', 'Appointment Coordinator', 'Patient Coordinator'];
+export const OCCUPATIONS = ['Student', 'Housewife', 'Farmer', 'Business', 'Self employed', 'Private job', 'Government job', 'Teacher', 'Healthcare worker', 'Driver', 'Labourer', 'Retired', 'Unemployed', 'Other'];
+export const EDUCATION = ['No formal education', 'Primary school', 'Secondary school', 'Higher secondary', 'Diploma', 'Graduate', 'Post graduate', 'Doctorate'];
+export const PAYERS = ['Private Cash', 'Insurance', 'Corporate', 'Government scheme'];

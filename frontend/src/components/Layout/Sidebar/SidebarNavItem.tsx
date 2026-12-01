@@ -16,6 +16,8 @@ interface Props {
   subItems?: NavItem["subItems"];
   onToggle: (key: string) => void;
   onNavigate: (href: string) => void;
+  /** Icon-only rail: names and sub-menus appear in a flyout when the pointer is over the icon. */
+  rail?: boolean;
 }
 
 export const itemKey = (item: Pick<NavItem, "label" | "href">) =>
@@ -29,6 +31,7 @@ function SidebarNavItem({
   subItems,
   onToggle,
   onNavigate,
+  rail = false,
 }: Props) {
   const Icon = item.icon;
   const hasSubItems = !!item.subItems && item.subItems.length > 0;
@@ -60,6 +63,30 @@ function SidebarNavItem({
     <span className="absolute left-0 top-1/2 h-5 w-1 -translate-y-1/2 rounded-r-full bg-accent" />
   );
 
+  if (rail) {
+    const target = item.href || item.subItems?.[0]?.href || "/";
+    return (
+      <div className="group relative" data-rail-item={item.label}>
+        <Link
+          href={target}
+          aria-current={isActive ? "page" : undefined}
+          title={item.label}
+          aria-label={item.label}
+          className={`ecl-rail-link ${isActive ? "ecl-rail-active" : ""}`}
+          data-tour={item.tourId}
+          onClick={() => onNavigate(target)}
+        >
+          <Icon size={22} />
+        </Link>
+        <div className="ecl-flyout hidden group-hover:block">
+          <p className="ecl-flyout-title">{item.label}</p>
+          {hasSubItems && (subItems ?? item.subItems)!.map((sub) => (
+            <Link key={`${sub.href}-${sub.label}`} href={sub.href} aria-current={currentPath === sub.href ? "page" : undefined} className={`ecl-flyout-link ${currentPath === sub.href ? "ecl-flyout-active" : ""}`} onClick={() => onNavigate(sub.href)}>{sub.label}</Link>
+          ))}
+        </div>
+      </div>
+    );
+  }
   if (!hasSubItems) {
     return (
       <Link

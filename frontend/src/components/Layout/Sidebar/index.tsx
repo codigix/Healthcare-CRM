@@ -13,7 +13,7 @@ import {
 import type { ModuleInfo } from "@/config/navigation/moduleInfo";
 import SidebarNavItem, { itemKey } from "./SidebarNavItem";
 import SidebarSearch from "./SidebarSearch";
-import SidebarFooter from "./SidebarFooter";
+
 
 /** Department used to pick the menu (same rules as before the refactor). */
 function resolveDepartment(
@@ -39,7 +39,11 @@ function filterItem(item: NavItem, q: string): NavItem | null {
 export default function Sidebar() {
   const pathname = usePathname();
   const { logout, user } = useAuthStore();
-  const { sidebarOpen, setIsNavigating, isNavigating } = useUIStore();
+  const { sidebarOpen, setIsNavigating, isNavigating, sidebarRail } = useUIStore();
+  // The icon rail needs a mouse for its flyouts, so it only applies on wide screens.
+  const [isWide, setIsWide] = useState(true);
+  useEffect(() => { const m = window.matchMedia("(min-width: 1024px)"); const f = () => setIsWide(m.matches); f(); m.addEventListener("change", f); return () => m.removeEventListener("change", f); }, []);
+  const rail = sidebarRail && isWide;
 
   const dept = resolveDepartment(user);
   const menu = useMemo(() => getMenuForDepartment(dept), [dept]);
@@ -150,28 +154,18 @@ export default function Sidebar() {
       </button>
 
       <aside
-        className={`sidebar fixed left-0 top-0 z-40 flex h-screen w-72 flex-col pt-16 transition-transform duration-300 lg:static lg:translate-x-0 lg:pt-0 ${
+        className={`sidebar ecl-sidebar ${rail ? "ecl-rail lg:w-[60px]" : "lg:w-64"} fixed left-0 top-14 z-40 flex h-[calc(100vh-3.5rem)] w-64 flex-col transition-transform duration-300 lg:static lg:h-full lg:translate-x-0 ${
           isOpen ? "translate-x-0" : "-translate-x-full"
         }`}
         data-tour="sidebar"
       >
-        <div className="flex items-center gap-3 border-b border-dark-tertiary px-4 py-3">
-          <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-accent to-accent-dark text-base font-bold text-[#fff] shadow-lg shadow-accent/20">
-            M
-          </div>
-          <div className="leading-tight">
-            <h1 className="text-lg font-semibold text-white">MedixPro</h1>
-            <p className="text-[11px] text-gray-500">Hospital Management</p>
-          </div>
-        </div>
-
-        <SidebarSearch value={query} onChange={setQuery} />
+        {!rail && <SidebarSearch value={query} onChange={setQuery} />}
 
         <nav
           ref={navRef}
           onScroll={handleScroll}
           aria-label="Main navigation"
-          className="flex-1 space-y-1 overflow-y-auto px-2 pb-2"
+          className={`flex-1 overflow-y-auto pb-2 ${rail ? "px-1 pt-2 space-y-0.5 lg:overflow-visible" : "px-2 pt-2 space-y-1"}`}
         >
           {visibleMenu.map(({ original, shown }) => (
             <SidebarNavItem
@@ -180,7 +174,8 @@ export default function Sidebar() {
               subItems={shown!.subItems}
               currentPath={currentPath}
               pendingHref={pendingFor(original)}
-              expanded={!!q || expanded.includes(itemKey(original))}
+              expanded={!rail && (!!q || expanded.includes(itemKey(original)))}
+              rail={rail}
               onToggle={toggle}
               onNavigate={navigate}
             />
@@ -199,6 +194,7 @@ export default function Sidebar() {
                   currentPath={currentPath}
                   pendingHref={pendingFor(item)}
                   expanded={false}
+                  rail={rail}
                   onToggle={toggle}
                   onNavigate={navigate}
                 />
@@ -214,11 +210,7 @@ export default function Sidebar() {
           )}
         </nav>
 
-        <SidebarFooter
-          name={user?.name}
-          subtitle={user?.department || user?.role}
-          onLogout={handleLogout}
-        />
+
       </aside>
 
       {isOpen && (
