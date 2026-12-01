@@ -16,12 +16,13 @@ import { OrderTestModal } from '@/features/clinical/ClinicalForms';
 import { myDoctorId } from '@/features/doctor/DoctorAppointments';
 import { CompleteStep, PharmacyStep } from '@/features/consultation/ConsultationWorkspace';
 import { AdvicePanel, CertificatePanel, InvestigationPanel, RxPanel } from '@/features/consultation/VisitPanels';
+import MedicalRecords, { REC_MENU, type RecSection } from '@/features/consultation/MedicalRecords';
 
 const errText = (e: unknown) => (e instanceof DbError ? e.message : e instanceof Error ? e.message : 'Something went wrong. Please try again.');
-type Section = 'nurse' | 'vitals' | 'allergies' | 'meds' | 'complaint' | 'history' | 'diagnosis' | 'investigation' | 'prescription' | 'advice' | 'certificate';
+type Section = 'nurse' | 'vitals' | 'allergies' | 'meds' | 'complaint' | 'history' | 'diagnosis' | 'investigation' | 'prescription' | 'advice' | 'certificate' | 'pharmacy' | 'complete';
 const MENU: [Section, string][] = [['nurse', 'NURSE ASSESSMENT'], ['vitals', 'VITAL SIGN'], ['allergies', 'ALLERGIES'], ['meds', 'CURRENT MEDICATION'], ['complaint', 'PRESENTING COMPLAINT'], ['history', 'HISTORY AND EXAMINATION'],
-  ['diagnosis', 'DIAGNOSIS'], ['investigation', 'INVESTIGATION/PROCEDURE'], ['prescription', 'PRESCRIPTION MEDICINE'], ['advice', 'ADVICE'], ['certificate', 'MEDICAL CERTIFICATE']];
-const STEP_TO_SECTION: Record<string, Section> = { exam: 'history', diagnosis: 'diagnosis', prescription: 'prescription', complete: 'prescription', pharmacy: 'prescription' };
+  ['diagnosis', 'DIAGNOSIS'], ['investigation', 'INVESTIGATION/PROCEDURE'], ['prescription', 'PRESCRIPTION MEDICINE'], ['advice', 'ADVICE'], ['certificate', 'MEDICAL CERTIFICATE'], ['pharmacy', 'PDF & PHARMACY'], ['complete', 'COMPLETE VISIT']];
+const STEP_TO_SECTION: Record<string, Section> = { exam: 'history', diagnosis: 'diagnosis', prescription: 'prescription', complete: 'complete', pharmacy: 'pharmacy' };
 const dmy = (d?: string) => (d ? String(d).slice(0, 10).split('-').reverse().join('/') : '');
 const COMPLAINTS = ['Fever', 'Cough', 'Headache', 'Abdominal pain', 'Chest pain', 'Shortness of breath', 'Vomiting', 'Diarrhoea', 'Sore throat', 'Body ache', 'Dizziness', 'Back pain', 'Skin rash'];
 
@@ -31,13 +32,13 @@ interface P { enc: Row; patient: Row; readOnly: boolean; notify: (m: string, bad
 export default function PatientVisitScreen({ id }: { id: string }) {
   const db = useDb(); const router = useRouter(); const params = useSearchParams(); const user = useAuthStore((s) => s.user);
   const enc = encounterOf(db, id);
-  const [tab, setTab] = useState<'records' | 'consult'>('records');
+  const [tab, setTab] = useState<'records' | 'consult'>('consult');
   const [sec, setSec] = useState<Section>(STEP_TO_SECTION[params.get('step') || ''] || 'vitals');
+  const [rsec, setRsec] = useState<RecSection>('visits');
   const [msg, setMsg] = useState<{ t: string; bad: boolean } | null>(null);
   const [release, setRelease] = useState(false);
   const [orderOpen, setOrderOpen] = useState(false);
   useEffect(() => { if (!msg) return; const t = setTimeout(() => setMsg(null), 6000); return () => clearTimeout(t); }, [msg]);
-  useEffect(() => { if (params.get('step') === 'complete' || params.get('step') === 'pharmacy') setTab('consult'); }, [params]);
 
   if (!enc) return <div className="evs-empty" data-testid="visit-missing">This visit was not found. It may have been removed. <Link href="/patients" className="underline">Back to the Visit Dashboard</Link></div>;
   const patient = patientOf(db, enc.patientId)!; const doctor = db.staff.find((s) => s.id === enc.doctorId);
@@ -58,16 +59,21 @@ export default function PatientVisitScreen({ id }: { id: string }) {
       <h1 className="evs-h1">Patient Visits</h1>
       <div className="evs-info" data-testid="visit-info"><span>Reg No.: <b>{patient?.uhid}</b></span><span>Name: <b>{fullName(patient)}</b></span><span>Age/Gender: <b>{a}/{String(patient?.gender || '')[0]}</b></span><span title={`Visit ${enc.encounterNo}`}><UserRound size={17} /></span></div>
       <div className="evs-tabs" role="tablist">
-        <button type="button" role="tab" aria-selected={tab === 'records'} className={`evs-tab evs-tab-blue ${tab === 'records' ? 'on' : ''}`} onClick={() => setTab('records')} data-testid="tab-records">MEDICAL RECORDS</button>
-        <button type="button" role="tab" aria-selected={tab === 'consult'} className={`evs-tab evs-tab-orange ${tab === 'consult' ? 'on' : ''}`} onClick={() => setTab('consult')} data-testid="tab-consult">CONSULTATION</button>
+        <button type="button" role="tab" aria-selected={tab === 'records'} className={`evs-tab ${tab === 'records' ? 'on' : ''}`} onClick={() => setTab('records')} data-testid="tab-records">MEDICAL RECORDS</button>
+        <button type="button" role="tab" aria-selected={tab === 'consult'} className={`evs-tab ${tab === 'consult' ? 'on' : ''}`} onClick={() => setTab('consult')} data-testid="tab-consult">CONSULTATION</button>
       </div>
-      <div className="evs-bar"><span style={{ fontSize: 15 }}>Treatment Details</span>
+      <div className="evs-bar"><span style={{ fontSize: 15 }}>{tab === 'records' ? 'Medical Records' : 'Treatment Details'}</span>
         <span className="flex items-center gap-3"><label className="flex items-center gap-1.5 text-xs"><input type="checkbox" checked={release} onChange={(e) => setRelease(e.target.checked)} data-testid="release" disabled={readOnly} />Release</label>
           <button type="button" className="ecl-ibtn" style={{ width: 34, height: 28 }} title={release ? 'Save and release the patient' : 'Save'} onClick={saveTop} data-testid="visit-save"><Save size={16} /></button></span></div>
       {readOnly && <p className="evs-note">{enc.status === 'CONSULTATION_COMPLETED' ? 'This visit is complete. It is shown read-only.' : 'This visit belongs to another doctor. It is shown read-only.'}</p>}
       {msg && <p className={`evs-note ${msg.bad ? 'bad' : 'ok'}`} role={msg.bad ? 'alert' : 'status'} data-testid={msg.bad ? 'visit-error' : 'visit-flash'}>{msg.t}</p>}
 
       {tab === 'records' ? (
+        <div className="evs-body">
+          <nav className="evs-menu" data-testid="records-menu">{REC_MENU.map(([k, l]) => <button key={k} type="button" className={rsec === k ? 'on' : ''} onClick={() => setRsec(k)} data-testid={`rec-${k}`}>{l}</button>)}</nav>
+          <section className="evs-panel" data-testid={`rpanel-${rsec}`}><MedicalRecords section={rsec} patient={patient} readOnly={readOnly} notify={notify} currentEncId={enc.id} allergies={<Allergies {...p} />} meds={<Meds {...p} />} /></section>
+        </div>
+      ) : (
         <div className="evs-body">
           <nav className="evs-menu" data-testid="visit-menu">{MENU.map(([k, l]) => <button key={k} type="button" className={sec === k ? 'on' : ''} onClick={() => setSec(k)} data-testid={`menu-${k}`}>{l}</button>)}</nav>
           <section className="evs-panel" data-testid={`panel-${sec}`}>
@@ -82,12 +88,9 @@ export default function PatientVisitScreen({ id }: { id: string }) {
             {sec === 'prescription' && <RxPanel {...p} onOrder={() => setOrderOpen(true)} />}
             {sec === 'advice' && <AdvicePanel {...p} />}
             {sec === 'certificate' && <CertificatePanel {...p} />}
+            {sec === 'pharmacy' && <div className="evs-light" data-testid="consult-tab"><PharmacyStep enc={enc} rx={rx} order={order} /></div>}
+            {sec === 'complete' && <div className="evs-light"><CompleteStep enc={enc} rx={rx} order={order} readOnly={readOnly} onDone={() => router.push('/patients')} /></div>}
           </section>
-        </div>
-      ) : (
-        <div className="evs-light evs-consult" data-testid="consult-tab">
-          <PharmacyStep enc={enc} rx={rx} order={order} />
-          <CompleteStep enc={enc} rx={rx} order={order} readOnly={readOnly} onDone={() => router.push('/patients')} />
         </div>
       )}
       {orderOpen && <OrderTestModal open onClose={() => setOrderOpen(false)} ctx={{ patientId: enc.patientId, doctorId: enc.doctorId, doctors: doctorsOf(db).map((d) => ({ id: d.id, name: d.name })), appointmentId: enc.appointmentId }} onDone={(m) => notify(m)} />}

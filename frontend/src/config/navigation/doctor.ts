@@ -1,4 +1,4 @@
-import { LayoutDashboard, Users, Calendar, ClipboardList, Pill, FlaskConical, Hotel } from "lucide-react";
+import { LayoutDashboard, Users, Calendar, Pill, FlaskConical, Hotel } from "lucide-react";
 import type { NavItem } from "./types";
 
 // Doctor department menu: 8 sections. Most items reuse screens that already existed
@@ -12,10 +12,14 @@ export const doctorMenu: NavItem[] = [
       },
       {
         icon: Users,
-        label: "My Patients",
+        label: "Clinical Management",
         href: "/patients",
         tourId: "patients-nav",
-
+        subItems: [
+          { label: "Visit Dashboard", href: "/patients" },
+          { label: "Patient Visits", href: "/doctor/consultations" },
+          { label: "Visit History", href: "/doctor/visit-history" },
+        ]
       },
       {
         icon: Calendar,
@@ -24,20 +28,6 @@ export const doctorMenu: NavItem[] = [
         subItems: [
           { label: "Today's Appointments", href: "/doctor/appointments/today" },
           { label: "Appointment Calendar", href: "/doctor/appointments/calendar" },
-        ]
-      },
-      {
-        icon: ClipboardList,
-        label: "Consultation",
-        href: "/doctor/consultations",
-        subItems: [
-          { label: "All Consultations", href: "/doctor/consultations" },
-          { label: "Patient Examination", href: "/doctor/consultation/examination" },
-          { label: "Clinical Notes", href: "/doctor/consultation/clinical-notes" },
-          { label: "Diagnosis", href: "/doctor/consultation/diagnosis" },
-          { label: "Vital Signs", href: "/doctor/vitals/patient" },
-          { label: "Treatment Plan", href: "/doctor/consultation/treatment-plan" },
-          { label: "Follow-up Advice", href: "/doctor/consultation/follow-up-advice" },
         ]
       },
       {

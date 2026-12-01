@@ -382,3 +382,22 @@ export function saveCertificate(encId: string, c: CertInput, by: string): Row {
 }export function removeCertificate(encId: string, id: string): Row {
   const e = needEnc(getDb(), encId); return update('encounters', e.id, { certificates: (e.certificates || []).filter((c: Certificate) => c.id !== id) });
 }
+
+// ---------------------------------------------------------------- Medical Records (kept on the patient record, shared by every visit)
+export interface Immunization { id: string; vaccine: string; date: string; dose: string; notes: string }
+export interface HealthIssue { id: string; issue: string; since: string; status: string; notes: string }
+const patientOrThrow = (id: string) => { const p = getDb().patients.find((x) => x.id === id); if (!p) throw new DbError('Patient not found'); return p; };
+export function addImmunization(patientId: string, v: { vaccine: string; date: string; dose: string; notes: string }): Row {
+  const p = patientOrThrow(patientId); if (blank(v.vaccine)) throw new DbError('Enter the vaccine'); if (blank(v.date)) throw new DbError('Enter the date given'); if (v.date > todayStr()) throw new DbError('The date given cannot be in the future');
+  return update('patients', p.id, { immunizations: [...(p.immunizations || []), { id: uid(), ...v, vaccine: v.vaccine.trim() }] });
+}
+export function removeImmunization(patientId: string, id: string): Row { const p = patientOrThrow(patientId); return update('patients', p.id, { immunizations: (p.immunizations || []).filter((x: Immunization) => x.id !== id) }); }
+export function addHealthIssue(patientId: string, v: { issue: string; since: string; status: string; notes: string }): Row {
+  const p = patientOrThrow(patientId); if (blank(v.issue)) throw new DbError('Enter the health issue');
+  if ((p.healthIssues || []).some((x: HealthIssue) => norm(x.issue) === norm(v.issue) && x.status === 'Active')) throw new DbError('This health issue is already recorded as active');
+  return update('patients', p.id, { healthIssues: [...(p.healthIssues || []), { id: uid(), ...v, issue: v.issue.trim() }] });
+}
+export function setHealthIssueStatus(patientId: string, id: string, status: string): Row { const p = patientOrThrow(patientId); return update('patients', p.id, { healthIssues: (p.healthIssues || []).map((x: HealthIssue) => (x.id === id ? { ...x, status } : x)) }); }
+export function removeHealthIssue(patientId: string, id: string): Row { const p = patientOrThrow(patientId); return update('patients', p.id, { healthIssues: (p.healthIssues || []).filter((x: HealthIssue) => x.id !== id) }); }
+export function saveMedicalHistory(patientId: string, v: { past: string; surgical: string; family: string }): Row { const p = patientOrThrow(patientId); return update('patients', p.id, { medicalHistory: { past: v.past.trim(), surgical: v.surgical.trim(), family: v.family.trim(), savedAt: nowIso() } }); }
+export function saveSocialHistory(patientId: string, v: { smoking: string; alcohol: string; tobacco: string; exercise: string; notes: string }): Row { const p = patientOrThrow(patientId); return update('patients', p.id, { socialHistory: { ...v, notes: v.notes.trim(), savedAt: nowIso() } }); }
