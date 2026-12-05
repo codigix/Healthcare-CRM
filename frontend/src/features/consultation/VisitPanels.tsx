@@ -1,11 +1,12 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from 'react';
+import Link from 'next/link';
 import { Eraser, Plus, Printer, Save, Trash2, FlaskConical } from 'lucide-react';
 import { useDb, getDb, DbError, type Row } from '@/data/db';
 import { ageOf, dateTimeOf, doctorsOf, fullName, staffName } from '@/data/receptionActions';
 import { todayStr } from '@/data/slots';
-import { ADVICE_FLAGS, FOOD, ROUTES, approvePrescription, blankLine, calcQuantity, diagnosisText, dispatchApproved, ensureDraft, prescriptionOfEncounter, removeCertificate, saveAdvice, saveCertificate, saveDraft, stockFor, type Certificate, type RxLine } from '@/data/consultation';
+import { ADVICE_FLAGS, FOOD, ROUTES, approvePrescription, blankLine, calcQuantity, diagnosisText, dispatchApproved, ensureDraft, newDraft, discardDraft, prescriptionOfEncounter, removeCertificate, saveAdvice, saveCertificate, saveDraft, stockFor, type Certificate, type RxLine } from '@/data/consultation';
 import { FREQUENCIES, LAB_TESTS, RADIOLOGY_TESTS } from '@/data/clinical';
 import { createRequest } from '@/data/diagnostics';
 import { buildPrescriptionPdf } from '@/data/prescriptionPdf';
@@ -25,11 +26,18 @@ const DUR = [['Day', 1], ['Week', 7], ['Month', 30]] as const;
 export function RxPanel({ enc, readOnly, notify, onOrder }: P & { onOrder: () => void }) {
   const db = useDb(); const rx = prescriptionOfEncounter(db, enc.id);
   const asked = useRef(false);
-  useEffect(() => { if (!rx && !readOnly && enc.diagnosisSavedAt && !asked.current) { asked.current = true; try { ensureDraft(enc.id); } catch { /* shown below */ } } }, [rx, readOnly, enc.id, enc.diagnosisSavedAt]);
+  useEffect(() => { if (rx) asked.current = false; if (!rx && !readOnly && enc.diagnosisSavedAt && !asked.current) { asked.current = true; try { ensureDraft(enc.id); } catch { /* shown below */ } } }, [rx, readOnly, enc.id, enc.diagnosisSavedAt]);
   if (!enc.diagnosisSavedAt) return <p className="evs-hint">Save the diagnosis first. The prescription is prepared from it.</p>;
-  if (rx && rx.status !== 'Draft') return <div className="evs-light"><PrescriptionStep enc={enc} rx={rx} readOnly={readOnly} onOrder={onOrder} onApproved={(m) => notify(m)} /></div>;
   if (!rx) return <p className="evs-hint">Preparing the prescription...</p>;
-  return <RxDraft key={rx.id} enc={enc} rx={rx} readOnly={readOnly} notify={notify} onOrder={onOrder} />;
+  // every prescription of this visit: the open draft on top, then the approved and cancelled ones, each with its own Edit and Cancel
+  const mine = db.prescriptions.filter((r) => r.encounterId === enc.id).sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
+  const draft = mine.find((r) => r.status === 'Draft'); const done = mine.filter((r) => r.status !== 'Draft').reverse(); const lastLive = done.find((r) => r.status !== 'Cancelled');
+  return (<div data-testid="rx-panel">
+    {draft && <RxDraft key={draft.id} enc={enc} rx={draft} readOnly={readOnly} notify={notify} onOrder={onOrder} />}
+    {done.length > 0 && <>{draft && <h3 style={{ marginTop: 18 }}>Prescriptions of this visit</h3>}
+      {done.map((r) => <div key={r.id} className="evs-light" style={{ marginTop: 10 }} data-testid="rx-card"><PrescriptionStep enc={enc} rx={r} readOnly={readOnly} showNew={false} onOrder={onOrder} onApproved={(m) => notify(m)} /></div>)}</>}
+    {!draft && !readOnly && <div style={{ marginTop: 12 }}><button type="button" className="ecl-ibtn evs-save" onClick={() => { try { newDraft(enc.id, lastLive?.id); } catch (e) { notify(errText(e), true); } }} data-testid="rx-another"><Plus size={15} /><span>Write another prescription</span></button></div>}
+  </div>);
 }
 
 const blankForm = { medicine: '', dose: '', unit: 'tablet', frequency: '', days: '', durUnit: 'Day', food: '', route: 'Oral', notes: '' };
@@ -81,6 +89,7 @@ function RxDraft({ enc, rx, readOnly, notify, onOrder }: { enc: Row; rx: Row; re
         {!items.length && <tr><td colSpan={8} className="evs-none">No medicine added.</td></tr>}</tbody></table></div>
     <p className="evs-sub" style={{ margin: '8px 0 0' }}>Diagnosis: {rx.diagnosis || diagnosisText(enc.diagnoses || [])}</p>
     {!readOnly && <div className="evs-approve"><label><input type="checkbox" checked={confirm} onChange={(e) => setConfirm(e.target.checked)} data-testid="rx-confirm" /> I have reviewed every medicine, dosage and quantity and I approve this prescription. My digital signature will be added.</label>
+      {!readOnly && <button type="button" className="ecl-ibtn evs-save" style={{ background: '#c62828' }} onClick={() => { try { discardDraft(rx.id); notify('Draft discarded.'); } catch (x) { notify(errText(x), true); } }} data-testid="rx-discard"><Trash2 size={15} /><span>Discard draft</span></button>}
       <button type="button" className="ecl-ibtn evs-save" disabled={busy} onClick={approve} data-testid="rx-approve"><Save size={15} /><span>{busy ? 'Approving...' : 'Approve and sign'}</span></button></div>}
   </div>);
 }
@@ -103,13 +112,14 @@ export function InvestigationPanel({ enc, patient, readOnly, notify, onOrder }: 
   };
   return (<>
     <h3>Investigation/Procedure</h3>
+    <p className="evs-sub" style={{ margin: '0 0 8px' }}>Each investigation is sent to the laboratory or radiology queue as soon as it is ordered. The status and the result appear here when the department updates it.</p>
     <datalist id="inv-list">{[...LAB_TESTS, ...RADIOLOGY_TESTS].map((t) => <option key={t} value={t} />)}</datalist>
     {!readOnly && <div className="evs-invform"><label>Investigation/Procedure</label><input list="inv-list" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } }} placeholder="Investigation/Procedure" data-testid="inv-input" />
       <label className="flex items-center gap-1.5"><span>STAT</span><input type="checkbox" checked={stat} onChange={(e) => setStat(e.target.checked)} data-testid="inv-stat" /></label>
       <span className="ml-auto flex items-center gap-3"><button type="button" className="evs-link" onClick={onOrder} data-testid="order-test">Detailed request form</button><IconBtns onAdd={add} onClear={() => { setQ(''); setStat(false); }} addTitle="Order" testId="inv" /></span></div>}
-    <table className="evs-table" data-testid="inv-table"><thead><tr>{['SN', 'Investigation/Procedure', 'Result', 'Status', 'STAT', 'OT Required'].map((h) => <th key={h}>{h}</th>)}</tr></thead>
-      <tbody>{rows.map((o, i) => <tr key={o.id}><td>{i + 1}</td><td>{o.testName}<span className="evs-sub"> · {o.category} · {o.requestNo}</span></td><td>{o.result ? (o.abnormal ? `${o.result} (abnormal)` : o.result) : ''}</td><td>{o.status}</td><td>{o.priority === 'STAT' ? 'Yes' : ''}</td><td>No</td></tr>)}
-        {!rows.length && <tr><td colSpan={6} className="evs-none">No investigation ordered for this visit.</td></tr>}</tbody></table>
+    <table className="evs-table" data-testid="inv-table"><thead><tr>{['SN', 'Investigation/Procedure', 'Result', 'Status', 'STAT', 'OT Required', 'Request'].map((h) => <th key={h}>{h}</th>)}</tr></thead>
+      <tbody>{rows.map((o, i) => <tr key={o.id}><td>{i + 1}</td><td>{o.testName}<span className="evs-sub"> · {o.category} · {o.requestNo}</span></td><td>{o.result ? (o.abnormal ? `${o.result} (abnormal)` : o.result) : ''}</td><td>{o.status}</td><td>{o.priority === 'STAT' ? 'Yes' : ''}</td><td>No</td><td><Link className="evs-link" href={o.category === 'Radiology' ? '/doctor/orders/radiology' : '/doctor/orders/laboratory'} data-testid={`inv-open-${i}`}>{o.category === 'Radiology' ? 'Radiology queue' : 'Lab queue'}</Link></td></tr>)}
+        {!rows.length && <tr><td colSpan={7} className="evs-none">No investigation ordered for this visit.</td></tr>}</tbody></table>
   </>);
 }
 

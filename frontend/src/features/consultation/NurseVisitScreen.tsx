@@ -8,7 +8,7 @@ import { useAuthStore } from '@/lib/store';
 import { useDb, type Row } from '@/data/db';
 import { ageOf, dateTimeOf, fullName, patientOf, staffName } from '@/data/receptionActions';
 import { acknowledgeVisit, saveNurseVitals } from '@/data/consultation';
-import { Allergies, Meds, Vitals } from '@/features/consultation/PatientVisitScreen';
+import { Allergies, Diagnosis, Meds, Vitals } from '@/features/consultation/PatientVisitScreen';
 import MedicalRecords, { Immunizations, REC_MENU, type RecSection } from '@/features/consultation/MedicalRecords';
 
 type Tab = 'records' | 'history' | 'vitals' | 'meds' | 'rx';
@@ -47,7 +47,7 @@ export default function NurseVisitScreen({ id }: { id: string }) {
       <div className="evs-panel" style={{ padding: '10px 16px 18px' }} data-testid={`npanel-${tab}`}>
         {tab === 'vitals' && sub === 'vital' && <Vitals {...p} save={(v, by) => { saveNurseVitals(appt.id, v, by); }} />}
         {tab === 'vitals' && sub === 'allergy' && <><Sec k="allergies" label="Allergies"><Allergies {...p} /></Sec><Sec k="immunizations" label="Immunizations"><Immunizations patient={patient} readOnly={readOnly} notify={notify} /></Sec></>}
-        {tab === 'records' && <div className="evs-body" style={{ padding: 0 }}><nav className="evs-menu" data-testid="records-menu">{REC_MENU.map(([k, l]) => <button key={k} type="button" className={rsec === k ? 'on' : ''} onClick={() => setRsec(k)} data-testid={`rec-${k}`}>{l}</button>)}</nav><section className="evs-panel"><MedicalRecords section={rsec} patient={patient} readOnly={readOnly} notify={notify} allergies={<Allergies {...p} />} meds={<Meds {...p} />} /></section></div>}
+        {tab === 'records' && <div className="evs-body" style={{ padding: 0 }}><nav className="evs-menu" data-testid="records-menu">{REC_MENU.map(([k, l]) => <button key={k} type="button" className={rsec === k ? 'on' : ''} onClick={() => setRsec(k)} data-testid={`rec-${k}`}>{l}</button>)}</nav><section className="evs-panel"><MedicalRecords section={rsec} patient={patient} readOnly={readOnly} notify={notify} allergies={<Allergies {...p} />} meds={<Meds {...p} />} diagnosis={<Diagnosis {...p} enc={db.encounters.find((e) => e.appointmentId === appt.id) || pseudo} />} /></section></div>}
         {tab === 'history' && <MedicalRecords section="visits" patient={patient} readOnly notify={notify} allergies={null} meds={null} />}
         {tab === 'meds' && <Meds {...p} />}
         {tab === 'rx' && (<><h3>Prescription Medicine</h3><div style={{ overflowX: 'auto' }}><table className="evs-table" data-testid="nrx-table"><thead><tr>{['SN', 'Rx No.', 'Date', 'Medicine', 'Dosage', 'Frequency', 'Days', 'Qty', 'Doctor'].map((h) => <th key={h}>{h}</th>)}</tr></thead>

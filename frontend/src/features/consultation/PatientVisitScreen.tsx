@@ -5,12 +5,13 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Plus, Save, Trash2, Eraser, UserRound } from 'lucide-react';
 import { useAuthStore } from '@/lib/store';
-import { useDb, DbError, type Row } from '@/data/db';
+import { useDb, update, DbError, type Row } from '@/data/db';
 import { ageOf, dateTimeOf, doctorsOf, fullName, patientOf, staffName } from '@/data/receptionActions';
 import { todayStr } from '@/data/slots';
+import { FREQUENCIES } from '@/data/clinical';
 import {
   ATTENDANCE, AVPU, isNurseUser, MOBILITY, NURSE_FORMS, triageScore, addAllergy, blankDx, completeConsultation, encounterOf, isActive, latestVitals, medKey, prescriptionOfEncounter, removeAllergy,
-  saveComplaint, saveDiagnosis, saveExamination, saveNurseAssessment, saveVitals, stopMedication, type Allergy, type Dx,
+  saveComplaint, saveDiagnosis, saveExamination, saveNurseAssessment, saveVitals, stopMedication, addOwnMed, removeOwnMed, FOOD, ROUTES, ICD10, type Allergy, type Dx,
 } from '@/data/consultation';
 import { OrderTestModal } from '@/features/clinical/ClinicalForms';
 import { myDoctorId } from '@/features/doctor/DoctorAppointments';
@@ -75,7 +76,7 @@ export default function PatientVisitScreen({ id }: { id: string }) {
       {tab === 'records' ? (
         <div className="evs-body">
           <nav className="evs-menu" data-testid="records-menu">{REC_MENU.map(([k, l]) => <button key={k} type="button" className={rsec === k ? 'on' : ''} onClick={() => setRsec(k)} data-testid={`rec-${k}`}>{l}</button>)}</nav>
-          <section className="evs-panel" data-testid={`rpanel-${rsec}`}><MedicalRecords section={rsec} patient={patient} readOnly={readOnly} notify={notify} currentEncId={enc.id} allergies={<Allergies {...p} />} meds={<Meds {...p} />} /></section>
+          <section className="evs-panel" data-testid={`rpanel-${rsec}`}><MedicalRecords section={rsec} patient={patient} readOnly={readOnly} notify={notify} currentEncId={enc.id} allergies={<Allergies {...p} />} meds={<Meds {...p} />} diagnosis={<Diagnosis {...p} />} /></section>
         </div>
       ) : (
         <div className="evs-body">
@@ -175,12 +176,26 @@ export function Meds({ patient, readOnly, notify }: P) {
     const start = String(r.approvedAt || r.issuedAt || r.createdAt || '').slice(0, 10) || t; const end = new Date(Date.parse(`${start}T00:00:00`) + (Number(m.duration) || 0) * 86400000).toISOString().slice(0, 10);
     const key = medKey(r.id, i); const isStopped = !!stopped[key]; return { key, m, start, end, current: !isStopped && end >= t };
   })).sort((a, b) => b.start.localeCompare(a.start)), [db.prescriptions, patient.id, stopped, t]);
-  const shown = rows.filter((x) => (show === 'current' ? x.current : !x.current));
+  const own = (p.ownMeds || []).map((o: any) => { const key = `own:${o.id}`; return { key, m: { medicine: o.medicine, strength: '', dosage: o.dosage, frequency: o.frequency, food: o.food, route: o.route }, start: o.start || t, end: o.end || '', current: !stopped[key] && (!o.end || o.end >= t), ownId: o.id as string }; });
+  const all = [...rows.map((r) => ({ ...r, ownId: '' })), ...own].sort((a, b) => b.start.localeCompare(a.start));
+  const shown = all.filter((x) => (show === 'current' ? x.current : !x.current));
+  const blank = () => ({ medicine: '', dosage: '', frequency: '', food: '', route: 'Oral', start: todayStr(), end: '' });
+  const [f, setF] = useState(blank());
+  const add = () => { try { addOwnMed(p.id, f); setF(blank()); notify('Medicine added.'); } catch (e) { notify(errText(e), true); } };
   return (<>
     <div className="flex items-center justify-between"><h3>Current Medication</h3><span className="text-xs flex gap-4"><label><input type="radio" checked={show === 'current'} onChange={() => setShow('current')} data-testid="meds-current" /> Current Medication</label><label><input type="radio" checked={show === 'previous'} onChange={() => setShow('previous')} data-testid="meds-previous" /> Previous Medication</label></span></div>
-    <div style={{ overflowX: 'auto' }}><table className="evs-table" data-testid="meds-table"><thead><tr>{['Medicine', 'Dosage', 'Frequency', 'Food Relation', 'Route', 'Prescribe Date', 'End Date', 'Stop'].map((h) => <th key={h}>{h}</th>)}</tr></thead>
-      <tbody>{shown.map(({ key, m, start, end, current }) => <tr key={key}><td>{m.medicine}{m.strength ? ` ${m.strength}` : ''}</td><td>{m.dosage}</td><td>{m.frequency}</td><td>{m.food}</td><td>{m.route}</td><td>{dmy(start)}</td><td>{dmy(end)}</td>
-        <td>{current && !readOnly && <button type="button" className="evs-stop" title="Stop this medicine" onClick={() => { try { stopMedication(patient.id, key); notify(`${m.medicine} stopped.`); } catch (e) { notify(errText(e), true); } }} data-testid={`stop-${key}`} />}</td></tr>)}
+    {!readOnly && <div className="evs-grid3" style={{ marginTop: 8 }} data-testid="meds-form">
+      <Row2 label="Medicine"><input value={f.medicine} onChange={(e) => setF({ ...f, medicine: e.target.value })} placeholder="e.g. Metformin 500 mg" data-testid="med-name" /></Row2>
+      <Row2 label="Dosage"><input value={f.dosage} onChange={(e) => setF({ ...f, dosage: e.target.value })} placeholder="e.g. 1 tablet" data-testid="med-dosage" /></Row2>
+      <Row2 label="Frequency"><select value={f.frequency} onChange={(e) => setF({ ...f, frequency: e.target.value })} data-testid="med-frequency"><option value="">Select</option>{FREQUENCIES.map((x) => <option key={x}>{x}</option>)}</select></Row2>
+      <Row2 label="Food Relation"><select value={f.food} onChange={(e) => setF({ ...f, food: e.target.value })} data-testid="med-food">{FOOD.map((x) => <option key={x} value={x}>{x || 'Select'}</option>)}</select></Row2>
+      <Row2 label="Route"><select value={f.route} onChange={(e) => setF({ ...f, route: e.target.value })} data-testid="med-route">{ROUTES.map((x) => <option key={x}>{x}</option>)}</select></Row2>
+      <Row2 label="Start Date"><input type="date" max={todayStr()} value={f.start} onChange={(e) => setF({ ...f, start: e.target.value })} data-testid="med-start" /></Row2>
+      <Row2 label="End Date"><input type="date" min={f.start} value={f.end} onChange={(e) => setF({ ...f, end: e.target.value })} data-testid="med-end" /></Row2><span />
+      <div className="flex gap-2 justify-end"><button type="button" className="ecl-ibtn" style={{ width: 40 }} onClick={add} title="Add medicine" data-testid="med-add"><Plus size={17} /></button><button type="button" className="ecl-ibtn" style={{ width: 40 }} onClick={() => setF(blank())} title="Clear" data-testid="med-clear"><Eraser size={17} /></button></div></div>}
+    <div style={{ overflowX: 'auto', marginTop: 8 }}><table className="evs-table" data-testid="meds-table"><thead><tr>{['Medicine', 'Dosage', 'Frequency', 'Food Relation', 'Route', 'Prescribe Date', 'End Date', 'Stop'].map((h) => <th key={h}>{h}</th>)}</tr></thead>
+      <tbody>{shown.map(({ key, m, start, end, current, ownId }) => <tr key={key}><td>{m.medicine}{m.strength ? ` ${m.strength}` : ''}</td><td>{m.dosage}</td><td>{m.frequency}</td><td>{m.food}</td><td>{m.route}</td><td>{dmy(start)}</td><td>{end ? dmy(end) : ''}</td>
+        <td>{current && !readOnly && <button type="button" className="evs-stop" title="Stop this medicine" onClick={() => { try { stopMedication(patient.id, key); notify(`${m.medicine} stopped.`); } catch (e) { notify(errText(e), true); } }} data-testid={`stop-${key}`} />}{ownId && !readOnly && <button type="button" title="Delete this entry" style={{ marginLeft: 6 }} onClick={() => { try { removeOwnMed(patient.id, ownId); notify('Medicine removed.'); } catch (e) { notify(errText(e), true); } }} data-testid={`med-del-${ownId}`}><Trash2 size={14} color="#d32f2f" /></button>}</td></tr>)}
         {!shown.length && <tr><td colSpan={8} className="evs-none">{show === 'current' ? 'No current medication.' : 'No previous medication.'}</td></tr>}</tbody></table></div>
   </>);
 }
@@ -190,13 +205,14 @@ function Complaint({ enc, readOnly, notify }: P) {
   const db = useDb(); const appt = db.appointments.find((a) => a.id === enc.appointmentId);
   const [text, setText] = useState(enc.chiefComplaint || ''); const [q, setQ] = useState('');
   const add = () => { const v = q.trim(); if (!v) return; setText((t) => (t ? `${t}, ${v}` : v)); setQ(''); };
-  const save = () => { try { saveComplaint(enc.id, text); notify('Presenting complaint saved.'); } catch (e) { notify(errText(e), true); } };
+  const [initial, setInitial] = useState(appt?.reason || '');
+  const save = () => { try { saveComplaint(enc.id, text); if (appt && initial.trim() !== String(appt.reason || '')) update('appointments', appt.id, { reason: initial.trim() }); notify('Presenting complaint saved.'); } catch (e) { notify(errText(e), true); } };
   return (<>
     <h3>Presenting Complaint {!readOnly && <SaveBtn onClick={save} testId="complaint-save" />}</h3>
     <datalist id="complaint-list">{COMPLAINTS.map((c) => <option key={c} value={c} />)}</datalist>
     {!readOnly && <div className="flex gap-2" style={{ marginBottom: 8 }}><input list="complaint-list" value={q} onChange={(e) => setQ(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } }} placeholder="Search Presenting Complaint" data-testid="complaint-search" /><button type="button" className="ecl-ibtn" style={{ width: 40 }} onClick={add} title="Add" data-testid="complaint-add"><Plus size={17} /></button></div>}
     <textarea rows={7} value={text} onChange={(e) => setText(e.target.value)} disabled={readOnly} placeholder="Presenting Complaint" data-testid="complaint-text" />
-    <h4>Initial Complaint</h4><textarea rows={4} readOnly value={appt?.reason || ''} placeholder="Initial Complaint" className="evs-ro" data-testid="complaint-initial" />
+    <h4>Initial Complaint</h4><textarea rows={4} value={initial} onChange={(e) => setInitial(e.target.value)} disabled={readOnly} placeholder="Initial Complaint" data-testid="complaint-initial" />
   </>);
 }
 
@@ -212,14 +228,14 @@ function History({ enc, readOnly, notify, onGo }: P & { onGo: (s: Section) => vo
 }
 
 // ---------------------------------------------------------------- diagnosis
-function Diagnosis({ enc, readOnly, notify, doctorName }: P) {
+export function Diagnosis({ enc, readOnly, notify, doctorName }: P) {
   const list: (Dx & Record<string, any>)[] = enc.diagnoses || [];
   const blank = () => ({ attendance: 'Emergency/Acute', dxType: 'Provisional', name: '', category: list.length ? 'Secondary' : 'Primary', drg: '', icd10: '', dxStatus: 'New', adverse: '' });
   const [f, setF] = useState(blank());
   useEffect(() => { setF((x) => ({ ...x, category: list.length ? x.category : 'Primary' })); }, [list.length]);
   const toDx = (x: any): Dx & Record<string, any> => ({ ...blankDx(x.category), type: x.category, name: x.name, icd10: x.icd10, status: x.dxType === 'Principal' ? 'Confirmed' : 'Provisional', notes: '', attendance: x.attendance, dxType: x.dxType, drg: x.drg, dxStatus: x.dxStatus, adverse: x.adverse, by: doctorName });
   const persist = (next: Dx[], ok: string) => { try { saveDiagnosis(enc.id, next); notify(ok); return true; } catch (e) { notify(errText(e), true); return false; } };
-  const add = () => { if (!f.name.trim()) return notify('Enter the diagnosis.', true); if (persist([...list, toDx(f)], 'Diagnosis saved.')) setF({ ...blank(), category: 'Secondary' }); };
+  const add = () => { if (!f.name.trim()) return notify('Enter the diagnosis.', true); if (!enc.id) return notify('The diagnosis can be saved once the doctor starts this visit.', true); if (persist([...list, toDx(f)], 'Diagnosis saved.')) setF({ ...blank(), category: 'Secondary' }); };
   const del = (i: number) => persist(list.filter((_, j) => j !== i), 'Diagnosis removed.');
   const sel = (k: string, opts: string[], blankOpt = false) => <select value={(f as any)[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} disabled={readOnly} data-testid={`dx-${k}`}>{blankOpt && <option value="">Select</option>}{opts.map((o) => <option key={o}>{o}</option>)}</select>;
   return (<>
@@ -228,7 +244,7 @@ function Diagnosis({ enc, readOnly, notify, doctorName }: P) {
       <Row2 label="Attendance">{sel('attendance', ATTENDANCE)}</Row2><span />
       <Row2 label="Type">{sel('dxType', ['Provisional', 'Principal'])}</Row2><Row2 label="Category">{sel('category', ['Primary', 'Secondary'])}</Row2>
       <Row2 label="Diagnosis"><input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} data-testid="dx-name" /></Row2><span />
-      <Row2 label="D-GRG Code"><input value={f.drg} onChange={(e) => setF({ ...f, drg: e.target.value })} data-testid="dx-drg" /></Row2><Row2 label="ICD-10"><input value={f.icd10} onChange={(e) => setF({ ...f, icd10: e.target.value })} placeholder="ICD-10" data-testid="dx-icd10" /></Row2>
+      <Row2 label="D-GRG Code"><input value={f.drg} onChange={(e) => setF({ ...f, drg: e.target.value })} data-testid="dx-drg" /></Row2><Row2 label="ICD-10"><input list="icd10-list" value={f.icd10} onChange={(e) => { const v = e.target.value; const hit = ICD10.find(([c]) => c.toLowerCase() === v.trim().toLowerCase()); setF({ ...f, icd10: v, name: f.name.trim() || !hit ? f.name : hit[1] }); }} placeholder="ICD-10, pick or type" data-testid="dx-icd10" /><datalist id="icd10-list">{ICD10.map(([c, n]) => <option key={c} value={c}>{n}</option>)}</datalist></Row2>
       <Row2 label="Status of Diagnosis">{sel('dxStatus', ['New', 'Follow-up', 'Resolved'])}</Row2><Row2 label="Adverse Effect">{sel('adverse', ['None', 'Allergic reaction', 'Drug side effect'], true)}</Row2>
       <div className="flex gap-2 justify-end" style={{ gridColumn: '1 / -1' }}><button type="button" className="ecl-ibtn" style={{ width: 40 }} onClick={add} title="Add diagnosis" data-testid="dx-add"><Plus size={17} /></button><button type="button" className="ecl-ibtn" style={{ width: 40 }} onClick={() => setF(blank())} title="Clear" data-testid="dx-clear"><Eraser size={17} /></button></div></div>}
     <div style={{ overflowX: 'auto' }}><table className="evs-table" data-testid="dx-table"><thead><tr>{['SN', 'Attendance', 'Type', 'Category', 'Diagnosis', 'Visit Type', 'ICD-10', 'D-GRG Code', 'Status Of Diagnosis', 'Adverse Effect', 'User Name', ''].map((h, i) => <th key={i}>{h}</th>)}</tr></thead>

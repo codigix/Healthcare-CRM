@@ -35,7 +35,7 @@ export default function RegisteredPatientSearch({ onClose, onSelect, onBook, inl
   const inp = (k: keyof typeof EMPTY, type = 'text') => <input type={type} value={f[k]} onChange={(e) => setF((x) => ({ ...x, [k]: e.target.value }))} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); search(); } }} data-testid={`rps-${k}`} />;
 
   return (
-    <div className="fixed inset-0 z-[90] flex items-start justify-center bg-black/40 p-4 pt-10 overflow-auto" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose?.(); }} style={inline ? { position: 'static', display: 'block', background: 'none', padding: 0, overflow: 'visible' } : undefined}>
+    <div className="fixed inset-0 z-[97] flex items-start justify-center bg-black/40 p-4 pt-10 overflow-auto" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose?.(); }} style={inline ? { position: 'static', display: 'block', background: 'none', padding: 0, overflow: 'visible' } : undefined}>
       <div role={inline ? undefined : 'dialog'} aria-label="Registered Patient Search" className="ecl ecl-rps" data-testid="rps" style={inline ? { width: '100%', maxWidth: 'none', boxShadow: 'none' } : undefined}>
         <div className="ecl-rps-head"><h2>Registered Patient Search</h2>{!inline && <button type="button" onClick={onClose} className="ecl-rps-close" aria-label="Close" data-testid="rps-close"><X size={14} strokeWidth={3} /></button>}</div>
         <div className="ecl-body" style={{ paddingTop: 14 }}>

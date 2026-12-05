@@ -3,14 +3,14 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { CheckCircle2, ClipboardCheck, Download, Eye, FileText, FlaskConical, Lock, Pill as PillIcon, Plus, Printer, Stethoscope, Trash2 } from 'lucide-react';
+import { CheckCircle2, ClipboardCheck, Download, Eye, FileText, FlaskConical, Lock, Pencil, Pill as PillIcon, Plus, Printer, Stethoscope, Trash2 } from 'lucide-react';
 import { useAuthStore } from '@/lib/store';
 import { useDb, getDb, DbError, type Row } from '@/data/db';
 import { ageOf, dateTimeOf, doctorsOf, fullName, patientOf, staffName, tokenLabel } from '@/data/receptionActions';
 import { todayStr } from '@/data/slots';
 import {
   DX_STATUS, DX_TYPES, FOOD, ROUTES, approvePrescription, blankDx, blankLine, calcQuantity, cancelPrescription, completeConsultation, dispatchApproved, encounterOf, ensureDraft,
-  isActive, latestVitals, newDraft, prescriptionOfEncounter, saveDiagnosis, saveDraft, saveExamination, saveVitals, stockFor, type Dx, type RxLine,
+  isActive, latestVitals, newDraft, reviseApproved, prescriptionOfEncounter, saveDiagnosis, saveDraft, saveExamination, saveVitals, stockFor, type Dx, type RxLine,
 } from '@/data/consultation';
 import { FREQUENCIES } from '@/data/clinical';
 import { buildPrescriptionPdf, downloadPdf, printPdf, viewPdf } from '@/data/prescriptionPdf';
@@ -181,14 +181,14 @@ function DiagnosisStep({ enc, readOnly, onSaved }: { enc: Row; readOnly: boolean
 }
 
 // ================================================================= step 3
-export function PrescriptionStep({ enc, rx, readOnly, wantNew, onOrder, onApproved }: { enc: Row; rx?: Row; readOnly: boolean; wantNew?: boolean; onOrder: () => void; onApproved: (m: string) => void }) {
+export function PrescriptionStep({ enc, rx, readOnly, wantNew, showNew = true, onOrder, onApproved }: { enc: Row; rx?: Row; readOnly: boolean; wantNew?: boolean; showNew?: boolean; onOrder: () => void; onApproved: (m: string) => void }) {
   const db = useDb();
   const created = useRef(false); const asked = useRef(false);
   useEffect(() => { if (!rx && !readOnly && enc.diagnosisSavedAt && !created.current) { created.current = true; try { ensureDraft(enc.id); } catch { /* shown by the empty state below */ } } }, [rx, readOnly, enc.id, enc.diagnosisSavedAt]);
   // Arrived through "Create Prescription": start a fresh draft instead of showing the previous prescription.
   useEffect(() => { if (wantNew && rx && rx.status !== 'Draft' && !readOnly && enc.diagnosisSavedAt && !asked.current) { asked.current = true; try { newDraft(enc.id); } catch { /* the approved view stays */ } } }, [wantNew, rx?.id, rx?.status, readOnly, enc.id, enc.diagnosisSavedAt]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!rx) return <div className={`${card} p-8 text-center text-sm text-gray-500`}>{readOnly ? 'No prescription was written for this consultation.' : 'Preparing the prescription draft...'}</div>;
-  return rx.status === 'Draft' && !readOnly ? <DraftEditor key={rx.id} enc={enc} rx={rx} onOrder={onOrder} onApproved={onApproved} /> : <ApprovedView enc={enc} rx={rx} db={db} readOnly={readOnly} onRetryDone={onApproved} />;
+  return rx.status === 'Draft' && !readOnly ? <DraftEditor key={rx.id} enc={enc} rx={rx} onOrder={onOrder} onApproved={onApproved} /> : <ApprovedView enc={enc} rx={rx} db={db} readOnly={readOnly} showNew={showNew} onRetryDone={onApproved} />;
 }
 
 function DraftEditor({ enc, rx, onOrder, onApproved }: { enc: Row; rx: Row; onOrder: () => void; onApproved: (m: string) => void }) {
@@ -261,7 +261,7 @@ function DraftEditor({ enc, rx, onOrder, onApproved }: { enc: Row; rx: Row; onOr
   );
 }
 
-function ApprovedView({ enc, rx, db, readOnly, onRetryDone }: { enc: Row; rx: Row; db: ReturnType<typeof useDb>; readOnly: boolean; onRetryDone: (m: string) => void }) {
+function ApprovedView({ enc, rx, db, readOnly, showNew = true, onRetryDone }: { enc: Row; rx: Row; db: ReturnType<typeof useDb>; readOnly: boolean; showNew?: boolean; onRetryDone: (m: string) => void }) {
   const [err, setErr] = useState(''); const [reason, setReason] = useState(''); const [cancelling, setCancelling] = useState(false); const [busy, setBusy] = useState(false);
   const retry = async () => { setErr(''); setBusy(true); try { const pdf = await buildPrescriptionPdf(getDb(), getDb().prescriptions.find((r) => r.id === rx.id)!, 'a4'); dispatchApproved(rx.id, { dataUrl: pdf.dataUrl, fileName: pdf.fileName, size: pdf.size }); onRetryDone('PDF generated and the prescription was sent to the pharmacy.'); } catch (x) { setErr(errText(x)); } finally { setBusy(false); } };
   const cancel = () => { setErr(''); try { cancelPrescription(rx.id, reason); setCancelling(false); } catch (x) { setErr(errText(x)); } };
@@ -277,9 +277,10 @@ function ApprovedView({ enc, rx, db, readOnly, onRetryDone }: { enc: Row; rx: Ro
       {err && <p className="text-sm text-red-500 bg-red-500/10 border border-red-500/30 rounded-lg px-3 py-2" role="alert" data-testid="step-error">{err}</p>}
       {rx.status !== 'Cancelled' && !readOnly && (cancelling ? <div className="flex flex-wrap gap-2 items-center"><input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Reason for cancelling" className={`${inputCls} !w-72`} data-testid="cancel-reason" /><button type="button" onClick={cancel} className={btnPrimary} data-testid="cancel-confirm">Confirm cancel</button><button type="button" onClick={() => setCancelling(false)} className={btnGhost}>Keep</button></div>
         : <button type="button" onClick={() => setCancelling(true)} className="text-xs text-red-500 underline" data-testid="cancel-rx">Cancel this prescription</button>)}
-      {rx.status !== 'Cancelled' && !readOnly && <button type="button" onClick={() => { try { newDraft(enc.id); } catch (x) { setErr(errText(x)); } }} className={btnGhost} data-testid="rx-another"><Plus size={15} /> Write another prescription</button>}
-      {rx.status === 'Cancelled' && !readOnly && <p className="text-sm text-gray-500">To prescribe again, open this step once more: a new draft is prepared from the diagnosis.</p>}
-      {rx.status === 'Cancelled' && !readOnly && <button type="button" onClick={() => { try { ensureDraft(enc.id); } catch (x) { setErr(errText(x)); } }} className={btnGhost}>Write a new prescription</button>}
+      {rx.status !== 'Cancelled' && !readOnly && <button type="button" onClick={() => { setErr(''); try { reviseApproved(rx.id); } catch (x) { setErr(errText(x)); } }} className={btnGhost} data-testid="rx-edit"><Pencil size={15} /> Edit this prescription</button>}
+      {showNew && rx.status !== 'Cancelled' && !readOnly && <button type="button" onClick={() => { try { newDraft(enc.id, rx.id); } catch (x) { setErr(errText(x)); } }} className={btnGhost} data-testid="rx-another"><Plus size={15} /> Write another prescription</button>}
+      {showNew && rx.status === 'Cancelled' && !readOnly && <p className="text-sm text-gray-500">To prescribe again, open this step once more: a new draft is prepared from the diagnosis.</p>}
+      {showNew && rx.status === 'Cancelled' && !readOnly && <button type="button" onClick={() => { try { ensureDraft(enc.id); } catch (x) { setErr(errText(x)); } }} className={btnGhost}>Write a new prescription</button>}
     </div>
   );
 }
@@ -300,7 +301,7 @@ export function PharmacyStep({ enc, rx, order }: { enc: Row; rx?: Row; order?: R
       </section>
       <section className={`${card} p-6`} data-testid="pharmacy-status">
         <div className="flex flex-wrap items-center justify-between gap-2 mb-3"><h2 className="text-lg font-semibold text-white">Pharmacy</h2>{order ? <Pill value={STATUS_TONE(order.status)} label={order.status} /> : <span className="text-sm text-gray-500">Not sent yet</span>}</div>
-        {order ? (<><p className="text-sm text-gray-500 mb-3">Sent {dateTimeOf(order.sentAt)}{order.billNo ? ` · Bill ${order.billNo}: Rs. ${order.billAmount}` : ''}. The pharmacy verifies stock and dispenses; the status updates here by itself.</p>
+        {order ? (<><p className="text-sm text-gray-500 mb-3">Sent {dateTimeOf(order.sentAt)}{order.billNo ? ` · Bill ${order.billNo}: Rs. ${order.billAmount}` : ''}. The pharmacy verifies stock and dispenses; the status updates here by itself. <Link href="/prescriptions/all" className="underline" data-testid="open-rx-history">Open prescription history</Link></p>
           <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="text-left">{['Medicine', 'Prescribed', 'Dispensed', 'Status'].map((h) => <th key={h} className="px-3 py-2">{h}</th>)}</tr></thead>
             <tbody>{order.lines.map((l: any, i: number) => <tr key={i} className="border-b border-gray-800"><td className="px-3 py-2 text-white">{l.medicine}</td><td className="px-3 py-2">{l.prescribedQty}</td><td className="px-3 py-2">{l.dispensedQty}</td><td className="px-3 py-2"><Pill value={l.status === 'Dispensed' ? 'Completed' : l.status === 'Unavailable' ? 'Cancelled' : 'Checked-in'} label={l.status === 'Pending' ? 'Waiting' : l.status} />{l.note && <span className="block text-[11px] text-gray-400">{l.note}</span>}</td></tr>)}</tbody></table></div></>) : <p className="text-sm text-gray-500">Once the PDF is generated the prescription goes to the pharmacy automatically.</p>}
       </section>

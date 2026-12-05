@@ -17,13 +17,13 @@ interface P { patient: Row; readOnly: boolean; notify: (m: string, bad?: boolean
 const F = ({ label, children }: { label: string; children: React.ReactNode }) => <label className="evs-f"><span>{label}</span><div>{children}</div></label>;
 
 /** The patient's whole record across visits: the "Medical Records" tab. */
-export default function MedicalRecords({ section, patient, readOnly, notify, allergies, meds, currentEncId }: P & { section: RecSection; allergies: React.ReactNode; meds: React.ReactNode; currentEncId?: string }) {
+export default function MedicalRecords({ section, patient, readOnly, notify, allergies, meds, currentEncId, diagnosis }: P & { section: RecSection; allergies: React.ReactNode; meds: React.ReactNode; currentEncId?: string; diagnosis?: React.ReactNode }) {
   switch (section) {
     case 'allergies': return <>{allergies}</>;
     case 'medications': return <>{meds}</>;
     case 'immunization': return <Immunizations patient={patient} readOnly={readOnly} notify={notify} />;
     case 'health': return <HealthIssues patient={patient} readOnly={readOnly} notify={notify} />;
-    case 'diagnosis': return <DiagnosisHistory patient={patient} />;
+    case 'diagnosis': return diagnosis ? <>{diagnosis}<DiagnosisHistory patient={patient} title="Diagnosis History" /></> : <DiagnosisHistory patient={patient} />;
     case 'tests': return <TestResults patient={patient} />;
     case 'medhist': return <MedHistory patient={patient} readOnly={readOnly} notify={notify} />;
     case 'social': return <Social patient={patient} readOnly={readOnly} notify={notify} />;
@@ -59,9 +59,9 @@ function HealthIssues({ patient, readOnly, notify }: P) {
 const encsOf = (db: ReturnType<typeof useDb>, patientId: string) => db.encounters.filter((e) => e.patientId === patientId).sort((a, b) => String(b.startedAt).localeCompare(String(a.startedAt)));
 const apptNo = (db: ReturnType<typeof useDb>, e: Row) => { const a = db.appointments.find((x) => x.id === e.appointmentId); return a?.visitNo || e.encounterNo; };
 
-function DiagnosisHistory({ patient }: { patient: Row }) {
+function DiagnosisHistory({ patient, title = 'Diagnosis' }: { patient: Row; title?: string }) {
   const db = useDb(); const rows = encsOf(db, patient.id).flatMap((e) => (e.diagnoses || []).map((d: any, i: number) => ({ e, d, i })));
-  return (<><h3>Diagnosis</h3><table className="evs-table" data-testid="dh-table"><thead><tr>{['SN', 'Visit No.', 'Visit Date', 'Diagnosis', 'ICD-10', 'Type', 'Category', 'Doctor'].map((h) => <th key={h}>{h}</th>)}</tr></thead>
+  return (<><h3 style={title !== 'Diagnosis' ? { marginTop: 16 } : undefined}>{title}</h3><table className="evs-table" data-testid="dh-table"><thead><tr>{['SN', 'Visit No.', 'Visit Date', 'Diagnosis', 'ICD-10', 'Type', 'Category', 'Doctor'].map((h) => <th key={h}>{h}</th>)}</tr></thead>
     <tbody>{rows.map(({ e, d, i }, n) => <tr key={`${e.id}-${i}`}><td>{n + 1}</td><td>{apptNo(db, e)}</td><td>{dmy(e.startedAt)}</td><td>{d.name}</td><td>{d.icd10}</td><td>{d.dxType || d.status}</td><td>{d.type}</td><td>{staffName(db, e.doctorId)}</td></tr>)}{!rows.length && <tr><td colSpan={8} className="evs-none">No diagnosis recorded yet.</td></tr>}</tbody></table></>);
 }
 

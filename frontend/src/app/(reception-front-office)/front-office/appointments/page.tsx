@@ -1,70 +1,17 @@
 "use client";
 
 import React, { Suspense, useEffect, useMemo, useState } from 'react';
-import { useSearchParams } from 'next/navigation';
-import { CalendarCheck, Ticket } from 'lucide-react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { CalendarCheck, Search } from 'lucide-react';
 import Modal from '@/components/UI/Modal';
 import { useDb, DbError, type Row } from '@/data/db';
-import { bookAppointment, cancelAppointment, checkIn, deptName, fullName, markNoShow, patientOf, rescheduleAppointment, staffName, tokenLabel } from '@/data/receptionActions';
-import { addDays, FREED, todayStr } from '@/data/slots';
-import { VISIT_TYPES, BOOKING_SOURCES } from '@/data/lists';
+import { cancelAppointment, checkIn, deptName, fullName, markNoShow, patientOf, rescheduleAppointment, staffName, tokenLabel } from '@/data/receptionActions';
+import { FREED, todayStr } from '@/data/slots';
 import { fmtDate } from '@/data/actions';
-import { PageHeader, Panel, Tabs, useMounted } from '@/features/admin/ui';
+import { PageHeader, Panel, useMounted } from '@/features/admin/ui';
+import OutPatientVisitDialog from '@/features/reception/OutPatientVisitDialog';
+import RegisteredPatientSearch from '@/features/reception/RegisteredPatientSearch';
 import { Alert, Field, PatientSearchBox, Pill, SearchSelect, SlotPicker, SmallBtn, Table, Td, TokenSlip, Tr, btnGhost, btnPrimary, doctorOptions, errMsg, inputCls } from '@/features/reception/parts';
-
-function BookingForm({ patientId, onBooked }: { patientId: string; onBooked: (a: Row) => void }) {
-  const db = useDb();
-  const params = useSearchParams();
-  const [patient, setPatient] = useState<Row | null>(null);
-  const [dept, setDept] = useState(''); const [doctor, setDoctor] = useState(''); const [date, setDate] = useState(todayStr()); const [time, setTime] = useState('');
-  const [visit, setVisit] = useState('New'); const [source, setSource] = useState('Counter'); const [reason, setReason] = useState(''); const [err, setErr] = useState('');
-  useEffect(() => { if (patientId) { const p = patientOf(db, patientId); if (p) setPatient(p); } }, [patientId]); // eslint-disable-line react-hooks/exhaustive-deps
-  useEffect(() => { const d = params.get('doctor'); if (d) { const doc = db.staff.find((s) => s.id === d); if (doc) { setDept(doc.departmentId); setDoctor(doc.id); } } const v = params.get('type'); if (v) setVisit(v); }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  const doctors = doctorOptions(db, dept);
-  const deptList = db.departments.filter((d) => doctorOptions(db, d.id).length);
-
-  const submit = (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!patient) return setErr('Choose the patient. Search by name, UHID or mobile number.');
-    if (!doctor) return setErr('Choose a doctor');
-    if (!date) return setErr('Choose a date');
-    if (!time) return setErr('Choose a time slot');
-    try {
-      const a = bookAppointment({ patientId: patient.id, doctorId: doctor, date, time, visitType: visit, source, reason });
-      setErr(''); setTime(''); setReason(''); onBooked(a);
-    } catch (x) { setErr(errMsg(x)); }
-  };
-
-  return (
-    <form onSubmit={submit} noValidate className="space-y-6" data-testid="booking-form">
-      <Panel title="1. Patient">
-        <PatientSearchBox value={patient} onChange={setPatient} />
-        {patient && patient.status === 'Inactive' && <div className="mt-3"><Alert kind="warn">This patient is marked Inactive. Make the patient Active before booking.</Alert></div>}
-      </Panel>
-      <Panel title="2. Department and doctor">
-        <div className="grid grid-cols-2 gap-4">
-          <Field label="Department" help="Optional. Leave on All departments to search every doctor."><SearchSelect value={dept} onChange={(v) => { setDept(v); setDoctor(''); setTime(''); }} allLabel="All departments" testId="dept" options={deptList.map((d) => ({ value: d.id, label: d.name }))} /></Field>
-          <Field label="Doctor" required help={`${doctors.length} doctor${doctors.length === 1 ? '' : 's'} available${dept ? ' in this department' : ''}. Type a name to search.`}><SearchSelect value={doctor} onChange={(v) => { setDoctor(v); setTime(''); const d = db.staff.find((s) => s.id === v); if (d && !dept) setDept(d.departmentId); }} placeholder="Select doctor" testId="doctor" options={doctors.map((d) => ({ value: d.id, label: `${d.name} - ${deptName(db, d.departmentId)}${Number(d.consultationFee) ? ` (Rs. ${d.consultationFee})` : ''}` }))} /></Field>
-        </div>
-      </Panel>
-      <Panel title="3. Date and time">
-        <div className="space-y-4">
-          <Field label="Date" required half={false}><input type="date" min={todayStr()} value={date} onChange={(e) => { setDate(e.target.value); setTime(''); }} className={`${inputCls} !w-auto`} data-testid="date" /></Field>
-          <SlotPicker doctorId={doctor} date={date} value={time} onChange={setTime} onJump={(d) => { setDate(d); setTime(''); }} />
-        </div>
-      </Panel>
-      <Panel title="4. Visit">
-        <div className="grid grid-cols-2 gap-4">
-          <Field label="Visit type"><select value={visit} onChange={(e) => setVisit(e.target.value)} className={inputCls}>{VISIT_TYPES.filter((v) => v !== 'Walk-in' && v !== 'Emergency').map((v) => <option key={v}>{v}</option>)}</select></Field>
-          <Field label="Booked through"><select value={source} onChange={(e) => setSource(e.target.value)} className={inputCls}>{BOOKING_SOURCES.filter((s) => s !== 'Walk-in').map((s) => <option key={s}>{s}</option>)}</select></Field>
-          <Field label="Reason for visit" half={false}><input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="e.g. Fever for 3 days" className={inputCls} /></Field>
-        </div>
-      </Panel>
-      {err && <Alert kind="err">{err}</Alert>}
-      <div className="flex justify-end"><button type="submit" className={btnPrimary} data-testid="book-submit"><Ticket size={16} /> Book appointment and generate token</button></div>
-    </form>
-  );
-}
 
 function AppointmentList({ onSlip }: { onSlip: (a: Row) => void }) {
   const db = useDb();
@@ -130,26 +77,33 @@ function AppointmentList({ onSlip }: { onSlip: (a: Row) => void }) {
 }
 
 function Inner() {
-  const db = useDb();
   const mounted = useMounted();
   const params = useSearchParams();
+  const router = useRouter();
+  const db = useDb();
   const [slip, setSlip] = useState<Row | null>(null);
-  const [tab, setTab] = useState(0);
-  const [formKey, setFormKey] = useState(0);
+  const [searching, setSearching] = useState(false);
+  const [visitFor, setVisitFor] = useState<Row | null>(null); const [visitOpen, setVisitOpen] = useState(false);
+  const [handled, setHandled] = useState(false);
+  const wanted = params.get('patient') || '';
+  // A link from the registration, profile or follow-up screens opens the Out-Patient Visit dialog for that patient.
+  useEffect(() => { if (handled || !mounted || !wanted) return; const p = patientOf(db, wanted); if (p) { setVisitFor(p); setVisitOpen(true); } setHandled(true); }, [handled, mounted, wanted, db]);
   if (!mounted) return <div className="py-16 text-center text-sm text-gray-400">Loading...</div>;
-  const onBooked = (a: Row) => setSlip(a);
+  const closeVisit = () => { setVisitOpen(false); setVisitFor(null); if (wanted) router.replace('/front-office/appointments'); };
   const slipActions = slip && slip.status === 'Booked' && slip.date === todayStr() ? (
-    <button type="button" className={btnGhost} data-testid="send-to-opd" onClick={() => { try { checkIn(slip.id); setSlip(null); setFormKey((k) => k + 1); } catch { /* shown in the list */ } }}>Patient is here: send to OPD</button>
+    <button type="button" className={btnGhost} data-testid="send-to-opd" onClick={() => { try { checkIn(slip.id); setSlip(null); } catch { /* shown in the list */ } }}>Patient is here: send to OPD</button>
   ) : null;
-  void tab; void setTab; void db; void addDays;
   return (
     <div className="space-y-4">
-      <PageHeader icon={CalendarCheck} step="Step 7 · Book appointment" title="Appointment Booking" description="Book a slot with a doctor. The token is generated automatically, and a booking cannot clash with another patient or the doctor's leave." />
-      <Tabs tabs={[
-        { id: 'book', label: 'Book appointment', node: <BookingForm key={formKey} patientId={params.get('patient') || ''} onBooked={onBooked} /> },
-        { id: 'list', label: 'All appointments', node: <AppointmentList onSlip={setSlip} /> },
-      ]} />
-      <TokenSlip appt={slip} onClose={() => { setSlip(null); setFormKey((k) => k + 1); }} actions={slipActions} />
+      <PageHeader icon={CalendarCheck} step="Step 7 · Appointments" title="Appointment Booking" description="Add a visit with the Out-Patient Visit button. This list shows all the visits and appointments, with check-in, reschedule and cancel." />
+      <div className="flex flex-wrap gap-3">
+        <button type="button" className={btnPrimary} onClick={() => setVisitOpen(true)} data-testid="book-new"><CalendarCheck size={16} /> Out-Patient Visit</button>
+        <button type="button" className={btnGhost} onClick={() => setSearching(true)} data-testid="patient-search-open"><Search size={16} /> Registered Patient Search</button>
+      </div>
+      <AppointmentList onSlip={setSlip} />
+      <TokenSlip appt={slip} onClose={() => setSlip(null)} actions={slipActions} />
+      {searching && <RegisteredPatientSearch onClose={() => setSearching(false)} onSelect={(p) => { setSearching(false); setVisitFor(p); setVisitOpen(true); }} />}
+      {visitOpen && <OutPatientVisitDialog key={visitFor?.id || 'none'} patient={visitFor} onSearch={() => setSearching(true)} onClose={closeVisit} initialDoctor={params.get('doctor') || ''} initialType={params.get('type') || 'New'} />}
     </div>
   );
 }

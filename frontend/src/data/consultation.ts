@@ -1,6 +1,6 @@
 // The connected doctor consultation: one Encounter ID ties together examination, diagnosis, prescription, PDF, pharmacy and the patient record.
 // Frontend-only: every step is saved in the browser JSON. Nothing here approves or prescribes on the doctor's behalf.
-import { create, update, transaction, getDb, DbError, type Db, type Row } from './db';
+import { create, update, remove, transaction, getDb, DbError, type Db, type Row } from './db';
 import { bookAppointment, callPatient, checkIn, completeVisit, fullName } from './receptionActions';
 import { todayStr } from './slots';
 
@@ -157,14 +157,15 @@ export function saveExamination(encId: string, x: ExamInput): Row {
 }
 
 // ---------------------------------------------------------------- step 3: diagnosis
+export const ICD10: [string, string][] = [['J06.9', 'Acute Upper Respiratory Infection'], ['J02.9', 'Acute Pharyngitis'], ['J03.9', 'Acute Tonsillitis'], ['J20.9', 'Acute Bronchitis'], ['J18.9', 'Pneumonia'], ['J45.9', 'Asthma'], ['A09', 'Gastroenteritis / Diarrhoea'], ['K29.7', 'Gastritis'], ['K30', 'Dyspepsia'], ['R50.9', 'Fever'], ['R51', 'Headache'], ['M54.5', 'Low Back Pain'], ['I10', 'Essential Hypertension'], ['E11.9', 'Type 2 Diabetes Mellitus'], ['E78.5', 'Hyperlipidaemia'], ['N39.0', 'Urinary Tract Infection'], ['L30.9', 'Dermatitis'], ['B34.9', 'Viral Infection'], ['A90', 'Dengue Fever'], ['B50.9', 'Malaria'], ['D64.9', 'Anaemia'], ['G43.9', 'Migraine'], ['H10.9', 'Conjunctivitis'], ['M25.5', 'Joint Pain'], ['R10.4', 'Abdominal Pain']];
 export interface Dx { type: string; name: string; icd10: string; status: string; notes: string }
 export const blankDx = (type = 'Primary'): Dx => ({ type, name: '', icd10: '', status: 'Provisional', notes: '' });
 export function saveDiagnosis(encId: string, list: Dx[]): Row {
   const db = getDb(); const e = needEnc(db, encId);
   if (!e.examinationSavedAt) throw new DbError('Save the examination first');
-  const rows = list.filter((d) => !blank(d.name) || !blank(d.icd10));
+  const rows = list.filter((d) => !blank(d.name) || !blank(d.icd10)).map((d) => ({ ...d, icd10: String(d.icd10 || '').trim().toUpperCase() }));
   if (!rows.length) throw new DbError('Add at least one diagnosis');
-  rows.forEach((d, i) => { if (blank(d.name)) throw new DbError(`Diagnosis ${i + 1}: enter the diagnosis`); if (!blank(d.icd10) && !/^[A-Za-z]\d{2}(\.\w{1,4})?$/.test(String(d.icd10).trim())) throw new DbError(`Diagnosis ${i + 1}: ICD-10 code should look like J06.9`); });
+  rows.forEach((d, i) => { if (blank(d.name)) throw new DbError(`Diagnosis ${i + 1}: enter the diagnosis`); }); // the ICD-10 code is free text: a code from the list, or any code the doctor types
   if (rows.filter((d) => d.type === 'Primary').length !== 1) throw new DbError('Choose exactly one Primary diagnosis');
   const text = diagnosisText(rows);
   let out: Row | undefined;
@@ -191,18 +192,33 @@ export function ensureDraft(encId: string): Row {
 }
 
 /** Another prescription in the same consultation (for example a second set of medicines). Reuses an open draft instead of piling up blank ones. */
-export function newDraft(encId: string): Row {
+export function newDraft(encId: string, copyFromId?: string): Row {
   const db = getDb(); const e = needEnc(db, encId);
   if (!e.diagnosisSavedAt) throw new DbError('Save the diagnosis first. The prescription is prepared from it.');
   const open = db.prescriptions.find((r) => r.encounterId === e.id && r.status === 'Draft'); if (open) return open;
+  const from = copyFromId ? db.prescriptions.find((r) => r.id === copyFromId) : undefined; // the new draft starts with the medicines of that prescription
+  const copied: RxLine[] = from ? ((from.items || []) as RxLine[]).map((l) => ({ ...l })) : [];
   let out: Row | undefined;
   transaction((tx) => {
-    out = tx.create('prescriptions', { patientId: e.patientId, doctorId: e.doctorId, encounterId: e.id, appointmentId: e.appointmentId, status: 'Draft', diagnosis: diagnosisText(e.diagnoses || []), items: [blankLine()], advice: '', investigationAdvice: '', followUpDate: '', rxNo: '' });
-    tx.update('encounters', e.id, { rxStatus: 'Draft' });
+    out = tx.create('prescriptions', { patientId: e.patientId, doctorId: e.doctorId, encounterId: e.id, appointmentId: e.appointmentId, status: 'Draft', diagnosis: diagnosisText(e.diagnoses || []), items: copied.length ? copied : [blankLine()], advice: from?.advice || '', investigationAdvice: from?.investigationAdvice || '', followUpDate: from?.followUpDate || '', rxNo: '' });
+    tx.update('encounters', e.id, { rxStatus: 'Draft', status: advance(e, 'PRESCRIPTION_DRAFT') });
   });
   return out!;
 }
-export interface DraftInput { items: RxLine[]; advice: string; investigationAdvice: string; followUpDate: string }
+/** Edit an approved prescription: it is cancelled (unless medicines were already dispensed) and a new draft with the same medicines is opened for changes. */
+export function reviseApproved(rxId: string): Row {
+  const rx = getDb().prescriptions.find((r) => r.id === rxId); if (!rx) throw new DbError('This prescription no longer exists');
+  cancelPrescription(rx.id, 'Edited by the doctor: replaced by a new prescription');
+  return newDraft(rx.encounterId, rx.id);
+}
+/** Discard a draft that has not been approved. */
+export function discardDraft(rxId: string): void {
+  const rx = getDb().prescriptions.find((r) => r.id === rxId); if (!rx) throw new DbError('This prescription no longer exists');
+  if (rx.status !== 'Draft') throw new DbError('Only a draft can be discarded');
+  remove('prescriptions', rxId);
+  const db = getDb(); const e = encounterOf(db, rx.encounterId); const left = prescriptionOfEncounter(db, rx.encounterId);
+  if (e) update('encounters', e.id, { rxStatus: left ? left.status : 'None' });
+}export interface DraftInput { items: RxLine[]; advice: string; investigationAdvice: string; followUpDate: string }
 export function saveDraft(rxId: string, x: DraftInput): Row {
   const db = getDb(); const rx = db.prescriptions.find((r) => r.id === rxId); if (!rx) throw new DbError('This prescription no longer exists');
   if (rx.status !== 'Draft') throw new DbError('Only a draft can be edited. This prescription is already ' + String(rx.status).toLowerCase() + '.');
@@ -376,7 +392,7 @@ export function saveNurseAssessment(encId: string, form: string, text: string): 
   return update('encounters', e.id, { nurseAssessments: [...rest, { form, text: text.trim(), savedAt: nowIso() }] });
 }
 export function saveComplaint(encId: string, text: string): Row {
-  const e = needEnc(getDb(), encId); if (blank(text)) throw new DbError('Enter the presenting complaint');
+  const e = needEnc(getDb(), encId); // an empty text clears the complaint
   return update('encounters', e.id, { chiefComplaint: text.trim() });
 }
 export function saveAdvice(encId: string, x: { advice: string; investigationAdvice: string; followUpDate: string; flags?: string[] }): Row {
@@ -399,6 +415,18 @@ export function removeAllergy(patientId: string, id: string): Row {
   return update('patients', p.id, { allergies: (p.allergies || []).filter((x: Allergy) => x.id !== id) });
 }
 export const medKey = (rxId: string, i: number) => `${rxId}:${i}`;
+export interface OwnMed { id: string; medicine: string; dosage: string; frequency: string; food: string; route: string; start: string; end: string }
+/** A medicine the patient already takes (not from a prescription of this hospital). */
+export function addOwnMed(patientId: string, m: Omit<OwnMed, 'id'>): Row {
+  const p = getDb().patients.find((x) => x.id === patientId); if (!p) throw new DbError('Patient not found');
+  if (blank(m.medicine)) throw new DbError('Enter the medicine name');
+  if (m.start && m.end && m.end < m.start) throw new DbError('The end date cannot be before the start date');
+  return update('patients', p.id, { ownMeds: [...(p.ownMeds || []), { ...m, medicine: m.medicine.trim(), id: uid() }] });
+}
+export function removeOwnMed(patientId: string, id: string): Row {
+  const p = getDb().patients.find((x) => x.id === patientId); if (!p) throw new DbError('Patient not found');
+  return update('patients', p.id, { ownMeds: (p.ownMeds || []).filter((x: OwnMed) => x.id !== id) });
+}
 export function stopMedication(patientId: string, key: string): Row {
   const p = getDb().patients.find((x) => x.id === patientId); if (!p) throw new DbError('Patient not found');
   return update('patients', p.id, { stoppedMeds: { ...(p.stoppedMeds || {}), [key]: todayStr() } });
