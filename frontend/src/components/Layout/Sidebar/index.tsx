@@ -1,7 +1,7 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { usePathname } from "next/navigation";
+import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { usePathname, useSearchParams } from "next/navigation";
 import { Menu, SearchX, X } from "lucide-react";
 import { useAuthStore, useUIStore } from "@/lib/store";
 import ModuleTour from "@/components/ModuleTour";
@@ -26,6 +26,13 @@ function resolveDepartment(
     else dept = "Admin";
   }
   return (dept || "Admin").toLowerCase();
+}
+
+/** Reports the query string (e.g. "stage=entry"), so menu items that differ only by it are highlighted correctly. */
+function SearchWatcher({ onChange }: { onChange: (s: string) => void }) {
+  const s = useSearchParams().toString();
+  useEffect(() => { onChange(s); }, [s, onChange]);
+  return null;
 }
 
 /** Returns the item with only the matching sub-items, or null if nothing matches. */
@@ -61,7 +68,8 @@ export default function Sidebar() {
   // Highlight follows the real URL only, so the active item and the address
   // bar can never disagree. A clicked link that is still loading is marked
   // with a spinner (pendingPath) instead of being highlighted early.
-  const currentPath = pathname;
+  const [search, setSearch] = useState("");
+  const currentPath = search ? `${pathname}?${search}` : pathname;
   const q = query.trim().toLowerCase();
   const pendingFor = (item: NavItem): string | null =>
     pendingPath && (item.href === pendingPath || item.subItems?.some((s) => s.href === pendingPath))
@@ -122,11 +130,11 @@ export default function Sidebar() {
       setIsOpen(false);
       // Already on this page: the route will not change, so nothing would
       // ever clear the loading state. Do not start a navigation.
-      if (href === pathname) return;
+      if (href === currentPath) return;
       setPendingPath(href);
       setIsNavigating(true);
     },
-    [setIsNavigating, pathname]
+    [setIsNavigating, currentPath]
   );
 
   const visibleMenu = useMemo(
@@ -144,6 +152,7 @@ export default function Sidebar() {
 
   return (
     <>
+      <Suspense fallback={null}><SearchWatcher onChange={setSearch} /></Suspense>
       <button
         onClick={() => setIsOpen(!isOpen)}
         suppressHydrationWarning

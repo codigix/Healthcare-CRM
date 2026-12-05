@@ -39,7 +39,7 @@ function SidebarNavItem({
 
   const isActive = hasSubItems
     ? currentPath.startsWith(item.href)
-    : currentPath === item.href;
+    : currentPath.split("?")[0] === item.href;
 
   const rowBase =
     "group relative flex w-full items-center gap-3 rounded-lg px-2.5 py-2 text-[13px] transition-colors";

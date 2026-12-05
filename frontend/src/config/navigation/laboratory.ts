@@ -1,4 +1,4 @@
-import { Activity, BarChart3, CheckSquare, Clipboard, ClipboardList, FileText, FlaskConical, LayoutDashboard, Wrench } from "lucide-react";
+import { Activity, BarChart3, CheckSquare, Clipboard, ClipboardList, FileText, FlaskConical, LayoutDashboard, ScanLine, Wrench } from "lucide-react";
 import type { NavItem } from "./types";
 
 // Workflow menu: only the sections this department uses, in the order the work flows.
@@ -9,12 +9,33 @@ export const laboratoryMenu: NavItem[] = [
       href: "/dashboard/laboratory",
     },
     {
-      icon: FlaskConical,
-      label: "Doctor Requests",
-      href: "/diagnostics/requests/laboratory",
+      icon: ClipboardList,
+      label: "Investigation Workflow",
+      href: "/diagnostics/investigation/laboratory",
       subItems: [
-        { label: "Lab Requests", href: "/diagnostics/requests/laboratory" },
-        { label: "Radiology Requests", href: "/diagnostics/requests/radiology" },
+        { label: "Investigation Information", href: "/diagnostics/investigation/laboratory" },
+        { label: "Test Acknowledge", href: "/diagnostics/investigation/laboratory?stage=acknowledge" },
+        { label: "Sample Collection", href: "/diagnostics/investigation/laboratory?stage=sample" },
+        { label: "Dispatch To Lab", href: "/diagnostics/investigation/laboratory?stage=dispatch" },
+        { label: "Result Entry", href: "/diagnostics/investigation/laboratory?stage=entry" },
+        { label: "Lab Finalization", href: "/diagnostics/investigation/laboratory?stage=finalize" },
+        { label: "Report Printing", href: "/diagnostics/investigation/laboratory?stage=print" },
+        { label: "Report Dispatch", href: "/diagnostics/investigation/laboratory?stage=report" },
+      ],
+    },
+    {
+      icon: ScanLine,
+      label: "Radiology Workflow",
+      href: "/diagnostics/investigation/radiology",
+      subItems: [
+        { label: "Radiology Information", href: "/diagnostics/investigation/radiology" },
+        { label: "Order Acknowledgement", href: "/diagnostics/investigation/radiology?stage=acknowledge" },
+        { label: "Imaging / Scan Processing", href: "/diagnostics/investigation/radiology?stage=scan" },
+        { label: "Radiology Report Entry", href: "/diagnostics/investigation/radiology?stage=entry" },
+        { label: "Radiology Verification", href: "/diagnostics/investigation/radiology?stage=verify" },
+        { label: "Radiology Finalization", href: "/diagnostics/investigation/radiology?stage=finalize" },
+        { label: "Report Printing", href: "/diagnostics/investigation/radiology?stage=print" },
+        { label: "Report Dispatch", href: "/diagnostics/investigation/radiology?stage=report" },
       ],
     },
     {
@@ -43,22 +64,8 @@ export const laboratoryMenu: NavItem[] = [
       ],
     },
     {
-      icon: FileText,
-      label: "Laboratory",
-      href: "/diagnostics/laboratory",
-      subItems: [
-        { label: "Test Queue", href: "/diagnostics/laboratory/queue" },
-        { label: "Sample Processing", href: "/diagnostics/laboratory/processing" },
-        { label: "Test Entry", href: "/diagnostics/laboratory/entry" },
-        { label: "Result Verification", href: "/diagnostics/laboratory/verification" },
-        { label: "Result Authorization", href: "/diagnostics/laboratory/authorization" },
-        { label: "Critical Values", href: "/diagnostics/laboratory/critical" },
-        { label: "Laboratory Reports", href: "/diagnostics/laboratory/reports" },
-      ],
-    },
-    {
       icon: Activity,
-      label: "Radiology",
+      label: "Radiology Modalities",
       href: "/diagnostics/radiology",
       subItems: [
         { label: "X-Ray", href: "/diagnostics/radiology/xray" },
@@ -66,9 +73,8 @@ export const laboratoryMenu: NavItem[] = [
         { label: "CT Scan", href: "/diagnostics/radiology/ctscan" },
         { label: "MRI", href: "/diagnostics/radiology/mri" },
         { label: "Mammography", href: "/diagnostics/radiology/mammography" },
-        { label: "DEXA Scan", href: "/diagnostics/radiology/dexa" },
+        { label: "DEXA", href: "/diagnostics/radiology/dexa" },
         { label: "Fluoroscopy", href: "/diagnostics/radiology/fluoroscopy" },
-        { label: "Radiology Reports", href: "/diagnostics/radiology/reports" },
       ],
     },
     {
