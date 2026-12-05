@@ -7,6 +7,7 @@ import { dateTimeOf, patientOf, staffName } from '@/data/receptionActions';
 import { todayStr } from '@/data/slots';
 import { addHealthIssue, addImmunization, removeHealthIssue, removeImmunization, saveMedicalHistory, saveSocialHistory, setHealthIssueStatus, type HealthIssue, type Immunization } from '@/data/consultation';
 import { viewPdf } from '@/data/prescriptionPdf';
+import ReportViewer from '@/features/diagnostics/ReportViewer';
 
 const errText = (e: unknown) => (e instanceof DbError ? e.message : e instanceof Error ? e.message : 'Something went wrong. Please try again.');
 const dmy = (d?: string) => (d ? String(d).slice(0, 10).split('-').reverse().join('/') : '');
@@ -67,8 +68,9 @@ function DiagnosisHistory({ patient, title = 'Diagnosis' }: { patient: Row; titl
 
 function TestResults({ patient }: { patient: Row }) {
   const db = useDb(); const rows = db.diagnosticOrders.filter((o) => o.patientId === patient.id).sort((a, b) => String(b.orderedAt || b.createdAt).localeCompare(String(a.orderedAt || a.createdAt)));
-  return (<><h3>Test Results</h3><table className="evs-table" data-testid="tr-table"><thead><tr>{['Visit Date', 'Request No.', 'Test', 'Category', 'Result', 'Report', 'Status'].map((h) => <th key={h}>{h}</th>)}</tr></thead>
-    <tbody>{rows.map((o) => <tr key={o.id}><td>{dmy(o.orderedAt || o.createdAt)}</td><td>{o.requestNo}</td><td>{o.testName}</td><td>{o.category}</td><td>{o.result ? (o.abnormal ? `${o.result} (abnormal)` : o.result) : ''}</td><td>{o.status === 'Completed' && o.fileData ? <button type="button" className="evs-link" onClick={() => viewPdf(String(o.fileData))} data-testid={`tr-report-${o.id}`}>View report</button> : ''}</td><td>{o.status}</td></tr>)}{!rows.length && <tr><td colSpan={7} className="evs-none">No test ordered for this patient.</td></tr>}</tbody></table></>);
+  const [viewing, setViewing] = useState<Row | null>(null);
+  return (<>{viewing && <ReportViewer dataUrl={String(viewing.fileData)} fileName={String(viewing.fileName || `${viewing.requestNo}-report.pdf`)} title={`${viewing.requestNo} · ${viewing.testName}`} onClose={() => setViewing(null)} />}<h3>Test Results</h3><table className="evs-table" data-testid="tr-table"><thead><tr>{['Visit Date', 'Request No.', 'Test', 'Category', 'Result', 'Report', 'Status'].map((h) => <th key={h}>{h}</th>)}</tr></thead>
+    <tbody>{rows.map((o) => <tr key={o.id}><td>{dmy(o.orderedAt || o.createdAt)}</td><td>{o.requestNo}</td><td>{o.testName}</td><td>{o.category}</td><td>{o.result ? (o.abnormal ? `${o.result} (abnormal)` : o.result) : ''}</td><td>{o.status === 'Completed' && o.fileData ? <button type="button" className="evs-link" onClick={() => setViewing(o)} data-testid={`tr-report-${o.id}`}>View / Download / Print</button> : ''}</td><td>{o.status}</td></tr>)}{!rows.length && <tr><td colSpan={7} className="evs-none">No test ordered for this patient.</td></tr>}</tbody></table></>);
 }
 
 function MedHistory({ patient, readOnly, notify }: P) {

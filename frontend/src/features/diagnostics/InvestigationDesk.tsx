@@ -1,14 +1,16 @@
 "use client";
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Eraser, Minus, Plus, Printer, Save, Search, X } from 'lucide-react';
 import { useAuthStore } from '@/lib/store';
-import { useDb, DbError, type Row } from '@/data/db';
+import { useDb, getDb, DbError, type Row } from '@/data/db';
 import { ageOf, dateTimeOf, doctorsOf, fullName, patientOf, staffName } from '@/data/receptionActions';
-import { SPECIMEN, groupRequests, type Category } from '@/data/diagnostics';
-import { IONISING, METHODS, MODALITIES, applyStep, dispatchReport, finalizeReport, markPrinted, modalityOf, rowsFor, saveResultEntry, stageLabel, stageOf, verifyResult, type ResultRow, type Stage, type StepInfo, type StepKind } from '@/data/labFlow';
-import { viewPdf } from '@/data/prescriptionPdf';
+import { LATERALITY, PREGNANCY, PRIORITIES, SPECIMEN, groupRequests, type Category } from '@/data/diagnostics';
+import { LAB_TESTS, RADIOLOGY_TESTS } from '@/data/clinical';
+import { IONISING, METHODS, MODALITIES, applyStep, createManualRadiologyOrder, createManualLabOrder, LAB_PANELS, sourceOf, dispatchReport, finalizeReport, markPrinted, modalityOf, rowsFor, saveResultEntry, stageLabel, stageOf, verifyResult, type ResultRow, type Stage, type StepInfo, type StepKind } from '@/data/labFlow';
+import { downloadPdf } from '@/data/prescriptionPdf';
+import ReportViewer from './ReportViewer';
 import { useMounted } from '@/features/admin/ui';
 
 const dmy = (iso?: string) => (iso ? String(iso).slice(0, 10).split('-').reverse().join('/') : '');
@@ -37,13 +39,24 @@ export default function InvestigationDesk({ category, stage: preset = '' }: { ca
   const [open, setOpen] = useState<Record<string, boolean>>({}); const [sel, setSel] = useState<Record<string, boolean>>({});
   const [step, setStep] = useState<{ kind: StepKind; ids: string[] } | null>(null);
   const [flash, setFlash] = useState<{ k: 'ok' | 'bad'; t: string } | null>(null); const [dlg, setDlg] = useState<{ id: string; mode: 'entry' | 'verify' } | null>(null); const [busy, setBusy] = useState('');
+  // Every success also pops up as a toast on top of the screen, so it is seen even when a form covers the page.
+  const [toast, setToast] = useState<{ t: string; n: number } | null>(null);
+  const [viewing, setViewing] = useState<Row | null>(null);
+  useEffect(() => { if (flash?.k === 'ok') setToast({ t: flash.t, n: Date.now() }); }, [flash]);
+  useEffect(() => { if (!toast) return; const h = setTimeout(() => setToast(null), 3500); return () => clearTimeout(h); }, [toast]);
   const run = (fn: () => void, ok: string) => { try { fn(); setFlash({ k: 'ok', t: ok }); } catch (e) { setFlash({ k: 'bad', t: msg(e) }); } };
 
   const orders = useMemo(() => db.diagnosticOrders.filter((o) => o.category === category), [db.diagnosticOrders, category]);
   const inRange = (o: Row) => { const d = String(o.orderedAt || o.createdAt || '').slice(0, 10); return (!from || d >= from) && (!to || d <= to); };
   const needle = q.trim().toLowerCase();
   const searchOk = (o: Row) => { if (!needle) return true; const p = patientOf(db, o.patientId); const hay = by2 === 'lab' ? String(o.requestNo) : by2 === 'reg' ? String(p?.uhid) : fullName(p); return hay.toLowerCase().includes(needle); };
-  const base = orders.filter((o) => inRange(o) && searchOk(o));
+  // Which orders to show by who raised them (doctor's request or a manual order made at the desk).
+  const [src, setSrc] = useState<'all' | 'doctor' | 'manual'>('all'); const [newOrder, setNewOrder] = useState(false);
+  const srcOk = (o: Row) => src === 'all' || (src === 'manual') === (sourceOf(o) === 'Manual Order');
+  const base = orders.filter((o) => inRange(o) && searchOk(o) && srcOk(o));
+  const srcCount = (s: 'all' | 'doctor' | 'manual') => orders.filter((o) => o.status !== 'Cancelled' && inRange(o) && searchOk(o) && (s === 'all' || (s === 'manual') === (sourceOf(o) === 'Manual Order'))).length;
+  const cols = 11;
+  const sourceTag = (o: Row) => (sourceOf(o) === 'Manual Order' ? <span style={{ background: '#e8f5e9', color: '#2e7d32', padding: '1px 6px', borderRadius: 3, fontWeight: 600 }}>Manual Order</span> : <span style={{ background: '#e3f2fd', color: '#1565c0', padding: '1px 6px', borderRadius: 3, fontWeight: 600 }}>Doctor Requested</span>);
   const live = base.filter((o) => o.status !== 'Cancelled');
   const inBucket = (o: Row, b: Bucket | 'total' | '') => !b || b === 'total' || (b === 'stat' ? o.priority === 'STAT' && !['Completed', 'Cancelled'].includes(o.status) : BUCKET_OF[stageOf(o)] === b);
   const count = (b: Bucket | 'total') => (b === 'total' ? new Set(live.map((o) => o.patientId)).size : new Set(live.filter((o) => inBucket(o, b)).map((o) => o.patientId)).size);
@@ -62,8 +75,20 @@ export default function InvestigationDesk({ category, stage: preset = '' }: { ca
     const list = picked.filter(STEP_STAGE[kind]); if (!list.length) return setFlash({ k: 'bad', t: `None of the ticked tests is ready for "${STEP_LABEL[kind]}".` });
     setFlash(null); setStep({ kind, ids: list.map((o) => o.id) });
   };
-  const finalize = async (o: Row) => { setBusy(o.id); try { await finalizeReport(o.id, by); setFlash({ k: 'ok', t: `Final report made for ${o.testName}. Press "Dispatch Report" to send it to the doctor's Test Results.` }); } catch (e) { setFlash({ k: 'bad', t: msg(e) }); } finally { setBusy(''); } };
-  const printReport = (o: Row) => { const pdf = o.fileData || o.finalFileData; if (!pdf) return setFlash({ k: 'bad', t: 'There is no PDF for this test. Make the final report first.' }); viewPdf(String(pdf)); try { markPrinted(o.id, by); } catch { /* the PDF is open anyway */ } };
+  /** After a step is saved, the test may leave the tile the user is looking at (e.g. New Order). Move the view to the test's new stage
+   *  and keep its request open, so the next action button is right there. */
+  const follow = (ids: string[]) => {
+    const o = getDb().diagnosticOrders.find((x) => x.id === ids[0]); if (!o) return;
+    setOpen((s) => ({ ...s, [String(o.requestNo)]: true }));
+    if (bucket && bucket !== 'total' && !inBucket(o, bucket)) { const b = BUCKET_OF[stageOf(o)]; setBucket(b || ''); }
+  };
+  const NEXT: Record<StepKind, string> = { ack: rad ? 'Imaging / Scan' : 'Sample Collection', collect: 'Dispatch To Lab', dispatch: 'Start Processing', start: rad ? 'Report Entry' : 'Result Entry' };
+  const finalize = async (o: Row) => { setBusy(o.id); try { await finalizeReport(o.id, by); follow([o.id]); setFlash({ k: 'ok', t: `Final report made for ${o.testName}. Press "Dispatch Report" to send it to the doctor's Test Results.` }); } catch (e) { setFlash({ k: 'bad', t: msg(e) }); } finally { setBusy(''); } };
+  const pdfOf = (o: Row) => String(o.fileData || o.finalFileData || ''); const pdfName = (o: Row) => String(o.fileName || o.finalFileName || `${o.requestNo}-report.pdf`);
+  const noPdf = () => setFlash({ k: 'bad', t: 'There is no PDF for this test. Make the final report first.' });
+  /** Opens the report inside the page (View, Download, Print). */
+  const viewReport = (o: Row) => (pdfOf(o).startsWith('data:') ? setViewing(o) : noPdf());
+  const downloadReport = (o: Row) => (pdfOf(o).startsWith('data:') ? downloadPdf(pdfOf(o), pdfName(o)) : noPdf());
 
   const actions = (o: Row) => {
     const st = stageOf(o); const btn = (label: string, fn: () => void, id: string) => <button key={label} type="button" className="inv-act" onClick={fn} disabled={busy === o.id} data-testid={`${id}-${o.id}`}>{label}</button>;
@@ -75,8 +100,8 @@ export default function InvestigationDesk({ category, stage: preset = '' }: { ca
       case 'In Process': return [btn(rad ? 'Report Entry' : 'Result Entry', () => setDlg({ id: o.id, mode: 'entry' }), 'entry')];
       case 'Result Entered': return [btn(rad ? 'Edit Report' : 'Edit Result', () => setDlg({ id: o.id, mode: 'entry' }), 'entry'), btn('Verify', () => setDlg({ id: o.id, mode: 'verify' }), 'verify')];
       case 'Verified': return [btn('Finalize Report', () => finalize(o), 'final'), btn('View', () => setDlg({ id: o.id, mode: 'verify' }), 'view')];
-      case 'Final Report': return [btn('Print', () => printReport(o), 'print'), btn('Dispatch Report', () => run(() => dispatchReport(o.id, by), `${o.testName}: report dispatched. The doctor can now see the result and the PDF in Test Results.`), 'rdispatch')];
-      case 'Dispatched': return [btn('Print', () => printReport(o), 'print')];
+      case 'Final Report': return [btn('View / Print', () => viewReport(o), 'print'), btn('Download', () => downloadReport(o), 'download'), btn('Dispatch Report', () => run(() => { dispatchReport(o.id, by); follow([o.id]); }, `${o.testName}: report dispatched. The doctor can now see the result and the PDF in Test Results.`), 'rdispatch')];
+      case 'Dispatched': return [btn('View / Print', () => viewReport(o), 'print'), btn('Download', () => downloadReport(o), 'download')];
       default: return [];
     }
   };
@@ -84,6 +109,7 @@ export default function InvestigationDesk({ category, stage: preset = '' }: { ca
   const history = (t: Row) => {
     const j = (...a: unknown[]) => a.map((x) => String(x || '').trim()).filter(Boolean).join(', ');
     const h: { label: string; who: string; at: string; note: string }[] = [];
+    if (t.orderSource === 'Manual') h.push({ label: 'Manual order created', who: t.orderedBy, at: t.orderedAt, note: j(t.externalReferrer && `outside referrer: ${t.externalReferrer}`) });
     if (t.acknowledgedAt) h.push({ label: 'Acknowledged', who: t.acknowledgedBy, at: t.acknowledgedAt, note: j(t.scheduledAt && `scan booked for ${dateTimeOf(t.scheduledAt)}`, t.ackRemarks) });
     if (t.collectedAt) h.push({ label: 'Sample collected', who: t.collectedBy, at: t.collectedAt, note: j(t.sampleId, t.specimen, t.container, t.fastingConfirmed && `fasting: ${t.fastingConfirmed}`, t.collectionRemarks) });
     if (t.dispatchedToLabAt) h.push({ label: 'Sent to lab', who: t.dispatchedToLabBy, at: t.dispatchedToLabAt, note: j(t.dispatchedVia, t.dispatchRemarks) });
@@ -104,15 +130,25 @@ export default function InvestigationDesk({ category, stage: preset = '' }: { ca
     const rs = rowsFor(t).filter((r) => String(r.result).trim());
     return <>{rs.map((r) => <div key={r.name} style={r.abnormal ? { color: '#c62828', fontWeight: 700 } : undefined}>{r.name}: {r.result} {r.unit}</div>)}{(t.status === 'Completed' || t.finalizedAt) && <b>{rs.some((r) => r.abnormal) ? 'Abnormal' : 'Normal'}</b>}</>;
   };
-  const groupStatus = (tests: Row[]) => { const s = tests.map(stageOf); const first = (['New Order', 'Acknowledged', 'Sample Collected', 'At Lab', 'In Process', 'Result Entered', 'Verified', 'Final Report', 'Dispatched'] as Stage[]).find((x) => s.includes(x)); const nm = (x?: Stage) => (rad && x ? RAD_NAME[x] || x : x); return s.every((x) => x === s[0]) ? nm(s[0]) : `Partial: ${nm(first)}`; };
+  const groupStatus = (tests: Row[]) => { const s = tests.map(stageOf); const nm = (x?: Stage) => (rad && x ? RAD_NAME[x] || x : x); if (s.every((x) => x === s[0])) return nm(s[0]);
+    // Studies of one request at different steps: show each step with how many studies are in it, e.g. "Report Entered (1), New Order (1)".
+    const order: Stage[] = ['Dispatched', 'Final Report', 'Verified', 'Result Entered', 'In Process', 'At Lab', 'Sample Collected', 'Acknowledged', 'New Order', 'Cancelled'];
+    return order.filter((x) => s.includes(x)).map((x) => `${nm(x)} (${s.filter((y) => y === x).length})`).join(', '); };
   const tiles = TILES.filter((t) => !(rad && t.lab));
-  const patientRow = (g: ReturnType<typeof groupRequests>[number]) => { const p = patientOf(db, g.patientId); const isOpen = !!open[g.requestNo]; const all = g.tests.every((t) => sel[t.id]);
+  const patientRow = (g: ReturnType<typeof groupRequests>[number]) => { const p = patientOf(db, g.patientId); const isOpen = open[g.requestNo] ?? !!bucket; /* on a stage page (Verification, Report Entry ...) the tests are shown open, so their action buttons are seen at once */ const all = g.tests.every((t) => sel[t.id]);
     return (<React.Fragment key={g.requestNo}>
       <tr data-request={g.requestNo} style={g.priority === 'STAT' ? { background: '#fff1ea' } : undefined}>
         <td style={{ whiteSpace: 'nowrap' }}><button type="button" onClick={() => setOpen((o) => ({ ...o, [g.requestNo]: !isOpen }))} title={isOpen ? 'Hide tests' : 'Show tests'} className="inv-plus" data-testid={`expand-${g.requestNo}`}>{isOpen ? <Minus size={11} /> : <Plus size={11} />}</button> <input type="checkbox" checked={all} onChange={(e) => toggleSel(g, e.target.checked)} data-testid={`pick-${g.requestNo}`} /></td>
+        {rad ? <>
+          <td><b>{g.requestNo}</b></td><td>{String(p?.uhid || '')}</td><td>{p ? <Link href={`/front-office/profile/${p.id}`} className="evd-link">{fullName(p)}</Link> : ''}</td><td>{p ? `${ageOf(p.dob)} / ${String(p.gender || '')}` : ''}</td>
+          <td>{[...new Set(g.tests.map((t) => t.modality || modalityOf(t.testName) || t.testName))].join(', ')}</td>
+          <td>{staffName(db, g.doctorId)}{g.tests[0]?.externalReferrer ? <span className="evs-sub"> · ref. {g.tests[0].externalReferrer}</span> : null}</td>
+          <td>{g.priority === 'Routine' ? 'Routine' : <b style={{ color: '#d84315' }}>{g.priority}</b>}</td><td>{dateTimeOf(g.orderedAt)}</td>
+          <td data-testid={`source-${g.requestNo}`}>{sourceTag(g.tests[0])}</td>
+          <td data-testid={`status-${g.requestNo}`}>{groupStatus(g.tests)}</td></> : <>
         <td><b>{g.requestNo}</b></td><td>{String(p?.uhid || '').replace(/^UHID-0*/, '')}</td><td>{p ? <Link href={`/front-office/profile/${p.id}`} className="evd-link">{fullName(p)}</Link> : ''}</td><td>{p?.payer || 'Cash'}</td><td>{p ? ageOf(p.dob) : ''}</td><td>{String(p?.gender || '')}</td>
-        <td>{dateTimeOf(g.orderedAt)}</td><td>{staffName(db, g.doctorId)}{g.priority !== 'Routine' && <b style={{ color: '#d84315' }}> · {g.priority}</b>}</td><td data-testid={`status-${g.requestNo}`}>{groupStatus(g.tests)}</td></tr>
-      {isOpen && <tr><td colSpan={10} style={{ background: '#f4f8fc', padding: 8 }}>
+        <td>{dateTimeOf(g.orderedAt)}</td><td>{staffName(db, g.doctorId)}{g.tests[0]?.externalReferrer ? <span className="evs-sub"> · ref. {g.tests[0].externalReferrer}</span> : null}{g.priority !== 'Routine' && <b style={{ color: '#d84315' }}> · {g.priority}</b>}</td><td data-testid={`source-${g.requestNo}`}>{sourceTag(g.tests[0])}</td><td data-testid={`status-${g.requestNo}`}>{groupStatus(g.tests)}</td></>}</tr>
+      {isOpen && <tr><td colSpan={cols} style={{ background: '#f4f8fc', padding: 8 }}>
         <table className="evs-table"><thead><tr>{['SN', 'Investigation', rad ? 'Modality' : 'Sample ID', 'Stage', 'Priority', 'Result', 'Action'].map((h) => <th key={h}>{h}</th>)}</tr></thead>
           <tbody>{g.tests.map((t, i) => <React.Fragment key={t.id}><tr data-test={t.id} data-stage={stageOf(t)}><td><input type="checkbox" checked={!!sel[t.id]} onChange={(e) => setSel((s) => ({ ...s, [t.id]: e.target.checked }))} /> {i + 1}</td><td>{t.testName}{rad && t.bodyPart ? <span className="evs-sub"> · {t.bodyPart}</span> : null}</td><td>{rad ? [t.modality || modalityOf(t.testName), t.laterality && t.laterality !== 'Not applicable' ? t.laterality : ''].filter(Boolean).join(' · ') || '-' : t.sampleId || '-'}</td>
             <td data-testid={`stage-${t.id}`}><b>{stageLabel(t)}</b>{t.verifiedBy ? <span className="evs-sub"> · verified by {t.verifiedBy}</span> : null}</td><td>{t.priority}</td><td data-testid={`result-${t.id}`}>{resultCell(t)}</td><td style={{ whiteSpace: 'nowrap' }}>{actions(t)}</td></tr>
@@ -137,18 +173,154 @@ export default function InvestigationDesk({ category, stage: preset = '' }: { ca
           {!rad && <button type="button" className="inv-top" onClick={() => batch('collect')} data-testid="b-collect">Sample Collection</button>}
           {!rad && <button type="button" className="inv-top" onClick={() => batch('dispatch')} data-testid="b-dispatch">Dispatch To Lab</button>}
           <button type="button" className="inv-top" onClick={() => batch('start')} data-testid="b-start">{rad ? 'Imaging / Scan' : 'Start Processing'}</button>
+          {<span className="flex items-center gap-1 ml-auto" role="group" aria-label="Order source" data-testid="src-filter">
+            {([['all', 'All Orders'], ['doctor', 'Doctor Requested'], ['manual', 'Manual Orders']] as const).map(([k, l]) => <button key={k} type="button" className={src === k ? 'inv-top' : 'inv-act'} style={{ height: 30 }} onClick={() => setSrc(k)} aria-pressed={src === k} data-testid={`src-${k}`}>{l} ({srcCount(k)})</button>)}
+            <button type="button" className="inv-top" style={{ background: '#2e7d32', borderColor: '#2e7d32', marginLeft: 8 }} onClick={() => { setFlash(null); setNewOrder(true); }} data-testid={rad ? 'new-rad-order' : 'new-lab-order'}>{rad ? '+ New Radiology Order' : '+ New Lab Order'}</button>
+          </span>}
         </div>
       </div>
+      {toast && <div key={toast.n} role="status" aria-live="polite" data-testid="inv-toast" className="fixed left-1/2 -translate-x-1/2 z-[120] flex items-center gap-3 shadow-lg" style={{ top: 72, background: '#2e7d32', color: '#fff', padding: '10px 16px', borderRadius: 6, fontSize: 13.5, maxWidth: 640 }}>
+        <span style={{ display: 'inline-flex', width: 22, height: 22, borderRadius: 11, background: '#fff', color: '#2e7d32', alignItems: 'center', justifyContent: 'center', fontWeight: 800 }}>✓</span>
+        <span>{toast.t}</span><button type="button" onClick={() => setToast(null)} aria-label="Close message" style={{ marginLeft: 8, opacity: 0.85 }}><X size={14} /></button></div>}
       {flash && <p className={`evs-note ${flash.k}`} role={flash.k === 'bad' ? 'alert' : 'status'} data-testid="inv-flash">{flash.t}</p>}
       <div style={{ overflowX: 'auto', padding: '10px 12px 14px' }}>
         <table className="evs-table evd-table" data-testid="inv-table">
-          <thead><tr>{['Select', rad ? 'Request No.' : 'Lab No.', 'Reg. No.', 'Patient Name', 'Patient Type', 'Age', 'Gender', 'Order Date', 'Order From', 'Status'].map((h) => <th key={h}>{h}</th>)}</tr></thead>
-          <tbody>{groups.map(patientRow)}{!groups.length && <tr><td colSpan={10} className="evs-none">No {rad ? 'radiology' : 'laboratory'} request{bucket ? ' in this stage' : ''}. A doctor&apos;s Investigation order appears here at once.</td></tr>}</tbody>
+          <thead><tr>{(rad ? ['Select', 'Order No.', 'UHID', 'Patient Name', 'Age / Gender', 'Modality', 'Referring Doctor', 'Priority', 'Order Date', 'Order Source', 'Status'] : ['Select', 'Lab No.', 'Reg. No.', 'Patient Name', 'Patient Type', 'Age', 'Gender', 'Order Date', 'Order From', 'Order Source', 'Status']).map((h) => <th key={h}>{h}</th>)}</tr></thead>
+          <tbody>{groups.map(patientRow)}{!groups.length && <tr><td colSpan={cols} className="evs-none">No {rad ? 'radiology' : 'laboratory'} request{bucket ? ' in this stage' : ''}{src !== 'all' ? ` (${src === 'manual' ? 'manual orders' : 'doctor requested'})` : ''}. A doctor&apos;s Investigation order appears here at once.</td></tr>}</tbody>
         </table>
         <p className="evs-sub" style={{ marginTop: 8 }}>Process: new request → acknowledge → {rad ? 'imaging / scan → report entry' : 'sample collection → dispatch to lab → processing → result entry'} → {rad ? 'radiologist' : 'doctor'} verification → final report (signed PDF) → print / dispatch. The doctor receives the report in the patient&apos;s Test Results.</p>
       </div>
-      {step && <StepDialog kind={step.kind} orders={orders.filter((o) => step.ids.includes(o.id))} rad={rad} label={STEP_LABEL[step.kind]} by={by} onClose={() => setStep(null)} onDone={(t) => { setSel({}); setFlash({ k: 'ok', t }); }} />}
-      {dlg && dialogOrder && <ResultDialog order={dialogOrder} mode={dlg.mode} by={by} onClose={() => setDlg(null)} onDone={(t) => { setFlash({ k: 'ok', t }); }} onFinalize={finalize} />}
+      {viewing && <ReportViewer dataUrl={pdfOf(viewing)} fileName={pdfName(viewing)} title={`${viewing.requestNo} · ${viewing.testName} · ${fullName(patientOf(db, viewing.patientId))}`} onClose={() => setViewing(null)} onPrinted={() => { try { markPrinted(viewing.id, by); } catch { /* printing still works */ } }} />}
+      {newOrder && rad && <NewRadiologyOrderDialog by={by} onClose={() => setNewOrder(false)} onDone={(reqNo) => { setNewOrder(false); setBucket(''); setSrc('all'); setOpen((o) => ({ ...o, [reqNo]: true })); setFlash({ k: 'ok', t: `Manual radiology order ${reqNo} created. Next: Order Acknowledgement.` }); }} />}
+      {newOrder && !rad && <NewLabOrderDialog by={by} onClose={() => setNewOrder(false)} onDone={(reqNo) => { setNewOrder(false); setBucket('new'); setSrc('all'); setOpen((o) => ({ ...o, [reqNo]: true })); setFlash({ k: 'ok', t: `Manual lab order ${reqNo} created and shown under New Order. Next: Test Acknowledge.` }); }} />}
+      {step && <StepDialog kind={step.kind} orders={orders.filter((o) => step.ids.includes(o.id))} rad={rad} label={STEP_LABEL[step.kind]} by={by} onClose={() => setStep(null)} onDone={(t) => { const ids = step.ids; setSel({}); follow(ids); setFlash({ k: 'ok', t: `${t} Next: ${NEXT[step.kind]}.` }); }} />}
+      {dlg && dialogOrder && <ResultDialog order={dialogOrder} mode={dlg.mode} by={by} onClose={() => setDlg(null)} onDone={(t) => { follow([dialogOrder.id]); setFlash({ k: 'ok', t }); }} onFinalize={finalize} />}
+    </div>
+  );
+}
+
+/** "+ New Lab Order": the lab desk books tests without a doctor's request (walk-in, outside prescription, health check-up).
+ *  Patient by UHID, tests or panels, specimen (shown from the test), priority, fasting and clinical notes. It gets the next LAB number
+ *  and appears under New Order, then follows the same workflow as a doctor's request. */
+function NewLabOrderDialog({ by, onClose, onDone }: { by: string; onClose: () => void; onDone: (requestNo: string) => void }) {
+  const db = useDb(); const doctors = doctorsOf(db);
+  const [pq, setPq] = useState(''); const [patientId, setPatientId] = useState(''); const [tests, setTests] = useState<string[]>([]);
+  const [f, setF] = useState({ doctorId: '', externalReferrer: '', priority: 'Routine', requestedFor: '', fasting: false, collectionPoint: 'OPD lab', clinicalHistory: '', provisionalDiagnosis: '', notes: '' });
+  const [err, setErr] = useState('');
+  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => setF((x) => ({ ...x, [k]: e.target.value }));
+  const p = db.patients.find((x) => x.id === patientId);
+  const needle = pq.trim().toLowerCase();
+  const matches = needle.length < 2 ? [] : db.patients.filter((x) => x.status !== 'Inactive' && [fullName(x), x.uhid, x.phone, x.mobile].some((v) => String(v || '').toLowerCase().includes(needle))).slice(0, 8);
+  const toggle = (t: string, on: boolean) => setTests((x) => (on ? (x.includes(t) ? x : [...x, t]) : x.filter((y) => y !== t)));
+  const panelOn = (k: string) => LAB_PANELS[k].every((t) => tests.includes(t));
+  const needsFasting = tests.some((t) => SPECIMEN[t]?.fasting);
+  const busyTests = new Set(db.diagnosticOrders.filter((o) => o.patientId === patientId && ['Ordered', 'Sample collected', 'In process'].includes(o.status)).map((o) => String(o.testName)));
+  const save = () => {
+    setErr('');
+    if (!patientId) return setErr('Search the patient by UHID and choose the patient');
+    if (!tests.length) return setErr('Choose at least one test or panel');
+    if (!f.doctorId) return setErr('Choose the referring doctor');
+    try {
+      const made = createManualLabOrder({ patientId, doctorId: f.doctorId, externalReferrer: f.externalReferrer, priority: f.priority, requestedFor: f.requestedFor, tests, fasting: f.fasting || needsFasting, collectionPoint: f.collectionPoint, clinicalHistory: f.clinicalHistory, provisionalDiagnosis: f.provisionalDiagnosis, notes: f.notes }, by);
+      onDone(String(made[0]?.requestNo || ''));
+    } catch (e) { setErr(msg(e)); }
+  };
+  const row = (l: string, node: React.ReactNode) => <label className="evs-f"><span>{l}</span><div>{node}</div></label>;
+  const cls = 'inv-in';
+  return (
+    <div className="fixed inset-0 z-[95] flex items-start justify-center bg-black/40 p-4 pt-10 overflow-auto" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div role="dialog" aria-label="New Lab Order" className="ecl ecl-opv" style={{ width: 960 }} data-testid="lab-order-dialog">
+        <div className="ecl-rps-head"><h2 style={{ fontSize: 14 }}>New Lab Order</h2><button type="button" onClick={onClose} className="ecl-rps-close" aria-label="Close" data-testid="lab-order-close"><X size={14} strokeWidth={3} /></button></div>
+        <div style={{ padding: '10px 14px 16px', fontSize: 12.5 }}>
+          <p className="evs-sub" style={{ marginBottom: 8 }}>A manual order made at the laboratory (walk-in, outside prescription, health check-up). It gets its own LAB number linked to the patient&apos;s UHID, appears under New Order and follows the same steps: acknowledge, sample collection, dispatch to lab, processing, result entry, verification, finalization and report dispatch. After dispatch the report appears in this patient&apos;s Test Results.</p>
+          {err && <p role="alert" data-testid="lab-order-error" style={{ color: '#c62828', fontSize: 12, marginBottom: 6 }}>{err}</p>}
+          <div style={{ marginBottom: 8 }}>
+            {p ? <div className="flex flex-wrap items-center gap-x-5 gap-y-1" style={{ background: '#eef6fd', padding: '6px 10px', border: '1px solid #c9ddf1' }} data-testid="lab-order-patient">
+                <b>{fullName(p)}</b><span>UHID: <b>{p.uhid}</b></span><span>{ageOf(p.dob)} / {String(p.gender || '')}</span>{p.phone || p.mobile ? <span>Phone: {p.phone || p.mobile}</span> : null}{p.bloodGroup ? <span>Blood group: {p.bloodGroup}</span> : null}<span>{p.payer || 'Cash'}</span>
+                <button type="button" className="inv-act ml-auto" onClick={() => { setPatientId(''); setPq(''); setTests([]); }}>Change</button></div>
+              : <div>{row('Patient UHID', <input className={cls} value={pq} onChange={(e) => setPq(e.target.value)} placeholder="Type UHID (e.g. UHID-000016), name or phone" data-testid="lab-order-pq" />)}
+                {matches.length > 0 && <div style={{ border: '1px solid #b9c4d1', background: '#fff', maxHeight: 200, overflow: 'auto' }}>{matches.map((m) => <button key={m.id} type="button" className="block w-full text-left hover:bg-blue-50" style={{ padding: '5px 10px', borderBottom: '1px solid #eef1f4' }} onClick={() => setPatientId(m.id)} data-testid={`lab-order-pick-${m.id}`}><b>{m.uhid}</b> · {fullName(m)} · {ageOf(m.dob)} / {String(m.gender || '')}</button>)}</div>}
+                {needle.length >= 2 && !matches.length && <p className="evs-sub">No registered patient found. Register the patient at the front office first.</p>}</div>}
+          </div>
+          <div style={{ marginBottom: 6 }}><b>Panels</b> <span className="evs-sub">(one tick adds all its tests)</span>
+            <div className="flex flex-wrap gap-x-4 gap-y-1" style={{ marginTop: 3 }} data-testid="lab-order-panels">{Object.keys(LAB_PANELS).map((k) => <label key={k} className="flex items-center gap-1" title={LAB_PANELS[k].join(', ')}><input type="checkbox" checked={panelOn(k)} onChange={(e) => LAB_PANELS[k].forEach((t) => toggle(t, e.target.checked))} data-testid={`lab-panel-${k}`} /> {k}</label>)}</div></div>
+          <div style={{ marginBottom: 8 }}><b>Tests</b> <span className="evs-sub">(specimen shown for each)</span>
+            <div className="grid" style={{ gridTemplateColumns: 'repeat(3,minmax(0,1fr))', gap: '2px 14px', marginTop: 3 }} data-testid="lab-order-tests">{LAB_TESTS.map((t) => <label key={t} className="flex items-center gap-1" style={busyTests.has(t) ? { color: '#9aa3ad' } : undefined} title={busyTests.has(t) ? 'Already ordered for this patient and not finished' : undefined}><input type="checkbox" checked={tests.includes(t)} onChange={(e) => toggle(t, e.target.checked)} data-testid={`lab-test-${t}`} /> {t} <span className="evs-sub">· {SPECIMEN[t]?.specimen || 'As per lab'}{SPECIMEN[t]?.fasting ? ' · fasting' : ''}{busyTests.has(t) ? ' · pending' : ''}</span></label>)}</div></div>
+          {tests.length > 0 && <p className="evs-sub" style={{ marginBottom: 6 }} data-testid="lab-order-summary">Selected {tests.length} test{tests.length === 1 ? '' : 's'}. Specimens: {[...new Set(tests.map((t) => SPECIMEN[t]?.specimen || 'As per lab'))].join(', ')}.{needsFasting ? ' Fasting is needed (8–12 hours).' : ''}</p>}
+          <div className="evs-grid3" style={{ gridTemplateColumns: 'repeat(2,minmax(0,1fr))', gap: '4px 18px' }}>
+            {row('Referring doctor', <select className={cls} value={f.doctorId} onChange={set('doctorId')} data-testid="lab-order-doctor"><option value="">Select</option>{doctors.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select>)}
+            {row('Outside referrer', <input className={cls} value={f.externalReferrer} onChange={set('externalReferrer')} placeholder="Optional: outside doctor or clinic" data-testid="lab-order-external" />)}
+            {row('Priority', <select className={cls} value={f.priority} onChange={set('priority')} data-testid="lab-order-priority">{PRIORITIES.map((x) => <option key={x}>{x}</option>)}</select>)}
+            {row('Collection date', <input className={cls} type="date" value={f.requestedFor} onChange={set('requestedFor')} data-testid="lab-order-date" />)}
+            {row('Fasting', <label className="flex items-center gap-2"><input type="checkbox" checked={f.fasting || needsFasting} disabled={needsFasting} onChange={(e) => setF((x) => ({ ...x, fasting: e.target.checked }))} data-testid="lab-order-fasting" /> {needsFasting ? 'Required by the selected tests' : 'Patient should come fasting'}</label>)}
+            {row('Collection point', <select className={cls} value={f.collectionPoint} onChange={set('collectionPoint')} data-testid="lab-order-point">{['OPD lab', 'Ward', 'Emergency', 'Home collection'].map((x) => <option key={x}>{x}</option>)}</select>)}
+            {row('Clinical history', <textarea className={cls} rows={2} value={f.clinicalHistory} onChange={set('clinicalHistory')} style={{ width: '100%', border: '1px solid #b9c4d1', padding: '4px 8px' }} data-testid="lab-order-history" />)}
+            {row('Provisional diagnosis', <textarea className={cls} rows={2} value={f.provisionalDiagnosis} onChange={set('provisionalDiagnosis')} style={{ width: '100%', border: '1px solid #b9c4d1', padding: '4px 8px' }} data-testid="lab-order-diagnosis" />)}
+          </div>
+          {row('Clinical notes', <input className={cls} value={f.notes} onChange={set('notes')} placeholder="e.g. on anticoagulants, sample after 2 pm" data-testid="lab-order-notes" />)}
+          <div className="flex justify-end gap-2" style={{ marginTop: 10 }}><button type="button" className="inv-act" onClick={onClose}>Cancel</button><button type="button" className="inv-top" onClick={save} data-testid="lab-order-save"><Save size={13} style={{ display: 'inline', marginRight: 4 }} />Create Order</button></div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+/** "+ New Radiology Order": the radiology desk books a study without a doctor's request (walk-in or outside referral).
+ *  The order gets the next RAD number and then follows the same workflow as a doctor's request. */
+function NewRadiologyOrderDialog({ by, onClose, onDone }: { by: string; onClose: () => void; onDone: (requestNo: string) => void }) {
+  const db = useDb(); const doctors = doctorsOf(db);
+  const [pq, setPq] = useState(''); const [patientId, setPatientId] = useState(''); const [tests, setTests] = useState<string[]>([]);
+  const [f, setF] = useState({ doctorId: '', externalReferrer: '', priority: 'Routine', requestedFor: '', bodyPart: '', laterality: 'Not applicable', contrast: 'No', pregnant: '', allergy: '', implants: '', clinicalHistory: '', provisionalDiagnosis: '', notes: '' });
+  const [err, setErr] = useState('');
+  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => setF((x) => ({ ...x, [k]: e.target.value }));
+  const p = db.patients.find((x) => x.id === patientId);
+  const needle = pq.trim().toLowerCase();
+  const matches = needle.length < 2 ? [] : db.patients.filter((x) => x.status !== 'Inactive' && [fullName(x), x.uhid, x.phone, x.mobile].some((v) => String(v || '').toLowerCase().includes(needle))).slice(0, 8);
+  const female = String(p?.gender || '').toLowerCase().startsWith('f');
+  const save = () => {
+    setErr('');
+    if (!patientId) return setErr('Choose the patient');
+    if (!f.doctorId) return setErr('Choose the referring doctor');
+    try {
+      const made = createManualRadiologyOrder({ patientId, doctorId: f.doctorId, externalReferrer: f.externalReferrer, priority: f.priority, requestedFor: f.requestedFor, tests, bodyPart: f.bodyPart, laterality: f.laterality, contrast: f.contrast, pregnant: female ? f.pregnant : 'Not applicable', allergy: f.allergy, implants: f.implants, clinicalHistory: f.clinicalHistory, provisionalDiagnosis: f.provisionalDiagnosis, notes: f.notes }, by);
+      onDone(String(made[0]?.requestNo || ''));
+    } catch (e) { setErr(msg(e)); }
+  };
+  const row = (l: string, node: React.ReactNode) => <label className="evs-f"><span>{l}</span><div>{node}</div></label>;
+  const cls = 'inv-in';
+  return (
+    <div className="fixed inset-0 z-[95] flex items-start justify-center bg-black/40 p-4 pt-10 overflow-auto" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div role="dialog" aria-label="New Radiology Order" className="ecl ecl-opv" style={{ width: 900 }} data-testid="rad-order-dialog">
+        <div className="ecl-rps-head"><h2 style={{ fontSize: 14 }}>New Radiology Order</h2><button type="button" onClick={onClose} className="ecl-rps-close" aria-label="Close" data-testid="rad-order-close"><X size={14} strokeWidth={3} /></button></div>
+        <div style={{ padding: '10px 14px 16px', fontSize: 12.5 }}>
+          <p className="evs-sub" style={{ marginBottom: 8 }}>A manual order made at the radiology desk (walk-in or outside referral). It gets its own RAD number and follows the same steps: acknowledgement, scan, report entry, verification, finalization and dispatch. After dispatch the report appears in this patient&apos;s Test Results.</p>
+          {err && <p role="alert" data-testid="rad-order-error" style={{ color: '#c62828', fontSize: 12, marginBottom: 6 }}>{err}</p>}
+          <div style={{ marginBottom: 8 }}>
+            {p ? <div className="flex items-center gap-3" style={{ background: '#eef6fd', padding: '6px 10px', border: '1px solid #c9ddf1' }} data-testid="rad-order-patient"><b>{fullName(p)}</b><span>{p.uhid}</span><span>{ageOf(p.dob)} / {String(p.gender || '')}</span><button type="button" className="inv-act ml-auto" onClick={() => { setPatientId(''); setPq(''); }}>Change</button></div>
+              : <div style={{ position: 'relative' }}>{row('Patient', <input className={cls} value={pq} onChange={(e) => setPq(e.target.value)} placeholder="Type name, UHID or phone (at least 2 letters)" data-testid="rad-order-pq" />)}
+                {matches.length > 0 && <div style={{ border: '1px solid #b9c4d1', background: '#fff', maxHeight: 200, overflow: 'auto' }}>{matches.map((m) => <button key={m.id} type="button" className="block w-full text-left hover:bg-blue-50" style={{ padding: '5px 10px', borderBottom: '1px solid #eef1f4' }} onClick={() => setPatientId(m.id)} data-testid={`rad-order-pick-${m.id}`}><b>{fullName(m)}</b> · {m.uhid} · {ageOf(m.dob)} / {String(m.gender || '')}</button>)}</div>}
+                {needle.length >= 2 && !matches.length && <p className="evs-sub">No registered patient found. Register the patient at the front office first.</p>}</div>}
+          </div>
+          <div style={{ marginBottom: 8 }}><b>Studies</b> <span className="evs-sub">(tick one or more)</span>
+            <div className="flex flex-wrap gap-x-4 gap-y-1" style={{ marginTop: 4 }} data-testid="rad-order-tests">{RADIOLOGY_TESTS.map((t) => <label key={t} className="flex items-center gap-1"><input type="checkbox" checked={tests.includes(t)} onChange={(e) => setTests((x) => (e.target.checked ? [...x, t] : x.filter((y) => y !== t)))} /> {t}</label>)}</div></div>
+          <div className="evs-grid3" style={{ gridTemplateColumns: 'repeat(2,minmax(0,1fr))', gap: '4px 18px' }}>
+            {row('Referring doctor', <select className={cls} value={f.doctorId} onChange={set('doctorId')} data-testid="rad-order-doctor"><option value="">Select</option>{doctors.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select>)}
+            {row('Outside referrer', <input className={cls} value={f.externalReferrer} onChange={set('externalReferrer')} placeholder="Optional: outside doctor or clinic" data-testid="rad-order-external" />)}
+            {row('Priority', <select className={cls} value={f.priority} onChange={set('priority')} data-testid="rad-order-priority">{PRIORITIES.map((x) => <option key={x}>{x}</option>)}</select>)}
+            {row('Scan date', <input className={cls} type="date" value={f.requestedFor} onChange={set('requestedFor')} data-testid="rad-order-date" />)}
+            {row('Body part / region', <input className={cls} value={f.bodyPart} onChange={set('bodyPart')} placeholder="e.g. Chest, Head, Left knee" data-testid="rad-order-bodypart" />)}
+            {row('Side', <select className={cls} value={f.laterality} onChange={set('laterality')} data-testid="rad-order-side">{LATERALITY.map((x) => <option key={x}>{x}</option>)}</select>)}
+            {row('Contrast needed', <select className={cls} value={f.contrast} onChange={set('contrast')} data-testid="rad-order-contrast"><option>No</option><option>Yes</option></select>)}
+            {female ? row('Pregnancy', <select className={cls} value={f.pregnant} onChange={set('pregnant')} data-testid="rad-order-pregnant"><option value="">Select</option>{PREGNANCY.map((x) => <option key={x}>{x}</option>)}</select>) : <span />}
+            {row('Allergy', <input className={cls} value={f.allergy} onChange={set('allergy')} placeholder="e.g. Contrast allergy, None" data-testid="rad-order-allergy" />)}
+            {row('Implants / metal', <input className={cls} value={f.implants} onChange={set('implants')} placeholder="e.g. Pacemaker, None" data-testid="rad-order-implants" />)}
+            {row('Clinical history', <textarea className={cls} rows={2} value={f.clinicalHistory} onChange={set('clinicalHistory')} style={{ width: '100%', border: '1px solid #b9c4d1', padding: '4px 8px' }} data-testid="rad-order-history" />)}
+            {row('Provisional diagnosis', <textarea className={cls} rows={2} value={f.provisionalDiagnosis} onChange={set('provisionalDiagnosis')} style={{ width: '100%', border: '1px solid #b9c4d1', padding: '4px 8px' }} data-testid="rad-order-diagnosis" />)}
+          </div>
+          {row('Notes', <input className={cls} value={f.notes} onChange={set('notes')} data-testid="rad-order-notes" />)}
+          <div className="flex justify-end gap-2" style={{ marginTop: 10 }}><button type="button" className="inv-act" onClick={onClose}>Cancel</button><button type="button" className="inv-top" onClick={save} data-testid="rad-order-save"><Save size={13} style={{ display: 'inline', marginRight: 4 }} />Create Order</button></div>
+        </div>
+      </div>
     </div>
   );
 }
@@ -220,7 +392,7 @@ function ResultDialog({ order, mode, by, onClose, onDone, onFinalize }: { order:
   const [abn, setAbn] = useState<boolean>(!!order.radAbnormal); const [critical, setCritical] = useState<boolean>(!!order.criticalFinding);
   const set = (i: number, k: keyof ResultRow, v: string) => setRows((r) => r.map((x, j) => (j === i ? { ...x, [k]: v } : x)));
   const flagged = (r: ResultRow) => (readOnly ? r.abnormal : false);
-  const save = () => { setErr(''); try { saveResultEntry(order.id, { rows, doctor, technician: tech, abnormal: abn, critical }, by); onDone(`${order.testName}: ${rad ? 'report' : 'result'} saved. Next: doctor verification.`); onClose(); } catch (e) { setErr(msg(e)); } };
+  const save = () => { setErr(''); try { saveResultEntry(order.id, { rows, doctor, technician: tech, abnormal: abn, critical }, by); onDone(`${order.testName}: ${rad ? 'report' : 'result'} saved successfully. Next: ${rad ? 'radiologist' : 'doctor'} verification.`); onClose(); } catch (e) { setErr(msg(e)); } };
   const verify = () => { setErr(''); try { verifyResult(order.id, doctor); onDone(`${order.testName} verified by ${doctor}. Next: final report.`); onClose(); } catch (e) { setErr(msg(e)); } };
   const final = async () => { setErr(''); await onFinalize(order); onClose(); };
   return (

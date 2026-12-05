@@ -3,7 +3,7 @@
 // -> final report (signed PDF) -> print / dispatch. The doctor sees the result when the final report is made.
 // It sits on top of the existing diagnosticOrders (data/diagnostics.ts) and only adds fields; the existing functions are reused as they are.
 import { update, getDb, DbError, type Db, type Row } from './db';
-import { collectSample, completeOrder, startProcessing } from './diagnostics';
+import { collectSample, completeOrder, createRequest, startProcessing, type RequestInput } from './diagnostics';
 import { ageOf, fullName, staffName } from './receptionActions';
 
 export type Stage = 'New Order' | 'Acknowledged' | 'Sample Collected' | 'At Lab' | 'In Process' | 'Result Entered' | 'Verified' | 'Final Report' | 'Dispatched' | 'Cancelled';
@@ -57,6 +57,27 @@ export function modalityOf(testName: string): string {
 }
 /** Modalities that use ionising radiation: pregnancy must be checked and the dose recorded. */
 export const IONISING = ['X-Ray', 'CT Scan', 'Mammography', 'DEXA', 'Fluoroscopy'];
+/** Who raised the order: a doctor from the consultation, or the radiology desk itself. */
+export const sourceOf = (o: Row): 'Doctor Requested' | 'Manual Order' => (o.orderSource === 'Manual' ? 'Manual Order' : 'Doctor Requested');
+export type ManualOrderInput = Omit<RequestInput, 'category' | 'declared' | 'requestedFor' | 'appointmentId' | 'encounterId'> & { requestedFor?: string; externalReferrer?: string };
+/** A radiology order made at the radiology desk without a doctor's request (walk-in, outside referral).
+ *  It uses the same request numbering and duplicate check as a doctor's request, so it follows the same workflow. */
+export function createManualRadiologyOrder(x: ManualOrderInput, by: string): Row[] { return createManualOrder('Radiology', x, by); }
+/** Laboratory version: the same, with the lab's LAB-yyyy-nnnn numbering, specimen and fasting rules from createRequest. */
+export function createManualLabOrder(x: ManualOrderInput, by: string): Row[] { return createManualOrder('Laboratory', x, by); }
+function createManualOrder(category: 'Laboratory' | 'Radiology', x: ManualOrderInput, by: string): Row[] {
+  if (!String(by || '').trim()) throw new DbError('Your login has no name; sign in again');
+  const made = createRequest({ ...x, category, declared: true, requestedFor: x.requestedFor || '' });
+  return made.map((o) => update('diagnosticOrders', o.id, { orderSource: 'Manual', orderedBy: by, externalReferrer: String(x.externalReferrer || '').trim() }));
+}
+/** Common lab panels: one tick selects all their tests. */
+export const LAB_PANELS: Record<string, string[]> = {
+  'Diabetes panel': ['Blood sugar (fasting)', 'Blood sugar (post meal)', 'HbA1c'],
+  'Fever panel': ['Complete blood count (CBC)', 'ESR', 'CRP', 'Dengue / malaria test', 'Urine routine'],
+  'Pre-operative panel': ['Complete blood count (CBC)', 'PT / INR', 'Kidney function test', 'Blood sugar (fasting)', 'Blood group and Rh', 'ECG'],
+  'Health check-up': ['Complete blood count (CBC)', 'Lipid profile', 'Liver function test', 'Kidney function test', 'Thyroid profile', 'Blood sugar (fasting)', 'Urine routine'],
+  'Cardiac panel': ['Troponin', 'Lipid profile', 'ECG', 'Serum electrolytes'],
+};
 /** Radiology names for the shared stages. */
 export function stageLabel(o: Row): string {
   const s = stageOf(o); if (o.category !== 'Radiology') return s;
