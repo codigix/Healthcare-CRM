@@ -24,7 +24,11 @@ export const RECEPTION_COLLECTIONS = [
 ] as const;
 // Module C (first part): what the doctor does with the patient.
 export const CLINICAL_COLLECTIONS = ['prescriptions', 'diagnosticOrders', 'encounters', 'vitals', 'pharmacyOrders', 'medicineStock', 'stockLedger'] as const;
-export const COLLECTIONS = [...ADMIN_COLLECTIONS, ...RECEPTION_COLLECTIONS, ...CLINICAL_COLLECTIONS] as const;
+// Laboratory sample handling: one record per collected sample (tube) and the home-collection visits. They start empty (no starter data).
+export const LAB_COLLECTIONS = ['samples', 'homeCollections'] as const;
+export const RAD_COLLECTIONS = ['radRooms', 'radProtocols', 'reportSignatures', 'reportDownloads'] as const;
+export const EQUIP_COLLECTIONS = ['equipment', 'eqPlans', 'eqWorkOrders', 'eqContracts', 'eqCalibrations', 'eqDowntimes'] as const;
+export const COLLECTIONS = [...ADMIN_COLLECTIONS, ...RECEPTION_COLLECTIONS, ...CLINICAL_COLLECTIONS, ...LAB_COLLECTIONS, ...RAD_COLLECTIONS, ...EQUIP_COLLECTIONS] as const;
 export type CollectionName = (typeof COLLECTIONS)[number];
 export type Db = Record<CollectionName, Row[]>;
 
@@ -73,7 +77,7 @@ function load(): Db {
       return state;
     }
   } catch { /* damaged data: fall through to the starter data */ }
-  state = buildSeed();
+  state = { ...emptyDb(), ...buildSeed() }; // collections without starter data (e.g. samples) start as empty lists
   try { persist(); } catch { /* storage unavailable: keep working in memory */ }
   return state;
 }
@@ -510,6 +514,6 @@ export function importJson(text: string): void {
   commit(next);
 }
 
-export function resetToStarterData() { commit(buildSeed()); }
+export function resetToStarterData() { commit({ ...emptyDb(), ...buildSeed() }); }
 export function clearAllData() { commit(emptyDb()); }
 export const countRows = (db: Db) => COLLECTIONS.reduce((a, c) => a + db[c].length, 0);

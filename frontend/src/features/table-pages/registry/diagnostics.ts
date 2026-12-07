@@ -310,55 +310,6 @@ const pages: TablePageRegistry = {
         return { messageid: 'WA-' + (4001 + i), phonenumber: '+198765432' + i, patientname: 'Patient ' + (i + 1), reportlink: 'https://link.to/report', readstatus: statuses[i], status: 'Completed' };
       }),
   },
-  "/diagnostics/equipment/calibration": {
-    ui: 3,
-    title: "Calibration Certificates", description: "Digital repository of NABL/ISO calibration certificates.",
-    stats: [{ label: "Total Certificates", color: "text-blue-400", value: "35" }, { label: "Valid", color: "text-emerald-400", value: "33" }, { label: "Expired", color: "text-red-400", value: "2" }],
-    columns: [["Cert ID", "certid"], ["Machine Name", "machinename"], ["Calibrated By", "calibratedby"], ["Date of Issue", "dateofissue"], ["Valid Till", "validtill"]],
-    badge: ["Status", "status", {"Valid":"emerald","Expired":"red"}],
-    actions: "Actions",
-    rows: () => Array.from({ length: 5 }).map((_, i) => {
-        const statuses = ['Valid', 'Valid', 'Valid', 'Expired', 'Valid'];
-        return { certid: 'CRT-' + (3001 + i), machinename: 'Pipette Set ' + (i + 1), calibratedby: 'National Metrology', dateofissue: '01 Jan 2026', validtill: '31 Dec 2026', status: statuses[i] };
-      }),
-  },
-  "/diagnostics/equipment/downtime": {
-    ui: 3,
-    title: "Downtime Log", description: "Record of machine breakdowns, TAT impact, and repair resolution.",
-    stats: [{ label: "Current Breakdown", color: "text-red-400", value: "1" }, { label: "Avg Repair Time", color: "text-amber-400", value: "4 hours" }, { label: "Uptime (YTD)", color: "text-emerald-400", value: "99.5%" }],
-    columns: [["Log ID", "logid"], ["Machine Name", "machinename"], ["Issue Reported", "issuereported"], ["Downtime Start", "downtimestart"], ["Resolution Time", "resolutiontime"]],
-    badge: ["Status", "status", {"Resolved":"emerald","Under Repair":"amber"}],
-    actions: "Actions",
-    rows: () => Array.from({ length: 5 }).map((_, i) => {
-        const statuses = ['Resolved', 'Resolved', 'Under Repair', 'Resolved', 'Resolved'];
-        return { logid: 'DWN-' + (4001 + i), machinename: 'Machine ' + (i + 1), issuereported: 'Probe Error', downtimestart: '10:00 AM', resolutiontime: statuses[i] === 'Resolved' ? '2 hours' : '-', status: statuses[i] };
-      }),
-  },
-  "/diagnostics/equipment/machines": {
-    ui: 3,
-    title: "Diagnostic Machines", description: "Master list of all laboratory and radiology equipment.",
-    stats: [{ label: "Total Machines", color: "text-blue-400", value: "35" }, { label: "Active/Online", color: "text-emerald-400", value: "33" }, { label: "Down/Offline", color: "text-red-400", value: "2" }],
-    columns: [["Machine ID", "machineid"], ["Name", "name"], ["Department", "department"], ["Model", "model"], ["Serial No", "serialno"]],
-    badge: ["Status", "status", {"Online":"emerald","Offline - Repair":"amber"}],
-    actions: "Actions",
-    rows: () => Array.from({ length: 5 }).map((_, i) => {
-        const depts = ['Biochemistry', 'Hematology', 'Radiology', 'Radiology', 'Pathology'];
-        const statuses = ['Online', 'Online', 'Offline - Repair', 'Online', 'Online'];
-        return { machineid: 'MAC-' + (1001 + i), name: 'Machine ' + (i + 1), department: depts[i], model: 'Model X' + i, serialno: 'SN-00' + i, status: statuses[i] };
-      }),
-  },
-  "/diagnostics/equipment/maintenance": {
-    ui: 3,
-    title: "Service & Maintenance", description: "Annual Maintenance Contracts (AMC) and service history.",
-    stats: [{ label: "Active Contracts", color: "text-blue-400", value: "30" }, { label: "Renewals Due", color: "text-amber-400", value: "2" }, { label: "Open Service Tickets", color: "text-red-400", value: "1" }],
-    columns: [["Contract ID", "contractid"], ["Machine Name", "machinename"], ["Vendor", "vendor"], ["AMC Expiry", "amcexpiry"], ["Last Service", "lastservice"]],
-    badge: ["Status", "status", {"Active":"emerald","Expiring Soon":"amber"}],
-    actions: "Actions",
-    rows: () => Array.from({ length: 5 }).map((_, i) => {
-        const statuses = ['Active', 'Active', 'Expiring Soon', 'Active', 'Active'];
-        return { contractid: 'AMC-' + (2001 + i), machinename: 'Machine ' + (i + 1), vendor: 'Siemens Healthineers', amcexpiry: '31 Dec 2026', lastservice: '15 Jun 2026', status: statuses[i] };
-      }),
-  },
   "/diagnostics/laboratory/authorization": {
     ui: 3,
     title: "Result Authorization", description: "Pathologist/Doctor authorization before releasing reports to patients.",
@@ -569,70 +520,6 @@ const pages: TablePageRegistry = {
     rows: () => Array.from({ length: 5 }).map((_, i) => {
         const modalities = ['X-Ray', 'CT Scan', 'MRI', 'USG', 'X-Ray'];
         return { patientid: 'PID-' + (2001 + i), patientname: 'Patient ' + (i + 1), reportdate: '14 Jul 2026', modality: modalities[i], pacslink: 'View Image', status: 'Available' };
-      }),
-  },
-  "/diagnostics/qc/calibration": {
-    ui: 3,
-    title: "Equipment Calibration", description: "Record of routine machine calibration to ensure accurate results.",
-    stats: [{ label: "Calibrations Due", color: "text-amber-400", value: "2" }, { label: "Completed (Month)", color: "text-emerald-400", value: "15" }, { label: "Overdue", color: "text-emerald-400", value: "0" }],
-    columns: [["Machine ID", "machineid"], ["Machine Name", "machinename"], ["Last Calibrated", "lastcalibrated"], ["Next Due Date", "nextduedate"], ["Performed By", "performedby"]],
-    badge: ["Status", "status", {"Valid":"emerald","Due Soon":"amber"}],
-    actions: "Actions",
-    rows: () => Array.from({ length: 5 }).map((_, i) => {
-        const machines = ['Cobas 6000', 'Sysmex XN', 'Architect', 'Centrifuge', 'Microscope'];
-        const statuses = ['Valid', 'Valid', 'Due Soon', 'Valid', 'Valid'];
-        return { machineid: 'EQ-' + (3001 + i), machinename: machines[i], lastcalibrated: '01 Jul 2026', nextduedate: '31 Jul 2026', performedby: 'Tech John', status: statuses[i] };
-      }),
-  },
-  "/diagnostics/qc/external": {
-    ui: 3,
-    title: "External Quality Assurance (EQAS)", description: "Proficiency testing results from external accredited agencies.",
-    stats: [{ label: "EQAS Cycle", color: "text-blue-400", value: "July 2026" }, { label: "Overall Score", color: "text-emerald-400", value: "98%" }, { label: "Outliers", color: "text-emerald-400", value: "0" }],
-    columns: [["EQAS ID", "eqasid"], ["Agency", "agency"], ["Month", "month"], ["Parameters Tested", "parameterstested"], ["Score", "score"]],
-    badge: ["Status", "status", {"Passed":"emerald","Pending Results":"amber"}],
-    actions: "Actions",
-    rows: () => Array.from({ length: 5 }).map((_, i) => {
-        const agencies = ['CAP', 'RIQAS', 'EQAS Bio-Rad', 'NABL', 'CAP'];
-        const statuses = ['Passed', 'Passed', 'Pending Results', 'Passed', 'Passed'];
-        return { eqasid: 'EQS-' + (2001 + i), agency: agencies[i], month: 'July 2026', parameterstested: 'Biochemistry Panel', score: statuses[i] === 'Passed' ? '100%' : '-', status: statuses[i] };
-      }),
-  },
-  "/diagnostics/qc/internal": {
-    ui: 3,
-    title: "Internal Quality Control (IQC)", description: "Daily calibration logs, Levy-Jennings charts, and rule violations.",
-    stats: [{ label: "IQC Runs Today", color: "text-blue-400", value: "24" }, { label: "Pass Rate", color: "text-emerald-400", value: "95%" }, { label: "Westgard Rule Violations", color: "text-red-400", value: "1" }],
-    columns: [["Control ID", "controlid"], ["Analyzer", "analyzer"], ["Test Parameter", "testparameter"], ["Target Value", "targetvalue"], ["Actual Value", "actualvalue"]],
-    badge: ["Status", "status", {"Pass":"emerald","Warning (1:2s)":"amber","Fail (1:3s)":"red"}],
-    actions: "Actions",
-    rows: () => Array.from({ length: 5 }).map((_, i) => {
-        const analyzers = ['Cobas 6000', 'Sysmex XN', 'Architect', 'Cobas 6000', 'VITEK'];
-        const statuses = ['Pass', 'Pass', 'Warning (1:2s)', 'Fail (1:3s)', 'Pass'];
-        return { controlid: 'IQC-' + (1001 + i), analyzer: analyzers[i], testparameter: 'Glucose', targetvalue: '100 mg/dL', actualvalue: (98 + i).toString() + ' mg/dL', status: statuses[i] };
-      }),
-  },
-  "/diagnostics/qc/maintenance": {
-    ui: 3,
-    title: "Daily Machine Maintenance", description: "Daily, weekly, and monthly preventive maintenance logs.",
-    stats: [{ label: "Daily Tasks", color: "text-blue-400", value: "24" }, { label: "Completed", color: "text-emerald-400", value: "20" }, { label: "Pending", color: "text-amber-400", value: "4" }],
-    columns: [["Task ID", "taskid"], ["Machine Name", "machinename"], ["Maintenance Type", "maintenancetype"], ["Checklist", "checklist"], ["Technician", "technician"]],
-    badge: ["Status", "status", {"Completed":"emerald","Pending":"amber"}],
-    actions: "Actions",
-    rows: () => Array.from({ length: 5 }).map((_, i) => {
-        const types = ['Daily Wash', 'Weekly Probe Clean', 'Monthly Filter Change', 'Daily Wash', 'Daily Startup'];
-        const statuses = ['Completed', 'Completed', 'Pending', 'Completed', 'Completed'];
-        return { taskid: 'MNT-' + (4001 + i), machinename: 'Analyzer ' + (i + 1), maintenancetype: types[i], checklist: '5/5', technician: 'Tech Lisa', status: statuses[i] };
-      }),
-  },
-  "/diagnostics/qc/reagent": {
-    ui: 3,
-    title: "Reagent Management", description: "Tracking lot numbers, expiry dates, and new reagent validation.",
-    stats: [{ label: "Active Lots", color: "text-blue-400", value: "45" }, { label: "Expiring Soon", color: "text-amber-400", value: "3" }, { label: "Low Stock", color: "text-red-400", value: "1" }],
-    columns: [["Reagent ID", "reagentid"], ["Name", "name"], ["Lot Number", "lotnumber"], ["Expiry Date", "expirydate"], ["Validation", "validation"]],
-    badge: ["Status", "status", {"Validated":"emerald","Pending Validation":"amber","Expiring Soon":"amber"}],
-    actions: "Actions",
-    rows: () => Array.from({ length: 5 }).map((_, i) => {
-        const statuses = ['Validated', 'Validated', 'Pending Validation', 'Validated', 'Expiring Soon'];
-        return { reagentid: 'RGT-' + (5001 + i), name: 'Glucose Reagent R1', lotnumber: 'LOT-90' + i, expirydate: '31 Dec 2026', validation: 'Passed', status: statuses[i] };
       }),
   },
   "/diagnostics/radiology/ctscan": {

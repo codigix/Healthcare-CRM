@@ -4,13 +4,15 @@ import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
 import { Eraser, Minus, Plus, Printer, Save, Search, X } from 'lucide-react';
 import { useAuthStore } from '@/lib/store';
-import { useDb, getDb, DbError, type Row } from '@/data/db';
+import { useDb, getDb, remove, DbError, type Row } from '@/data/db';
+import { addSignerStaff } from '@/data/resultMgmt';
 import { ageOf, dateTimeOf, doctorsOf, fullName, patientOf, staffName } from '@/data/receptionActions';
 import { LATERALITY, PREGNANCY, PRIORITIES, SPECIMEN, groupRequests, type Category } from '@/data/diagnostics';
 import { LAB_TESTS, RADIOLOGY_TESTS } from '@/data/clinical';
 import { IONISING, METHODS, MODALITIES, applyStep, createManualRadiologyOrder, createManualLabOrder, LAB_PANELS, sourceOf, dispatchReport, finalizeReport, markPrinted, modalityOf, rowsFor, saveResultEntry, stageLabel, stageOf, verifyResult, type ResultRow, type Stage, type StepInfo, type StepKind } from '@/data/labFlow';
 import { downloadPdf } from '@/data/prescriptionPdf';
 import ReportViewer from './ReportViewer';
+import { CollectForm } from './SamplePages';
 import { useMounted } from '@/features/admin/ui';
 
 const dmy = (iso?: string) => (iso ? String(iso).slice(0, 10).split('-').reverse().join('/') : '');
@@ -28,14 +30,14 @@ const TILES: { k: Bucket | 'total'; label: (rad: boolean) => string; bg: string;
 /** Radiology names for the shared stages (the same as stageLabel in labFlow). */
 const RAD_NAME: Partial<Record<Stage, string>> = { Acknowledged: 'Awaiting Scan', 'In Process': 'Scan Done', 'Result Entered': 'Report Entered' };
 /** Presets for the menu: Test Acknowledge, Sample Collection, Result Entry ... all open this screen with a stage already chosen. */
-export const STAGE_PRESETS: Record<string, Bucket | ''> = { all: '', acknowledge: 'new', sample: 'ack', scan: 'ack', dispatch: 'sample', entry: 'entry', verify: 'verify', finalize: 'final', print: 'done', report: 'done' };
+export const STAGE_PRESETS: Record<string, Bucket | ''> = { all: '', acknowledge: 'new', sample: 'ack', scan: 'ack', dispatch: 'sample', processing: 'atlab', entry: 'entry', verify: 'verify', finalize: 'final', print: 'done', report: 'done' };
 
 /** eClinic "Investigation Information" for the laboratory and for radiology: the doctors' requests moved through every stage up to the signed report. */
-export default function InvestigationDesk({ category, stage: preset = '' }: { category: Category; stage?: string }) {
+export default function InvestigationDesk({ category, stage: preset = '', q: initialQ = '' }: { category: Category; stage?: string; q?: string }) {
   const db = useDb(); const mounted = useMounted(); const user = useAuthStore((s) => s.user);
   const rad = category === 'Radiology'; const by = user?.name || (rad ? 'Radiographer' : 'Lab technician');
   const [bucket, setBucket] = useState<Bucket | 'total' | ''>((STAGE_PRESETS[preset] as Bucket | '') || '');
-  const [from, setFrom] = useState(''); const [to, setTo] = useState(''); const [by2, setBy2] = useState('lab'); const [q, setQ] = useState('');
+  const [from, setFrom] = useState(''); const [to, setTo] = useState(''); const [by2, setBy2] = useState('lab'); const [q, setQ] = useState(initialQ); /* "Open" from Orders Management lands here with the order number already searched */
   const [open, setOpen] = useState<Record<string, boolean>>({}); const [sel, setSel] = useState<Record<string, boolean>>({});
   const [step, setStep] = useState<{ kind: StepKind; ids: string[] } | null>(null);
   const [flash, setFlash] = useState<{ k: 'ok' | 'bad'; t: string } | null>(null); const [dlg, setDlg] = useState<{ id: string; mode: 'entry' | 'verify' } | null>(null); const [busy, setBusy] = useState('');
@@ -193,7 +195,8 @@ export default function InvestigationDesk({ category, stage: preset = '' }: { ca
       {viewing && <ReportViewer dataUrl={pdfOf(viewing)} fileName={pdfName(viewing)} title={`${viewing.requestNo} · ${viewing.testName} · ${fullName(patientOf(db, viewing.patientId))}`} onClose={() => setViewing(null)} onPrinted={() => { try { markPrinted(viewing.id, by); } catch { /* printing still works */ } }} />}
       {newOrder && rad && <NewRadiologyOrderDialog by={by} onClose={() => setNewOrder(false)} onDone={(reqNo) => { setNewOrder(false); setBucket(''); setSrc('all'); setOpen((o) => ({ ...o, [reqNo]: true })); setFlash({ k: 'ok', t: `Manual radiology order ${reqNo} created. Next: Order Acknowledgement.` }); }} />}
       {newOrder && !rad && <NewLabOrderDialog by={by} onClose={() => setNewOrder(false)} onDone={(reqNo) => { setNewOrder(false); setBucket('new'); setSrc('all'); setOpen((o) => ({ ...o, [reqNo]: true })); setFlash({ k: 'ok', t: `Manual lab order ${reqNo} created and shown under New Order. Next: Test Acknowledge.` }); }} />}
-      {step && <StepDialog kind={step.kind} orders={orders.filter((o) => step.ids.includes(o.id))} rad={rad} label={STEP_LABEL[step.kind]} by={by} onClose={() => setStep(null)} onDone={(t) => { const ids = step.ids; setSel({}); follow(ids); setFlash({ k: 'ok', t: `${t} Next: ${NEXT[step.kind]}.` }); }} />}
+      {step && step.kind === 'collect' && <CollectForm orders={orders.filter((o) => step.ids.includes(o.id))} by={by} source="Investigation Workflow" onClose={() => setStep(null)} onDone={(nos) => { const ids = step.ids; setSel({}); follow(ids); setFlash({ k: 'ok', t: `Sample collected: ${nos.join(', ')}. Next: ${NEXT.collect}.` }); }} />}
+      {step && step.kind !== 'collect' && <StepDialog kind={step.kind} orders={orders.filter((o) => step.ids.includes(o.id))} rad={rad} label={STEP_LABEL[step.kind]} by={by} onClose={() => setStep(null)} onDone={(t) => { const ids = step.ids; setSel({}); follow(ids); setFlash({ k: 'ok', t: `${t} Next: ${NEXT[step.kind]}.` }); }} />}
       {dlg && dialogOrder && <ResultDialog order={dialogOrder} mode={dlg.mode} by={by} onClose={() => setDlg(null)} onDone={(t) => { follow([dialogOrder.id]); setFlash({ k: 'ok', t }); }} onFinalize={finalize} />}
     </div>
   );
@@ -206,7 +209,7 @@ function NewLabOrderDialog({ by, onClose, onDone }: { by: string; onClose: () =>
   const db = useDb(); const doctors = doctorsOf(db);
   const [pq, setPq] = useState(''); const [patientId, setPatientId] = useState(''); const [tests, setTests] = useState<string[]>([]);
   const [f, setF] = useState({ doctorId: '', externalReferrer: '', priority: 'Routine', requestedFor: '', fasting: false, collectionPoint: 'OPD lab', clinicalHistory: '', provisionalDiagnosis: '', notes: '' });
-  const [err, setErr] = useState('');
+  const [err, setErr] = useState(''); const [newDoc, setNewDoc] = useState('');
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => setF((x) => ({ ...x, [k]: e.target.value }));
   const p = db.patients.find((x) => x.id === patientId);
   const needle = pq.trim().toLowerCase();
@@ -219,11 +222,14 @@ function NewLabOrderDialog({ by, onClose, onDone }: { by: string; onClose: () =>
     setErr('');
     if (!patientId) return setErr('Search the patient by UHID and choose the patient');
     if (!tests.length) return setErr('Choose at least one test or panel');
-    if (!f.doctorId) return setErr('Choose the referring doctor');
+    if (!f.doctorId) return setErr('Choose the referring doctor, or choose Add new doctor and type the name');
+    let newId = '';
     try {
-      const made = createManualLabOrder({ patientId, doctorId: f.doctorId, externalReferrer: f.externalReferrer, priority: f.priority, requestedFor: f.requestedFor, tests, fasting: f.fasting || needsFasting, collectionPoint: f.collectionPoint, clinicalHistory: f.clinicalHistory, provisionalDiagnosis: f.provisionalDiagnosis, notes: f.notes }, by);
+      let doctorId = f.doctorId;
+      if (doctorId === '__new') { newId = addSignerStaff({ name: newDoc, designation: 'Consultant', phone: '', department: 'Laboratory' }, by).id; doctorId = newId; }
+      const made = createManualLabOrder({ patientId, doctorId, externalReferrer: f.externalReferrer, priority: f.priority, requestedFor: f.requestedFor, tests, fasting: f.fasting || needsFasting, collectionPoint: f.collectionPoint, clinicalHistory: f.clinicalHistory, provisionalDiagnosis: f.provisionalDiagnosis, notes: f.notes }, by);
       onDone(String(made[0]?.requestNo || ''));
-    } catch (e) { setErr(msg(e)); }
+    } catch (e) { if (newId) remove('staff', newId); setErr(msg(e)); }
   };
   const row = (l: string, node: React.ReactNode) => <label className="evs-f"><span>{l}</span><div>{node}</div></label>;
   const cls = 'inv-in';
@@ -248,8 +254,8 @@ function NewLabOrderDialog({ by, onClose, onDone }: { by: string; onClose: () =>
             <div className="grid" style={{ gridTemplateColumns: 'repeat(3,minmax(0,1fr))', gap: '2px 14px', marginTop: 3 }} data-testid="lab-order-tests">{LAB_TESTS.map((t) => <label key={t} className="flex items-center gap-1" style={busyTests.has(t) ? { color: '#9aa3ad' } : undefined} title={busyTests.has(t) ? 'Already ordered for this patient and not finished' : undefined}><input type="checkbox" checked={tests.includes(t)} onChange={(e) => toggle(t, e.target.checked)} data-testid={`lab-test-${t}`} /> {t} <span className="evs-sub">· {SPECIMEN[t]?.specimen || 'As per lab'}{SPECIMEN[t]?.fasting ? ' · fasting' : ''}{busyTests.has(t) ? ' · pending' : ''}</span></label>)}</div></div>
           {tests.length > 0 && <p className="evs-sub" style={{ marginBottom: 6 }} data-testid="lab-order-summary">Selected {tests.length} test{tests.length === 1 ? '' : 's'}. Specimens: {[...new Set(tests.map((t) => SPECIMEN[t]?.specimen || 'As per lab'))].join(', ')}.{needsFasting ? ' Fasting is needed (8–12 hours).' : ''}</p>}
           <div className="evs-grid3" style={{ gridTemplateColumns: 'repeat(2,minmax(0,1fr))', gap: '4px 18px' }}>
-            {row('Referring doctor', <select className={cls} value={f.doctorId} onChange={set('doctorId')} data-testid="lab-order-doctor"><option value="">Select</option>{doctors.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select>)}
-            {row('Outside referrer', <input className={cls} value={f.externalReferrer} onChange={set('externalReferrer')} placeholder="Optional: outside doctor or clinic" data-testid="lab-order-external" />)}
+            {row('Referring doctor', <select className={cls} value={f.doctorId} onChange={set('doctorId')} data-testid="lab-order-doctor"><option value="">Select</option><option value="__new">+ Add new doctor (type name)</option>{doctors.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select>)}
+            {f.doctorId === '__new' ? row('New doctor name', <input className={cls} value={newDoc} onChange={(e) => setNewDoc(e.target.value)} placeholder="e.g. Dr. Neha Bhosale" data-testid="lab-order-newdoc" />) : row('Outside referrer', <input className={cls} value={f.externalReferrer} onChange={set('externalReferrer')} placeholder="Optional: outside doctor or clinic" data-testid="lab-order-external" />)}
             {row('Priority', <select className={cls} value={f.priority} onChange={set('priority')} data-testid="lab-order-priority">{PRIORITIES.map((x) => <option key={x}>{x}</option>)}</select>)}
             {row('Collection date', <input className={cls} type="date" value={f.requestedFor} onChange={set('requestedFor')} data-testid="lab-order-date" />)}
             {row('Fasting', <label className="flex items-center gap-2"><input type="checkbox" checked={f.fasting || needsFasting} disabled={needsFasting} onChange={(e) => setF((x) => ({ ...x, fasting: e.target.checked }))} data-testid="lab-order-fasting" /> {needsFasting ? 'Required by the selected tests' : 'Patient should come fasting'}</label>)}
@@ -267,11 +273,11 @@ function NewLabOrderDialog({ by, onClose, onDone }: { by: string; onClose: () =>
 
 /** "+ New Radiology Order": the radiology desk books a study without a doctor's request (walk-in or outside referral).
  *  The order gets the next RAD number and then follows the same workflow as a doctor's request. */
-function NewRadiologyOrderDialog({ by, onClose, onDone }: { by: string; onClose: () => void; onDone: (requestNo: string) => void }) {
+export function NewRadiologyOrderDialog({ by, onClose, onDone }: { by: string; onClose: () => void; onDone: (requestNo: string) => void }) {
   const db = useDb(); const doctors = doctorsOf(db);
   const [pq, setPq] = useState(''); const [patientId, setPatientId] = useState(''); const [tests, setTests] = useState<string[]>([]);
   const [f, setF] = useState({ doctorId: '', externalReferrer: '', priority: 'Routine', requestedFor: '', bodyPart: '', laterality: 'Not applicable', contrast: 'No', pregnant: '', allergy: '', implants: '', clinicalHistory: '', provisionalDiagnosis: '', notes: '' });
-  const [err, setErr] = useState('');
+  const [err, setErr] = useState(''); const [newDoc, setNewDoc] = useState('');
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => setF((x) => ({ ...x, [k]: e.target.value }));
   const p = db.patients.find((x) => x.id === patientId);
   const needle = pq.trim().toLowerCase();
@@ -280,11 +286,14 @@ function NewRadiologyOrderDialog({ by, onClose, onDone }: { by: string; onClose:
   const save = () => {
     setErr('');
     if (!patientId) return setErr('Choose the patient');
-    if (!f.doctorId) return setErr('Choose the referring doctor');
+    if (!f.doctorId) return setErr('Choose the referring doctor, or choose Add new doctor and type the name');
+    let newId = '';
     try {
-      const made = createManualRadiologyOrder({ patientId, doctorId: f.doctorId, externalReferrer: f.externalReferrer, priority: f.priority, requestedFor: f.requestedFor, tests, bodyPart: f.bodyPart, laterality: f.laterality, contrast: f.contrast, pregnant: female ? f.pregnant : 'Not applicable', allergy: f.allergy, implants: f.implants, clinicalHistory: f.clinicalHistory, provisionalDiagnosis: f.provisionalDiagnosis, notes: f.notes }, by);
+      let doctorId = f.doctorId;
+      if (doctorId === '__new') { newId = addSignerStaff({ name: newDoc, designation: 'Consultant', phone: '', department: 'Radiology' }, by).id; doctorId = newId; }
+      const made = createManualRadiologyOrder({ patientId, doctorId, externalReferrer: f.externalReferrer, priority: f.priority, requestedFor: f.requestedFor, tests, bodyPart: f.bodyPart, laterality: f.laterality, contrast: f.contrast, pregnant: female ? f.pregnant : 'Not applicable', allergy: f.allergy, implants: f.implants, clinicalHistory: f.clinicalHistory, provisionalDiagnosis: f.provisionalDiagnosis, notes: f.notes }, by);
       onDone(String(made[0]?.requestNo || ''));
-    } catch (e) { setErr(msg(e)); }
+    } catch (e) { if (newId) remove('staff', newId); setErr(msg(e)); }
   };
   const row = (l: string, node: React.ReactNode) => <label className="evs-f"><span>{l}</span><div>{node}</div></label>;
   const cls = 'inv-in';
@@ -304,8 +313,8 @@ function NewRadiologyOrderDialog({ by, onClose, onDone }: { by: string; onClose:
           <div style={{ marginBottom: 8 }}><b>Studies</b> <span className="evs-sub">(tick one or more)</span>
             <div className="flex flex-wrap gap-x-4 gap-y-1" style={{ marginTop: 4 }} data-testid="rad-order-tests">{RADIOLOGY_TESTS.map((t) => <label key={t} className="flex items-center gap-1"><input type="checkbox" checked={tests.includes(t)} onChange={(e) => setTests((x) => (e.target.checked ? [...x, t] : x.filter((y) => y !== t)))} /> {t}</label>)}</div></div>
           <div className="evs-grid3" style={{ gridTemplateColumns: 'repeat(2,minmax(0,1fr))', gap: '4px 18px' }}>
-            {row('Referring doctor', <select className={cls} value={f.doctorId} onChange={set('doctorId')} data-testid="rad-order-doctor"><option value="">Select</option>{doctors.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select>)}
-            {row('Outside referrer', <input className={cls} value={f.externalReferrer} onChange={set('externalReferrer')} placeholder="Optional: outside doctor or clinic" data-testid="rad-order-external" />)}
+            {row('Referring doctor', <select className={cls} value={f.doctorId} onChange={set('doctorId')} data-testid="rad-order-doctor"><option value="">Select</option><option value="__new">+ Add new doctor (type name)</option>{doctors.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select>)}
+            {f.doctorId === '__new' ? row('New doctor name', <input className={cls} value={newDoc} onChange={(e) => setNewDoc(e.target.value)} placeholder="e.g. Dr. Neha Bhosale" data-testid="rad-order-newdoc" />) : row('Outside referrer', <input className={cls} value={f.externalReferrer} onChange={set('externalReferrer')} placeholder="Optional: outside doctor or clinic" data-testid="rad-order-external" />)}
             {row('Priority', <select className={cls} value={f.priority} onChange={set('priority')} data-testid="rad-order-priority">{PRIORITIES.map((x) => <option key={x}>{x}</option>)}</select>)}
             {row('Scan date', <input className={cls} type="date" value={f.requestedFor} onChange={set('requestedFor')} data-testid="rad-order-date" />)}
             {row('Body part / region', <input className={cls} value={f.bodyPart} onChange={set('bodyPart')} placeholder="e.g. Chest, Head, Left knee" data-testid="rad-order-bodypart" />)}

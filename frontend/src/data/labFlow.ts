@@ -2,7 +2,8 @@
 // request received -> acknowledge -> sample collection (lab) -> dispatch to lab -> processing -> result entry -> doctor verification
 // -> final report (signed PDF) -> print / dispatch. The doctor sees the result when the final report is made.
 // It sits on top of the existing diagnosticOrders (data/diagnostics.ts) and only adds fields; the existing functions are reused as they are.
-import { update, getDb, DbError, type Db, type Row } from './db';
+import { update, getDb, transaction, DbError, type Db, type Row } from './db';
+import { markHomeCollected, recordCollection, recordDispatch, recordProcessing, reserveSamples } from './labSamples';
 import { collectSample, completeOrder, createRequest, startProcessing, type RequestInput } from './diagnostics';
 import { ageOf, fullName, staffName } from './receptionActions';
 
@@ -42,7 +43,13 @@ const PARAMS: Record<string, Param[]> = {
   'Urine culture': [P('Organism isolated', '', 'No growth'), P('Colony count', 'cfu/mL', '')],
   'Blood culture': [P('Organism isolated', '', 'No growth')],
   'Dengue / malaria test': [P('Dengue NS1', '', 'Negative'), P('Malaria parasite', '', 'Not seen')],
-  ECG: [P('Rhythm', '', 'Sinus'), P('Heart rate', 'bpm', '60-100'), P('Interpretation', '', '')],
+  ECG: [P('Rhythm', '', 'Sinus'), P('Heart rate', 'bpm', '60-100'), P('PR interval', 'ms', '120-200'), P('QRS duration', 'ms', '80-120'), P('QTc', 'ms', '350-450'), P('Axis', 'degrees', '-30-90'), P('Interpretation', '', '')],
+  'TMT (treadmill test)': [P('Protocol', '', 'Bruce'), P('Exercise duration', 'min', ''), P('METs achieved', 'METs', ''), P('Maximum heart rate', 'bpm', ''), P('Target heart rate achieved', '%', '85-120'), P('Peak blood pressure', 'mmHg', ''), P('ST-segment changes', '', 'None'), P('Result', '', 'Negative for inducible ischaemia')],
+  'Holter monitoring (24 h)': [P('Recording duration', 'hours', '24-48'), P('Mean heart rate', 'bpm', '60-100'), P('Minimum heart rate', 'bpm', '40-60'), P('Maximum heart rate', 'bpm', '100-180'), P('Ventricular ectopics', 'beats', ''), P('Supraventricular ectopics', 'beats', ''), P('Pauses over 2 s', '', 'None'), P('Interpretation', '', '')],
+  'Cross-match (compatibility)': [P('Patient blood group', '', ''), P('Donor unit number', '', ''), P('Donor blood group', '', ''), P('Major cross-match', '', 'Compatible'), P('Minor cross-match', '', 'Compatible'), P('Method', '', 'Gel card / AHG')],
+  'Direct Coombs test (DAT)': [P('DAT result', '', 'Negative'), P('Grade', '', '')],
+  'Indirect Coombs test (ICT)': [P('ICT result', '', 'Negative'), P('Titre', '', '')],
+  'Antibody screening': [P('Screen result', '', 'Negative'), P('Antibody identified', '', 'None')],
 };
 /** The standard sections of a radiology report, in the order they are printed. */
 export const RAD_SECTIONS = ['Clinical Indication', 'Technique', 'Comparison', 'Findings', 'Impression', 'Recommendation'];
@@ -142,6 +149,8 @@ export interface StepInfo {
   by: string; at: string; remarks: string; sampleType?: string; container?: string; fasting?: string; via?: string; instrument?: string;
   // radiology
   scheduledAt?: string; modality?: string; contrastGiven?: string; contrastAgent?: string; imagesCount?: string; pregnancyCheck?: string; radiationDose?: string; safetyChecked?: boolean;
+  // sample collection pages: a container per specimen, where it was collected, and the home visit it belongs to
+  containers?: Record<string, string>; source?: string; homeCollectionId?: string;
 }
 /** One work-flow step done with its details (who, when, how). Works for one test or for several ticked tests. */
 export function applyStep(kind: StepKind, ids: string[], x: StepInfo): void {
@@ -161,6 +170,14 @@ export function applyStep(kind: StepKind, ids: string[], x: StepInfo): void {
     if (x.modality === 'MRI' && !x.safetyChecked) throw new DbError('Confirm the MRI safety check (metal, implants, pacemaker)');
     if (x.imagesCount && !/^\d+$/.test(String(x.imagesCount).trim())) throw new DbError('Number of images must be a whole number');
   }
+  // All writes of one step succeed together or not at all (the orders and their sample records).
+  transaction(() => {
+  let plan: ReturnType<typeof reserveSamples> = [];
+  if (kind === 'collect') {
+    // One test: the sample type typed in the form is its specimen. Several tests: each keeps its own specimen, so different specimens get separate samples.
+    if (ids.length === 1) update('diagnosticOrders', ids[0], { specimen: String(x.sampleType).trim() });
+    plan = reserveSamples(ids, { ...(x.container ? { [String(x.sampleType).trim()]: x.container } : {}), ...(x.containers || {}) });
+  }
   for (const id of ids) {
     const by = x.by.trim();
     if (kind === 'ack') { acknowledgeTest(id, by); update('diagnosticOrders', id, { acknowledgedAt: at, ackRemarks: x.remarks, ...(rad ? { scheduledAt: x.scheduledAt ? new Date(x.scheduledAt).toISOString() : '' } : {}) }); }
@@ -168,10 +185,19 @@ export function applyStep(kind: StepKind, ids: string[], x: StepInfo): void {
       startTest(id, by);
       update('diagnosticOrders', id, { processingAt: at, modality: x.modality || '', instrument: x.instrument || '', contrastGiven: x.contrastGiven || 'None', contrastAgent: x.contrastGiven && x.contrastGiven !== 'None' ? x.contrastAgent || '' : '', imagesCount: String(x.imagesCount || '').trim(), pregnancyCheck: x.pregnancyCheck || '', radiationDose: x.radiationDose || '', safetyChecked: !!x.safetyChecked, processingRemarks: x.remarks });
     }
-    else if (kind === 'collect') { collectTest(id, by); update('diagnosticOrders', id, { collectedAt: at, specimen: x.sampleType, container: x.container || '', fastingConfirmed: x.fasting || '', collectionRemarks: x.remarks }); }
+    else if (kind === 'collect') { collectTest(id, by); update('diagnosticOrders', id, { collectedAt: at, fastingConfirmed: x.fasting || '', collectionRemarks: x.remarks }); }
     else if (kind === 'dispatch') { dispatchToLab(id, by); update('diagnosticOrders', id, { dispatchedToLabAt: at, dispatchedVia: x.via || '', dispatchRemarks: x.remarks }); }
     else { startTest(id, by); update('diagnosticOrders', id, { processingAt: at, instrument: x.instrument || '', processingRemarks: x.remarks }); }
   }
+  // Keep the sample records (Sample Collection pages) in step with the orders.
+  const by = x.by.trim();
+  if (kind === 'collect') {
+    const made = recordCollection(plan, { by, at, remarks: x.remarks, fasting: x.fasting, source: x.source, homeCollectionId: x.homeCollectionId });
+    if (x.homeCollectionId) markHomeCollected(x.homeCollectionId, by, made.map((s) => String(s.sampleNo)));
+  }
+  if (kind === 'dispatch') recordDispatch(ids, by, at, x.via || '');
+  if (kind === 'start' && !rad) recordProcessing(ids, by, at, x.instrument || '');
+  });
 }
 export function saveResultEntry(id: string, x: { rows: ResultRow[]; doctor: string; technician: string; abnormal?: boolean; critical?: boolean }, by: string): Row {
   const o = orderOf(id); const rad = o.category === 'Radiology';
@@ -262,7 +288,21 @@ export async function buildReportPdf(db: Db, o: Row): Promise<{ dataUrl: string;
   y = Math.max(y + 14, 250); doc.setFontSize(9); doc.setDrawColor(120); doc.setLineWidth(0.2);
   doc.line(12, y, 70, y); doc.line(130, y, 195, y);
   doc.text(`${rad ? 'Radiographer' : 'Technician'}: ${o.technician || o.resultEnteredBy || ''}`, 12, y + 5);
-  doc.text(`${rad ? 'Radiologist' : 'Verified by'}: ${o.verifiedBy || ''}`, 130, y + 5); doc.setFontSize(7.5);
+  doc.text(`${rad ? 'Radiologist' : 'Verified by'}: ${o.verifiedBy || ''}`, 130, y + 5);
+  // Result Management: an e-signed report carries the signer's signature image and registration; an amended one says so.
+  const sig = o.signatureId ? (db.reportSignatures || []).find((s) => s.id === o.signatureId) : undefined;
+  if (sig) {
+    const img = String(sig.image || '');
+    if (/^data:image\/(png|jpe?g);base64,/.test(img)) { try { doc.addImage(img, /png/.test(img.slice(11, 15)) ? 'PNG' : 'JPEG', 140, y - 15, 40, 14); } catch { /* a bad image only loses the picture */ } }
+    doc.setFontSize(7.5); doc.text(`Signed: ${sig.displayName}, ${sig.designation}${sig.qualification ? ` (${sig.qualification})` : ''}, Reg. No. ${sig.regNo}`, 130, y + 9);
+  }
+  if (Number(o.amendVersion || 1) > 1) {
+    doc.setTextColor(198, 40, 40); doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5);
+    doc.text(`AMENDED REPORT - Version ${o.amendVersion}`, 200, 30, { align: 'right' });
+    doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.text(doc.splitTextToSize(`Amendment: ${String(o.amendReason || '')} (${String(o.amendedAt || '').slice(0, 16).replace('T', ' ')})`, 186), 12, 279);
+    doc.setTextColor(0);
+  }
+  doc.setFontSize(7.5);
   doc.text(`Electronically signed ${String(o.verifiedAt || '').slice(0, 16).replace('T', ' ')}. This report is valid without a stamp.`, 105, 285, { align: 'center' });
   const dataUrl = doc.output('datauristring'); const fileName = `${String(o.requestNo || 'report')}-${String(o.testName).replace(/[^A-Za-z0-9]+/g, '-')}.pdf`;
   return { dataUrl, fileName, size: Math.round((dataUrl.length * 3) / 4) };

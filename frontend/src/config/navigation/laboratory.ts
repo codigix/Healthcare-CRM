@@ -1,4 +1,4 @@
-import { Activity, BarChart3, CheckSquare, Clipboard, ClipboardList, FileText, FlaskConical, LayoutDashboard, ScanLine, Wrench } from "lucide-react";
+import { Activity, BarChart3, Clipboard, ClipboardList, FileText, FlaskConical, LayoutDashboard, ScanLine, Wrench } from "lucide-react";
 import type { NavItem } from "./types";
 
 // Workflow menu: only the sections this department uses, in the order the work flows.
@@ -99,18 +99,6 @@ export const laboratoryMenu: NavItem[] = [
         { label: "Cardiology Reports", href: "/diagnostics/patient-reports/cardiology" },
         { label: "Blood Bank Reports", href: "/diagnostics/patient-reports/blood-bank" },
         { label: "Download Reports", href: "/diagnostics/patient-reports/download" },
-      ],
-    },
-    {
-      icon: CheckSquare,
-      label: "Quality Control",
-      href: "/diagnostics/qc",
-      subItems: [
-        { label: "Internal QC", href: "/diagnostics/qc/internal" },
-        { label: "External QC", href: "/diagnostics/qc/external" },
-        { label: "Equipment Calibration", href: "/diagnostics/qc/calibration" },
-        { label: "Machine Maintenance", href: "/diagnostics/qc/maintenance" },
-        { label: "Reagent Management", href: "/diagnostics/qc/reagent" },
       ],
     },
     {

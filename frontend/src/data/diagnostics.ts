@@ -17,6 +17,8 @@ export const SPECIMEN: Record<string, { specimen: string; fasting?: boolean }> =
   'Thyroid profile': { specimen: 'Serum' }, 'Vitamin D': { specimen: 'Serum' }, 'Vitamin B12': { specimen: 'Serum', fasting: true }, CRP: { specimen: 'Serum' }, Troponin: { specimen: 'Serum' }, 'PT / INR': { specimen: 'Blood (citrate)' },
   'Blood group and Rh': { specimen: 'Blood (EDTA)' }, 'Urine routine': { specimen: 'Urine (mid-stream)' }, 'Urine culture': { specimen: 'Urine (sterile)' }, 'Blood culture': { specimen: 'Blood (culture bottle)' },
   'Dengue / malaria test': { specimen: 'Blood' }, ECG: { specimen: 'Procedure (no sample)' },
+  'TMT (treadmill test)': { specimen: 'Procedure (no sample)' }, 'Holter monitoring (24 h)': { specimen: 'Procedure (no sample)' },
+  'Cross-match (compatibility)': { specimen: 'Blood (EDTA)' }, 'Direct Coombs test (DAT)': { specimen: 'Blood (EDTA)' }, 'Indirect Coombs test (ICT)': { specimen: 'Serum' }, 'Antibody screening': { specimen: 'Serum' },
 };
 const blank = (v: any) => v === undefined || v === null || String(v).trim() === '';
 const nowIso = () => new Date().toISOString();
