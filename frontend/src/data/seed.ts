@@ -300,6 +300,6 @@ export function buildClinicalSeed(base: Db): Pick<Db, 'prescriptions' | 'diagnos
   });
   const today = todayStr();
   const vitals: Row[] = base.appointments.filter((a) => a.date === today && ['Checked-in', 'In consultation', 'Completed'].includes(a.status)).map((a, i) => row(`vit-${i + 1}`, { patientId: a.patientId, appointmentId: a.id, bp: ['120/80', '130/85', '118/76', '140/90'][i % 4], pulse: 72 + i * 3, temperature: 98.6 + (i % 3) * 0.4, spo2: 98 - (i % 2), respiratoryRate: 16 + (i % 3), weight: 60 + i * 4, height: 160 + i * 3, recordedBy: 'Nurse (triage)', recordedAt: a.checkedInAt || new Date().toISOString() }));
-  const medicineStock = MEDICINES.map(([name, generic, strength, form, stock, unitPrice, reorder], i) => row(`med-${i + 1}`, { name, generic, strength, form, category: categoryOf(generic, form), manufacturer: MAKERS[i % MAKERS.length], batchNo: `B${2400 + i * 7}`, expiryDate: `-${String(((i * 5) % 12) + 1).padStart(2, '0')}-28`, stock, unitPrice, reorderLevel: reorder, status: 'Active' }));
+  const medicineStock = MEDICINES.map(([name, generic, strength, form, stock, unitPrice, reorder], i) => row(`med-${i + 1}`, { name, generic, strength, form, category: categoryOf(generic, form), manufacturer: MAKERS[i % MAKERS.length], batchNo: `B${2400 + i * 7}`, expiryDate: `${year + 1}-${String(((i * 5) % 12) + 1).padStart(2, '0')}-28`, stock, unitPrice, reorderLevel: reorder, status: 'Active' }));
   return { prescriptions, diagnosticOrders, encounters: [], vitals, pharmacyOrders: [], medicineStock, stockLedger: [] };
 }

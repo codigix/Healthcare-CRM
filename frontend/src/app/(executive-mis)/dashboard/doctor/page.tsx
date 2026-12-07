@@ -13,6 +13,8 @@ import { fmtDate } from '@/data/actions';
 import { Tabs, useMounted } from '@/features/admin/ui';
 import { Alert, Pill, SmallBtn, errMsg } from '@/features/reception/parts';
 import { myDoctorId } from '@/features/doctor/DoctorAppointments';
+import { incompleteVisits, missedVisits, reportsReady, unsentPrescriptions } from '@/data/visitLink';
+import { ProgressStrip, ResumeLink } from '@/features/doctor/VisitLinkParts';
 
 const card = 'bg-dark-secondary border border-gray-800 rounded-2xl';
 const to12 = (t: string) => { if (!t || !t.includes(':')) return t || '-'; const [h, m] = t.split(':').map(Number); return `${((h + 11) % 12) + 1}:${String(m).padStart(2, '0')} ${h >= 12 ? 'PM' : 'AM'}`; };
@@ -55,6 +57,7 @@ export default function DoctorDashboard() {
   db.admissions.filter((a) => !mine || a.doctorId === mine).forEach((a) => { if (!patientMap.has(a.patientId)) patientMap.set(a.patientId, { id: a.patientId, visits: 0, last: '' }); });
   const myPatients = [...patientMap.values()].filter((x) => patientOf(db, x.id)).sort((a, b) => b.last.localeCompare(a.last));
 
+  const carried = incompleteVisits(db, mine || undefined); const missed = missedVisits(db, mine || undefined); const unsent = unsentPrescriptions(db, mine || undefined); const ready = reportsReady(db, mine || undefined);
   const call = (a: Row) => { try { const enc = startConsultation(a.id); router.push(`/doctor/consultation/workspace/${enc.id}`); } catch (e) { setMsg({ k: 'err', t: errMsg(e) }); } };
   const revenue = db.appointments.filter((a) => a.status === 'Completed').reduce((n, a) => n + (Number(a.fee) || 0), 0);
 
@@ -181,6 +184,33 @@ export default function DoctorDashboard() {
   );
 
   const tasksTab = (
+    <div className="space-y-6" data-testid="tasks-tab">
+    <section className={`${card} p-6`} data-testid="task-incomplete">
+      <div className="flex items-center justify-between mb-1"><h3 className="text-base font-semibold text-white">Incomplete visits ({carried.length + missed.length})</h3><Link href="/doctor/appointments/today?view=incomplete" className="text-xs text-blue-400">Open the full list</Link></div>
+      <p className="text-sm text-gray-500 mb-4">Earlier visits that were started but not completed, and bookings the patient never attended.</p>
+      <ul className="space-y-3">{carried.slice(0, 6).map((v) => (
+        <li key={v.appt.id} className="flex flex-wrap items-center justify-between gap-3 p-4 rounded-xl border border-gray-800" data-task-visit={v.appt.id}>
+          <div><p className="font-semibold text-white">{fullName(patientOf(db, v.appt.patientId))}</p><p className="text-xs text-gray-500 mt-0.5">{fmtDate(v.appt.date)} · {tokenLabel(v.appt.tokenNo)} · {v.ageDays} day{v.ageDays === 1 ? '' : 's'} ago · {v.appt.reason || v.appt.visitType}</p></div>
+          <ProgressStrip v={v} compact />
+          {v.enc ? <ResumeLink v={v} /> : <SmallBtn onClick={() => call(v.appt)}>Start consultation</SmallBtn>}
+        </li>))}
+        {missed.slice(0, 3).map((v) => <li key={v.appt.id} className="flex items-center justify-between gap-3 p-4 rounded-xl border border-gray-800"><div><p className="font-semibold text-white">{fullName(patientOf(db, v.appt.patientId))}</p><p className="text-xs text-gray-500 mt-0.5">{fmtDate(v.appt.date)} · booked, never arrived</p></div><Pill value="Overdue" label="Missed" /></li>)}
+        {!carried.length && !missed.length && <li className="text-sm text-gray-500 py-6 text-center">No incomplete visit.</li>}</ul>
+    </section>
+    <section className={`${card} p-6`} data-testid="task-rx">
+      <h3 className="text-base font-semibold text-white mb-1">Prescriptions to finish ({unsent.length})</h3>
+      <p className="text-sm text-gray-500 mb-4">Drafts waiting for your approval, and approved prescriptions whose PDF has not gone to the pharmacy.</p>
+      <ul className="space-y-3">{unsent.slice(0, 6).map((r) => { const e = db.encounters.find((x) => x.id === r.encounterId); return (
+        <li key={r.id} className="flex items-center justify-between gap-3 p-4 rounded-xl border border-gray-800"><div><p className="font-semibold text-white">{fullName(patientOf(db, r.patientId))}</p><p className="text-xs text-gray-500 mt-0.5">{r.rxNo || 'Draft'} · {r.diagnosis || 'No diagnosis'} · {(r.items || []).filter((m: any) => m.medicine).length} medicine(s)</p></div>
+          <div className="flex items-center gap-2"><Pill value={r.status === 'Draft' ? 'Checked-in' : 'In consultation'} label={r.status === 'Draft' ? 'Draft' : 'Approved, not sent'} />{e && <Link href={`/doctor/consultation/workspace/${e.id}?step=${r.status === 'Draft' ? 'prescription' : 'pharmacy'}`} className="px-3 py-1.5 rounded-lg text-xs font-medium bg-[#1f3a5f] text-white wn-tab-on">{r.status === 'Draft' ? 'Resume' : 'Send to pharmacy'}</Link>}</div></li>); })}
+        {!unsent.length && <li className="text-sm text-gray-500 py-6 text-center">Nothing waiting.</li>}</ul>
+    </section>
+    <section className={`${card} p-6`} data-testid="task-reports">
+      <div className="flex items-center justify-between mb-1"><h3 className="text-base font-semibold text-white">Test reports ready ({ready.length})</h3><Link href="/diagnostics/patient-reports/laboratory" className="text-xs text-blue-400">Open reports</Link></div>
+      <p className="text-sm text-gray-500 mb-4">Results that came back for tests you ordered in the last 7 days.</p>
+      <ul className="space-y-2">{ready.slice(0, 8).map((o) => <li key={o.id} className="flex items-center justify-between gap-3 text-sm"><span className="text-white">{fullName(patientOf(db, o.patientId))} <span className="text-gray-500">· {o.testName}</span></span><Link href={o.category === 'Radiology' ? '/diagnostics/patient-reports/radiology' : '/diagnostics/patient-reports/laboratory'} className="text-xs text-blue-400 underline">{o.category} report</Link></li>)}
+        {!ready.length && <li className="text-sm text-gray-500 py-6 text-center">No new result.</li>}</ul>
+    </section>
     <section className={`${card} p-6`}>
       <h3 className="text-base font-semibold text-white mb-1">Follow-ups to review ({fus.length})</h3>
       <p className="text-sm text-gray-500 mb-4">Patients you asked to come back who have not booked yet.</p>
@@ -191,6 +221,7 @@ export default function DoctorDashboard() {
           <Pill value={f.state} />
         </li>))}{!fus.length && <li className="text-sm text-gray-500 py-8 text-center"><ClipboardList className="mx-auto mb-2" size={36} />No pending follow-ups.</li>}</ul>
     </section>
+    </div>
   );
 
   const statsTab = (
@@ -212,6 +243,9 @@ export default function DoctorDashboard() {
         <Stat icon={CheckCircle2} label="With you now" value={inRoom ? tokenLabel(inRoom.tokenNo) : '-'} note={inRoom ? fullName(patientOf(db, inRoom.patientId)) : waiting[0] ? `Next: ${tokenLabel(waiting[0].tokenNo)}` : 'Nobody in the room'} tone="bg-emerald-500/10 text-emerald-500" href="/doctor/appointments/today" />
         <Stat icon={Users} label="My patients" value={myPatients.length} note={`${admitted.length} admitted under you`} tone="bg-amber-500/10 text-amber-500" href="/patients" />
         <Stat icon={ClipboardList} label="Follow-ups to review" value={fus.length} note={`${fuDue.length} due or overdue`} tone="bg-purple-500/10 text-purple-500" href="/dashboard/doctor" />
+        <Stat icon={AlertCircle} label="Incomplete visits" value={carried.length} note={`${missed.length} booking${missed.length === 1 ? '' : 's'} never attended`} tone="bg-amber-500/10 text-amber-500" href="/doctor/appointments/today?view=incomplete" />
+        <Stat icon={ClipboardList} label="Prescriptions to finish" value={unsent.length} note={`${unsent.filter((r) => r.status === 'Draft').length} draft, ${unsent.filter((r) => r.status === 'Approved').length} approved not sent`} tone="bg-indigo-500/10 text-indigo-500" href="/prescriptions/create" />
+        <Stat icon={Activity} label="Test reports ready" value={ready.length} note="lab and radiology, last 7 days" tone="bg-emerald-500/10 text-emerald-500" href="/diagnostics/patient-reports/laboratory" />
       </div>
 
       <Tabs tabs={[{ id: 'overview', label: 'Today\'s overview', node: overview }, { id: 'schedule', label: 'Schedule', node: schedule }, { id: 'week', label: 'My week', node: weekTab }, { id: 'patients', label: 'Patients', node: patientsTab }, { id: 'tasks', label: 'Tasks', node: tasksTab }, { id: 'stats', label: 'Hospital stats', node: statsTab }]} />
