@@ -1,5 +1,6 @@
 import { LayoutDashboard, Building2 } from "lucide-react";
 import type { NavItem } from "./types";
+import { ipdMenuItem } from "./ipd";
 
 // Module A: Hospital Administration, in workflow order:
 // Hospital Setup -> Department Creation -> Room & Bed Configuration -> Staff Assignment ->
@@ -33,4 +34,5 @@ export const adminMenu: NavItem[] = [
     href: "/admin/hospital-admin",
     subItems: hospitalAdministrationItems,
   },
+  ipdMenuItem,
 ];

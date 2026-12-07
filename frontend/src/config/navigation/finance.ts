@@ -1,5 +1,6 @@
 import { Banknote, Calculator, FileText, Landmark, LayoutDashboard, Percent, Receipt, Shield, Users, Wallet } from "lucide-react";
 import type { NavItem } from "./types";
+import { ipdClearanceItem } from "./ipd";
 
 // Workflow menu: only the sections this department uses, in the order the work flows.
 export const financeMenu: NavItem[] = [
@@ -146,4 +147,5 @@ export const financeMenu: NavItem[] = [
         { label: "Department Revenue Report", href: "/finance/reports/department" },
       ],
     },
+  ipdClearanceItem,
 ];

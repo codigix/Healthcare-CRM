@@ -1,5 +1,6 @@
 import { BarChart3, ClipboardList, LayoutDashboard, Package, Pill, Receipt, Shield, ShoppingBag, Stethoscope } from "lucide-react";
 import type { NavItem } from "./types";
+import { ipdClearanceItem } from "./ipd";
 
 // Workflow menu: only the sections this department uses, in the order the work flows.
 export const pharmacyMenu: NavItem[] = [
@@ -112,4 +113,5 @@ export const pharmacyMenu: NavItem[] = [
         { label: "Inventory Valuation", href: "/pharmacy/reports/valuation" },
       ],
     },
+  ipdClearanceItem,
 ];

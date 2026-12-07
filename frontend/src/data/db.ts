@@ -28,7 +28,9 @@ export const CLINICAL_COLLECTIONS = ['prescriptions', 'diagnosticOrders', 'encou
 export const LAB_COLLECTIONS = ['samples', 'homeCollections'] as const;
 export const RAD_COLLECTIONS = ['radRooms', 'radProtocols', 'reportSignatures', 'reportDownloads'] as const;
 export const EQUIP_COLLECTIONS = ['equipment', 'eqPlans', 'eqWorkOrders', 'eqContracts', 'eqCalibrations', 'eqDowntimes'] as const;
-export const COLLECTIONS = [...ADMIN_COLLECTIONS, ...RECEPTION_COLLECTIONS, ...CLINICAL_COLLECTIONS, ...LAB_COLLECTIONS, ...RAD_COLLECTIONS, ...EQUIP_COLLECTIONS] as const;
+// In-Patient Management: audit trail of every admission, edit, bed transfer, bed status change, discharge and cancellation.
+export const IPD_COLLECTIONS = ['ipdEvents'] as const;
+export const COLLECTIONS = [...ADMIN_COLLECTIONS, ...RECEPTION_COLLECTIONS, ...CLINICAL_COLLECTIONS, ...LAB_COLLECTIONS, ...RAD_COLLECTIONS, ...EQUIP_COLLECTIONS, ...IPD_COLLECTIONS] as const;
 export type CollectionName = (typeof COLLECTIONS)[number];
 export type Db = Record<CollectionName, Row[]>;
 
@@ -85,6 +87,12 @@ function load(): Db {
 if (typeof window !== 'undefined') {
   // Another browser tab changed the data: reload it.
   window.addEventListener('storage', (e) => { if (e.key === STORAGE_KEY) { state = null; emit(); } });
+}
+
+/** Re-read the saved data before a write that must not race another tab (bed allocation). Every write is saved at once, so nothing is lost. */
+export function reloadFromStorage() {
+  if (typeof window === 'undefined') return;
+  try { if (localStorage.getItem(STORAGE_KEY)) state = null; } catch { /* storage unavailable: keep the in-memory data */ }
 }
 
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
@@ -309,6 +317,14 @@ const RULES: Partial<Record<CollectionName, Rule>> = {
   admissions: {
     label: 'admission', required: { patientId: 'Patient', bedId: 'Bed', doctorId: 'Doctor', departmentId: 'Department', admittedAt: 'Admission date', status: 'Status' },
     parents: [{ field: 'patientId', col: 'patients', label: 'The patient' }, { field: 'doctorId', col: 'staff', label: 'The doctor' }, { field: 'departmentId', col: 'departments', label: 'The department' }],
+    unique: [{ fields: ['admissionNo'], message: 'This admission number is already used' }],
+    check: (d, all, id) => {
+      if (d.status !== 'Admitted') return;
+      // never two open admissions for one patient, never two patients in one bed
+      if (all.admissions.some((a) => a.id !== id && a.status === 'Admitted' && a.patientId === d.patientId)) throw new DbError('This patient is already admitted');
+      const inBed = all.admissions.find((a) => a.id !== id && a.status === 'Admitted' && a.bedId === d.bedId);
+      if (inBed) throw new DbError(`Bed ${d.bedNumber || ''} is already allocated to another admitted patient`.replace('  ', ' '));
+    },
   },
   prescriptions: {
     label: 'prescription', required: { patientId: 'Patient', doctorId: 'Doctor' },

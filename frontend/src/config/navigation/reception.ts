@@ -1,5 +1,6 @@
 import { LayoutDashboard, MessageSquare, Search, UserPlus, Fingerprint, FileText, Stethoscope, CalendarCheck, Ticket, ListOrdered, Footprints, FolderOpen, ArrowLeftRight, LogOut, HeartHandshake, Receipt } from "lucide-react";
 import type { NavItem } from "./types";
+import { ipdMenuItem } from "./ipd";
 
 // Module B: Reception. The order follows the patient flow:
 // Enquiry -> Existing / new patient -> Registration -> UHID -> Profile -> Department & doctor ->
@@ -16,6 +17,7 @@ export const receptionMenu: NavItem[] = [
   { icon: Ticket, label: "Token Management", href: `${B}/tokens` },
   { icon: ListOrdered, label: "OPD Queue", href: `${B}/queue` },
   { icon: FolderOpen, label: "Patient Documents", href: `${B}/documents` },
+  ipdMenuItem,
   { icon: ArrowLeftRight, label: "Patient Transfer", href: `${B}/transfers` },
   { icon: LogOut, label: "Patient Discharge Registration", href: `${B}/discharge` },
   { icon: HeartHandshake, label: "Follow-up & Feedback", href: `${B}/follow-up` },

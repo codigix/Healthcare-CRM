@@ -153,6 +153,15 @@ export function careStatus(db: Db, patient: Row): { value: string; detail: strin
   return { value: 'Registered', detail: 'no visit yet' };
 }
 
+/** Next IPD admission number of this year, e.g. IPD-2026-0007 (one series for every admission screen). */
+export function nextAdmissionNo(db: Db, year = new Date().getFullYear()): string {
+  const pre = `IPD-${year}-`; let max = 0;
+  for (const a of db.admissions) { const s = String(a.admissionNo || ''); if (s.startsWith(pre)) max = Math.max(max, Number(s.slice(pre.length)) || 0); }
+  return `${pre}${String(max + 1).padStart(4, '0')}`;
+}
+/** Admission number to show; admissions made before numbering existed get a stable fallback from their id. */
+export const admissionNoOf = (a?: Row) => (a ? String(a.admissionNo || `IPD-${String(a.id).slice(-6).toUpperCase()}`) : '');
+
 export function admitPatient(input: { patientId: string; bedId: string; doctorId: string; diagnosis: string; admissionType: string }): Row {
   let out: Row | undefined;
   transaction((tx) => {
@@ -167,7 +176,7 @@ export function admitPatient(input: { patientId: string; bedId: string; doctorId
     tx.update('beds', bed.id, { status: 'Occupied' });
     tx.update('patients', patient.id, { patientType: 'IPD' });
     out = tx.create('admissions', {
-      patientId: patient.id, bedId: bed.id, bedNumber: bed.bedNumber, wardName: ward?.name || '', doctorId: doc.id, departmentId: doc.departmentId, admissionType: input.admissionType || 'Planned',
+      admissionNo: nextAdmissionNo(db), patientId: patient.id, bedId: bed.id, bedNumber: bed.bedNumber, wardName: ward?.name || '', doctorId: doc.id, departmentId: doc.departmentId, admissionType: input.admissionType || 'Planned',
       diagnosis: input.diagnosis.trim(), admittedAt: new Date().toISOString(), status: 'Admitted', dischargedAt: '', notes: '',
     });
   });

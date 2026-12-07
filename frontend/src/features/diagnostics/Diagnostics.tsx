@@ -2,7 +2,7 @@
 
 import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
-import { AlertTriangle, CheckCircle2, Download, Eye, FileText, FlaskConical, Plus, Printer, ScanLine, Search } from 'lucide-react';
+import { AlertTriangle, CheckCircle2, Download, Eye, FileText, FlaskConical, Plus, Printer, ScanLine, Search, X } from 'lucide-react';
 import Modal from '@/components/UI/Modal';
 import { useAuthStore } from '@/lib/store';
 import { useDb, DbError, getDb, type Row } from '@/data/db';
@@ -21,6 +21,24 @@ const card = 'bg-dark-secondary border border-gray-800 rounded-2xl';
 const tone = (s: string) => (s === 'Completed' ? 'Completed' : s === 'Cancelled' ? 'Cancelled' : s === 'Ordered' ? 'Checked-in' : 'In consultation');
 const label = (s: string, cat: string) => (s === 'Ordered' ? (cat === 'Laboratory' ? 'Waiting for sample' : 'Waiting for scan') : s === 'Sample collected' ? 'Sample collected' : s === 'In process' ? (cat === 'Laboratory' ? 'In process' : 'Reporting') : s);
 const prioTone = (p: string) => (p === 'STAT' ? 'Cancelled' : p === 'Urgent' ? 'Checked-in' : 'Registered');
+
+// ================================================================= eClinic popup frame and numbered section
+function EclModal({ title, onClose, width = 1100, children }: { title: string; onClose: () => void; width?: number; children: React.ReactNode }) {
+  return (
+    <div className="fixed inset-0 z-[95] flex items-start justify-center bg-black/40 p-4 pt-8 overflow-auto" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div role="dialog" aria-modal="true" aria-label={title} className="ecl ecl-opv" style={{ width, maxWidth: '100%' }}>
+        <div className="ecl-rps-head"><h2 style={{ fontSize: 14 }}>{title}</h2><button type="button" onClick={onClose} className="ecl-rps-close" aria-label="Close"><X size={14} strokeWidth={3} /></button></div>
+        <div className="evs evs-panel" style={{ margin: 0, minHeight: 0, padding: '12px 16px 16px', border: 0 }}>{children}</div>
+      </div>
+    </div>
+  );
+}
+const EclSection = ({ n, title, right, children }: { n: number; title: string; right?: React.ReactNode; children: React.ReactNode }) => (
+  <div style={{ marginBottom: 12 }}>
+    <h4 className="flex items-center justify-between" style={{ fontSize: 13, fontWeight: 700, color: '#0d3b6e', borderBottom: '2px solid #bad7f2', padding: '4px 0', margin: '4px 0 10px' }}><span>{n}. {title}</span>{right}</h4>
+    {children}
+  </div>
+);
 
 // ================================================================= the standard request form
 export function RequestFormModal({ category, onClose, onDone, presetPatientId = '' }: { category: Category; onClose: () => void; onDone: (m: string) => void; presetPatientId?: string }) {
@@ -58,65 +76,74 @@ export function RequestFormModal({ category, onClose, onDone, presetPatientId = 
   const pdf = async (mode: 'view' | 'download' | 'print') => { if (!made) return; try { const p = await buildRequestPdf(getDb(), groupRequests(getDb().diagnosticOrders.filter((o) => o.requestNo === made.requestNo))[0]); if (mode === 'view') viewPdf(p.dataUrl); else if (mode === 'download') downloadPdf(p.dataUrl, p.fileName); else printPdf(p.dataUrl); } catch (x) { setErr(errMsg(x)); } };
 
   if (made) return (
-    <Modal isOpen onClose={onClose} title={`${isLab ? 'Laboratory' : 'Radiology'} request created`} size="lg">
-      <div className="space-y-4 text-center" data-testid="request-made">
-        <CheckCircle2 size={44} className="mx-auto text-emerald-500" />
-        <p className="text-2xl font-semibold text-[#1f3a5f]" data-testid="made-no">{made.requestNo}</p>
-        <p className="text-sm text-gray-500">{made.tests.length} {isLab ? 'test(s)' : 'stud(ies)'} for {patient ? fullName(patient) : ''} were sent to the {isLab ? 'laboratory' : 'radiology department'}. The result and report will show on your Results page.</p>
-        <div className="flex flex-wrap justify-center gap-2"><button type="button" onClick={() => pdf('view')} className={btnPrimary}><Eye size={15} /> View request form</button><button type="button" onClick={() => pdf('download')} className={btnGhost}><Download size={15} /> Download</button><button type="button" onClick={() => pdf('print')} className={btnGhost}><Printer size={15} /> Print</button></div>
-        {err && <p className="text-sm text-red-500">{err}</p>}<button type="button" onClick={onClose} className={btnGhost}>Close</button>
+    <EclModal title={`${isLab ? 'Laboratory' : 'Radiology'} request created`} onClose={onClose} width={640}>
+      <div className="text-center" style={{ padding: '8px 0' }} data-testid="request-made">
+        <CheckCircle2 size={40} className="mx-auto" style={{ color: '#1d7a43' }} />
+        <p style={{ fontSize: 22, fontWeight: 700, color: '#0d3b6e', margin: '6px 0' }} data-testid="made-no">{made.requestNo}</p>
+        <p className="evs-sub" style={{ fontSize: 12.5, marginBottom: 12 }}>{made.tests.length} {isLab ? 'test(s)' : 'stud(ies)'} for {patient ? fullName(patient) : ''} were sent to the {isLab ? 'laboratory' : 'radiology department'}. The result and report will show on your Results page.</p>
+        <div className="flex flex-wrap justify-center gap-2"><button type="button" onClick={() => pdf('view')} className="ecl-ibtn evs-save"><Eye size={14} /><span>View request form</span></button><button type="button" onClick={() => pdf('download')} className="ecl-ibtn evs-save" style={{ background: '#2e7d32' }}><Download size={14} /><span>Download</span></button><button type="button" onClick={() => pdf('print')} className="ecl-ibtn evs-save" style={{ background: '#6b7480' }}><Printer size={14} /><span>Print</span></button></div>
+        {err && <p className="evs-note bad" role="alert">{err}</p>}
+        <div style={{ marginTop: 12 }}><button type="button" onClick={onClose} className="ecl-ibtn evs-save" style={{ background: '#6b7480' }}>Close</button></div>
       </div>
-    </Modal>
+    </EclModal>
   );
 
+  const reqF = (l: string, node: React.ReactNode, req = false) => <label className="evs-f"><span>{l}{req && <b style={{ color: '#c62828' }}> *</b>}</span><div>{node}</div></label>;
   return (
-    <Modal isOpen onClose={onClose} title={isLab ? 'New laboratory test request' : 'New radiology imaging request'} size="5xl">
-      <form onSubmit={submit} noValidate className="space-y-6" data-testid="request-form">
-        <section className="space-y-3"><h3 className="text-sm font-semibold text-white">1. Patient</h3>
+    <EclModal title={isLab ? 'New laboratory test request' : 'New radiology imaging request'} onClose={onClose}>
+      <form onSubmit={submit} noValidate data-testid="request-form">
+        <EclSection n={1} title="Patient">
           <PatientSearchBox value={patient} onChange={pickPatient} />
-          {patient && <p className="text-xs text-gray-500">{fullName(patient)} · {patient.uhid} · {ageOf(patient.dob)} / {patient.gender}{patient.bloodGroup ? ` · ${patient.bloodGroup}` : ''}{encounter ? ` · linked to consultation ${encounter.encounterNo}` : appt ? " · linked to today's visit" : ' · no visit today'}</p>}</section>
+          {patient && <p className="evs-note" style={{ margin: '8px 0 0' }}><b>{fullName(patient)}</b> · {patient.uhid} · {ageOf(patient.dob)} / {patient.gender}{patient.bloodGroup ? ` · ${patient.bloodGroup}` : ''}{encounter ? ` · linked to consultation ${encounter.encounterNo}` : appt ? " · linked to today's visit" : ' · no visit today'}</p>}
+        </EclSection>
 
-        <section className="space-y-3"><h3 className="text-sm font-semibold text-white">2. Request details</h3>
-          <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-            <Field label="Priority" required><select value={priority} onChange={(e) => setPriority(e.target.value)} className={inputCls} data-testid="req-priority">{PRIORITIES.map((p) => <option key={p}>{p}</option>)}</select></Field>
-            <Field label="Required on" required><input type="date" min={todayStr()} value={date} onChange={(e) => setDate(e.target.value)} className={inputCls} data-testid="req-date" /></Field>
-            {isLab && <Field label="Collection point"><select value={point} onChange={(e) => setPoint(e.target.value)} className={inputCls}>{['OPD lab', 'Ward bedside', 'Emergency', 'Home collection'].map((p) => <option key={p}>{p}</option>)}</select></Field>}
-            <Field label="Requesting doctor" required>{mine ? <input readOnly value={staffName(db, mine)} className={`${inputCls} opacity-70`} /> : <select value={doctorId} onChange={(e) => setDoctorId(e.target.value)} className={inputCls}><option value="">Select doctor</option>{doctorsOf(db).map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select>}</Field>
-          </div></section>
+        <EclSection n={2} title="Request details">
+          <div className="evs-grid2">
+            {reqF('Priority', <select value={priority} onChange={(e) => setPriority(e.target.value)} data-testid="req-priority">{PRIORITIES.map((p) => <option key={p}>{p}</option>)}</select>, true)}
+            {reqF('Required on', <input type="date" min={todayStr()} value={date} onChange={(e) => setDate(e.target.value)} data-testid="req-date" />, true)}
+            {isLab && reqF('Collection point', <select value={point} onChange={(e) => setPoint(e.target.value)}>{['OPD lab', 'Ward bedside', 'Emergency', 'Home collection'].map((p) => <option key={p}>{p}</option>)}</select>)}
+            {reqF('Requesting doctor', mine ? <input readOnly className="evs-ro" value={staffName(db, mine)} /> : <select value={doctorId} onChange={(e) => setDoctorId(e.target.value)}><option value="">Select doctor</option>{doctorsOf(db).map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select>, true)}
+          </div>
+        </EclSection>
 
-        <section className="space-y-3"><h3 className="text-sm font-semibold text-white">3. Clinical information</h3>
-          <div className="grid grid-cols-2 gap-4">
-            <Field label="Clinical history / reason for the request" required half={false}><textarea rows={2} value={history} onChange={(e) => setHistory(e.target.value)} className={inputCls} data-testid="req-history" placeholder="Symptoms, duration, what you want to rule out" /></Field>
-            <Field label="Provisional diagnosis" required><input value={dx} onChange={(e) => setDx(e.target.value)} className={inputCls} data-testid="req-dx" /></Field>
-            <Field label="Current medication / relevant history"><input value={meds} onChange={(e) => setMeds(e.target.value)} className={inputCls} /></Field>
-          </div></section>
+        <EclSection n={3} title="Clinical information">
+          {reqF('Clinical history / reason', <textarea rows={2} value={history} onChange={(e) => setHistory(e.target.value)} data-testid="req-history" placeholder="Symptoms, duration, what you want to rule out" />, true)}
+          <div className="evs-grid2">
+            {reqF('Provisional diagnosis', <input value={dx} onChange={(e) => setDx(e.target.value)} data-testid="req-dx" />, true)}
+            {reqF('Current medication', <input value={meds} onChange={(e) => setMeds(e.target.value)} placeholder="Relevant history" />)}
+          </div>
+        </EclSection>
 
-        <section className="space-y-3"><h3 className="text-sm font-semibold text-white">4. {isLab ? 'Tests required' : 'Studies required'} <span className="text-xs font-normal text-gray-500">({picked.length} chosen)</span></h3>
-          <div className="relative max-w-sm"><Search size={14} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search the list" className="pl-9 pr-3 py-2 w-full text-sm" data-testid="req-search" /></div>
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-2" data-testid="req-tests">{shown.map((t) => (
-            <label key={t} className={`flex items-start gap-2 px-3 py-2 rounded-xl border text-sm cursor-pointer ${picked.includes(t) ? 'border-[#5fd6d0] bg-[#e9fbfa]' : 'border-gray-700'}`}><input type="checkbox" checked={picked.includes(t)} onChange={() => toggle(t)} className="mt-0.5" data-test-name={t} />
-              <span><span className="text-white">{t}</span>{isLab && SPECIMEN[t] && <span className="block text-[11px] text-gray-500">{SPECIMEN[t].specimen}{SPECIMEN[t].fasting ? ' · fasting' : ''}</span>}</span></label>))}
-            {!shown.length && <p className="text-sm text-gray-500 col-span-full">No match. Use "Other" below.</p>}</div>
-          <Field label={isLab ? 'Other test (not in the list)' : 'Other study (not in the list)'} half={false}><input value={other} onChange={(e) => setOther(e.target.value)} className={inputCls} data-testid="req-other" /></Field>
-          {isLab && <label className="flex items-center gap-2 text-sm text-gray-300"><input type="checkbox" checked={fasting || needsFast} disabled={needsFast} onChange={(e) => setFasting(e.target.checked)} />Patient must fast before the sample{needsFast ? ' (needed for a chosen test)' : ''}</label>}</section>
+        <EclSection n={4} title={isLab ? 'Tests required' : 'Studies required'} right={<span className="evs-sub">{picked.length} chosen</span>}>
+          <div className="relative" style={{ maxWidth: 340, marginBottom: 8 }}><Search size={13} style={{ position: 'absolute', left: 8, top: 8, color: '#7a8592' }} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search the list" style={{ paddingLeft: 26 }} data-testid="req-search" /></div>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3" style={{ gap: 6 }} data-testid="req-tests">{shown.map((t) => (
+            <label key={t} className="flex items-start gap-2 cursor-pointer" style={{ padding: '6px 9px', fontSize: 12, border: `1px solid ${picked.includes(t) ? '#1b7fc7' : '#cfd8e3'}`, background: picked.includes(t) ? '#e8f2fd' : '#fff' }}><input type="checkbox" checked={picked.includes(t)} onChange={() => toggle(t)} style={{ marginTop: 2 }} data-test-name={t} />
+              <span><span style={{ color: '#243a55', fontWeight: picked.includes(t) ? 600 : 400 }}>{t}</span>{isLab && SPECIMEN[t] && <span className="block evs-sub">{SPECIMEN[t].specimen}{SPECIMEN[t].fasting ? ' · fasting' : ''}</span>}</span></label>))}
+            {!shown.length && <p className="evs-sub col-span-full">No match. Use "Other" below.</p>}</div>
+          <div style={{ marginTop: 10 }}>{reqF(isLab ? 'Other test' : 'Other study', <input value={other} onChange={(e) => setOther(e.target.value)} placeholder="Not in the list" data-testid="req-other" />)}</div>
+          {isLab && <label className="evs-chk" style={{ paddingLeft: 140 }}><input type="checkbox" checked={fasting || needsFast} disabled={needsFast} onChange={(e) => setFasting(e.target.checked)} />Patient must fast before the sample{needsFast ? ' (needed for a chosen test)' : ''}</label>}
+        </EclSection>
 
         {!isLab && (
-          <section className="space-y-3"><h3 className="text-sm font-semibold text-white">5. Imaging details</h3>
-            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-              <Field label="Body part / region" required><input value={body} onChange={(e) => setBody(e.target.value)} className={inputCls} data-testid="req-body" placeholder="e.g. Right knee" /></Field>
-              <Field label="Laterality"><select value={side} onChange={(e) => setSide(e.target.value)} className={inputCls}>{LATERALITY.map((p) => <option key={p}>{p}</option>)}</select></Field>
-              <Field label="Contrast needed" required><select value={contrast} onChange={(e) => setContrast(e.target.value)} className={inputCls} data-testid="req-contrast"><option value="">Select</option><option>No</option><option>Yes</option></select></Field>
-              {askPreg && <Field label="Pregnancy status" required><select value={preg} onChange={(e) => setPreg(e.target.value)} className={inputCls} data-testid="req-preg">{PREGNANCY.map((p) => <option key={p}>{p}</option>)}</select></Field>}
-              <Field label="Allergies (contrast / drugs)"><input value={allergy} onChange={(e) => setAllergy(e.target.value)} className={inputCls} /></Field>
-              <Field label="Implants / pacemaker"><input value={implants} onChange={(e) => setImplants(e.target.value)} className={inputCls} /></Field>
-            </div></section>)}
+          <EclSection n={5} title="Imaging details">
+            <div className="evs-grid2">
+              {reqF('Body part / region', <input value={body} onChange={(e) => setBody(e.target.value)} data-testid="req-body" placeholder="e.g. Right knee" />, true)}
+              {reqF('Laterality', <select value={side} onChange={(e) => setSide(e.target.value)}>{LATERALITY.map((p) => <option key={p}>{p}</option>)}</select>)}
+              {reqF('Contrast needed', <select value={contrast} onChange={(e) => setContrast(e.target.value)} data-testid="req-contrast"><option value="">Select</option><option>No</option><option>Yes</option></select>, true)}
+              {askPreg && reqF('Pregnancy status', <select value={preg} onChange={(e) => setPreg(e.target.value)} data-testid="req-preg">{PREGNANCY.map((p) => <option key={p}>{p}</option>)}</select>, true)}
+              {reqF('Allergies', <input value={allergy} onChange={(e) => setAllergy(e.target.value)} placeholder="Contrast / drugs" />)}
+              {reqF('Implants / pacemaker', <input value={implants} onChange={(e) => setImplants(e.target.value)} />)}
+            </div>
+          </EclSection>)}
 
-        <Field label="Additional notes for the department" half={false}><textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} className={inputCls} /></Field>
-        <label className="flex items-start gap-2 text-sm text-gray-300 p-3 rounded-xl border border-gray-700"><input type="checkbox" checked={declared} onChange={(e) => setDeclared(e.target.checked)} className="mt-0.5" data-testid="req-declare" />I confirm that the patient and clinical details above are correct and that this {isLab ? 'test' : 'imaging'} is medically needed.</label>
-        {err && <p className="text-sm text-red-500 bg-red-500/10 border border-red-500/30 rounded-lg px-3 py-2" role="alert" data-testid="req-error">{err}</p>}
-        <div className="flex justify-end gap-3"><button type="button" onClick={onClose} className={btnGhost}>Cancel</button><button type="submit" disabled={busy} className={btnPrimary} data-testid="req-submit">Send request</button></div>
+        <EclSection n={isLab ? 5 : 6} title="Notes and confirmation">
+          {reqF('Notes for the department', <textarea rows={2} value={notes} onChange={(e) => setNotes(e.target.value)} />)}
+          <label className="flex items-start gap-2" style={{ padding: 10, border: '1px solid #cfd8e3', background: '#f5f8fc', fontSize: 12 }}><input type="checkbox" checked={declared} onChange={(e) => setDeclared(e.target.checked)} style={{ marginTop: 2 }} data-testid="req-declare" />I confirm that the patient and clinical details above are correct and that this {isLab ? 'test' : 'imaging'} is medically needed.</label>
+        </EclSection>
+        {err && <p className="evs-note bad" style={{ margin: '0 0 10px' }} role="alert" data-testid="req-error">{err}</p>}
+        <div className="flex justify-end gap-2"><button type="button" onClick={onClose} className="ecl-ibtn evs-save" style={{ background: '#6b7480' }}>Cancel</button><button type="submit" disabled={busy} className="ecl-ibtn evs-save" style={{ opacity: busy ? 0.5 : 1 }} data-testid="req-submit">{isLab ? <FlaskConical size={14} /> : <ScanLine size={14} />}<span>Send request</span></button></div>
       </form>
-    </Modal>
+    </EclModal>
   );
 }
 
@@ -162,47 +189,53 @@ export function DoctorRequests({ category }: { category: Category }) {
   const isLab = category === 'Laboratory';
   const mine = myDoctorId(db, user);
   const groups = useMemo(() => groupRequests(db.diagnosticOrders.filter((o) => o.category === category && (!mine || o.doctorId === mine))), [db.diagnosticOrders, category, mine]);
-  if (!mounted) return <div className="py-16 text-center text-sm text-gray-400">Loading...</div>;
+  if (!mounted) return <div className="evs"><p className="evs-hint">Loading...</p></div>;
 
   const t = todayStr();
   const ready = (g: RequestGroup) => g.tests.some((x) => x.status === 'Completed' && !x.reviewedAt);
   const list = groups.filter((g) => (tab === 'all' || (tab === 'waiting' ? g.status === 'Ordered' : tab === 'progress' ? g.status === 'In progress' : tab === 'ready' ? ready(g) : tab === 'done' ? g.status === 'Completed' : g.status === 'Cancelled')) && (!prio || g.priority === prio)
     && (!q.trim() || `${g.requestNo} ${fullName(patientOf(db, g.patientId))} ${patientOf(db, g.patientId)?.uhid} ${g.tests.map((x) => x.testName).join(' ')}`.toLowerCase().includes(q.trim().toLowerCase())));
-  const tile = (l: string, v: number, note: string, c = 'text-white') => <div className={`${card} p-5`}><p className="text-sm text-gray-400">{l}</p><p className={`text-3xl font-semibold mt-3 ${c}`}>{v}</p><p className="text-xs text-gray-500 mt-1">{note}</p></div>;
+  const tile = (l: string, v: number, note: string, color: string) => <span style={{ borderLeft: `4px solid ${color}`, paddingLeft: 8 }} title={note}>{l}: <b>{v}</b> <span className="evs-sub">{note}</span></span>;
   const openG = groups.find((g) => g.requestNo === open);
+  const title = isLab ? 'Lab Test Requests' : 'Radiology Requests';
+  const TABS = [['all', 'All'], ['waiting', isLab ? 'Waiting for sample' : 'Waiting for scan'], ['progress', 'In progress'], ['ready', 'Results ready'], ['done', 'Completed'], ['cancelled', 'Cancelled']] as const;
+  const countOf = (k: string) => groups.filter((g) => k === 'all' || (k === 'waiting' ? g.status === 'Ordered' : k === 'progress' ? g.status === 'In progress' : k === 'ready' ? ready(g) : k === 'done' ? g.status === 'Completed' : g.status === 'Cancelled')).length;
 
   return (
-    <div className="space-y-6">
-      <div className="flex flex-wrap items-end justify-between gap-3">
-        <div><h1 className="text-2xl font-semibold text-white flex items-center gap-2">{isLab ? <FlaskConical size={24} className="text-blue-500" /> : <ScanLine size={24} className="text-blue-500" />}{isLab ? 'Lab Test Requests' : 'Radiology Requests'}</h1>
-          <p className="text-sm text-gray-400 mt-1">{isLab ? 'Order blood work, panels and pathology tests.' : 'Order X-ray, ultrasound, CT, MRI and other imaging.'} The {isLab ? 'laboratory' : 'radiology department'} receives each request and uploads the report here.</p></div>
-        <button type="button" onClick={() => setAdding(true)} className={btnPrimary} data-testid="create-new"><Plus size={16} /> Create New</button>
+    <div className="evs" data-testid="req-page">
+      <h1 className="evs-h1">{title}</h1>
+      <div className="evs-info" data-testid="req-tiles">
+        <span style={{ marginRight: 'auto', fontWeight: 700, fontSize: 13 }} className="flex items-center gap-2">{isLab ? <FlaskConical size={16} /> : <ScanLine size={16} />}{title} <span className="evs-sub" style={{ fontWeight: 400 }}>{isLab ? 'blood work, panels and pathology' : 'X-ray, ultrasound, CT, MRI'}</span></span>
+        {tile('Requests today', groups.filter((g) => String(g.orderedAt).slice(0, 10) === t).length, 'raised by you', '#1e9bea')}
+        {tile(isLab ? 'Waiting for sample' : 'Waiting for scan', groups.filter((g) => g.status === 'Ordered').length, 'not started', '#b26a00')}
+        {tile('In progress', groups.filter((g) => g.status === 'In progress').length, isLab ? 'being tested' : 'being reported', '#5b4fc7')}
+        {tile('Results ready', groups.filter(ready).length, 'not reviewed', '#1d7a43')}
       </div>
-      {flash && <Alert kind="ok"><span data-testid="req-flash">{flash}</span></Alert>}
-      <div className="grid grid-cols-2 xl:grid-cols-4 gap-4" data-testid="req-tiles">
-        {tile('Requests today', groups.filter((g) => String(g.orderedAt).slice(0, 10) === t).length, 'raised by you')}
-        {tile(isLab ? 'Waiting for sample' : 'Waiting for scan', groups.filter((g) => g.status === 'Ordered').length, 'not started yet', 'text-amber-500')}
-        {tile('In progress', groups.filter((g) => g.status === 'In progress').length, isLab ? 'sample taken or being tested' : 'scan done or being reported', 'text-indigo-500')}
-        {tile('Results ready', groups.filter(ready).length, 'not reviewed by you yet', 'text-emerald-600')}
+      <div className="evs-tabs" style={{ gridTemplateColumns: `repeat(${TABS.length}, minmax(0, 1fr))` }} role="tablist">
+        {TABS.map(([k, l]) => <button key={k} role="tab" type="button" aria-selected={tab === k} onClick={() => setTab(k)} className={`evs-tab ${tab === k ? 'on' : ''}`} style={{ whiteSpace: 'nowrap' }} data-testid={`tab-${k}`}>{l.toUpperCase()} ({countOf(k)})</button>)}
       </div>
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="inline-flex max-w-full overflow-x-auto p-1 rounded-2xl bg-gray-500/10 gap-1" role="tablist">{([['all', 'All'], ['waiting', 'Waiting'], ['progress', 'In progress'], ['ready', 'Results ready'], ['done', 'Completed'], ['cancelled', 'Cancelled']] as const).map(([k, l]) => <button key={k} role="tab" type="button" aria-selected={tab === k} onClick={() => setTab(k)} className={`px-3 py-2 text-sm font-medium rounded-xl whitespace-nowrap ${tab === k ? 'wn-tab-on bg-[#1f3a5f] text-white' : 'text-gray-400'}`} data-testid={`tab-${k}`}>{l}</button>)}</div>
-        <div className="relative"><Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search request, patient or test" className="pl-9 pr-3 py-2 w-72 text-sm" data-testid="req-find" /></div>
-        <select value={prio} onChange={(e) => setPrio(e.target.value)} className="px-3 py-2 text-sm"><option value="">All priorities</option>{PRIORITIES.map((p) => <option key={p}>{p}</option>)}</select>
-        <span className="ml-auto text-xs text-gray-500">{list.length} request{list.length === 1 ? '' : 's'}</span>
+      <div className="evs-bar" style={{ flexWrap: 'wrap', gap: 8 }}>
+        <span className="flex flex-wrap items-center gap-2">
+          <span className="relative"><Search size={13} style={{ position: 'absolute', left: 7, top: 8, color: '#7a8592' }} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search request, patient or test" style={{ paddingLeft: 24, width: 260 }} data-testid="req-find" /></span>
+          <select value={prio} onChange={(e) => setPrio(e.target.value)} aria-label="Priority"><option value="">All priorities</option>{PRIORITIES.map((p) => <option key={p}>{p}</option>)}</select>
+          <span className="evs-sub">{list.length} request{list.length === 1 ? '' : 's'}</span>
+        </span>
+        <button type="button" onClick={() => setAdding(true)} className="ecl-ibtn evs-save" data-testid="create-new"><Plus size={14} /><span>Create New</span></button>
       </div>
-      <div className={`${card} overflow-hidden`}><div className="overflow-x-auto"><table className="w-full text-sm" data-testid="req-table">
-        <thead><tr className="text-left">{['Request', 'Date', 'Patient', isLab ? 'Tests' : 'Studies', 'Priority', 'Status', ''].map((h, i) => <th key={i} className="px-4 py-3">{h}</th>)}</tr></thead>
-        <tbody>{list.map((g) => { const p = patientOf(db, g.patientId); const done = g.tests.filter((x) => x.status === 'Completed').length; return (
-          <tr key={g.requestNo} className="border-b border-gray-800 align-top" data-req={g.requestNo}>
-            <td className="px-4 py-3 font-medium text-white whitespace-nowrap">{g.requestNo}</td><td className="px-4 py-3 whitespace-nowrap">{dateTimeOf(g.orderedAt)}</td>
-            <td className="px-4 py-3 min-w-[160px]"><Link href={`/front-office/profile/${g.patientId}`} className="text-white hover:underline">{fullName(p)}</Link><span className="block text-xs text-gray-500">{p?.uhid} · {p ? `${ageOf(p.dob)} / ${p.gender}` : ''}</span></td>
-            <td className="px-4 py-3 min-w-[200px]"><div className="flex flex-wrap gap-1">{g.tests.map((x) => <span key={x.id} className={`px-2 py-0.5 rounded-lg text-xs border ${x.status === 'Completed' ? (x.abnormal ? 'bg-red-50 border-red-200 text-red-600' : 'bg-[#e9fbfa] border-[#bfeeed] text-[#0e4f55]') : x.status === 'Cancelled' ? 'bg-gray-100 border-gray-200 text-gray-400 line-through' : 'bg-white border-gray-300 text-gray-700'}`}>{x.testName}</span>)}</div><span className="block text-[11px] text-gray-400 mt-1">{done} of {g.tests.length} reported</span></td>
-            <td className="px-4 py-3"><Pill value={prioTone(g.priority)} label={g.priority} /></td>
-            <td className="px-4 py-3"><Pill value={tone(g.status === 'In progress' ? 'In process' : g.status)} label={g.status === 'Ordered' ? (isLab ? 'Waiting for sample' : 'Waiting for scan') : g.status} />{ready(g) && <span className="block text-[11px] text-emerald-600 mt-1">Result ready</span>}</td>
-            <td className="px-4 py-3 text-right whitespace-nowrap"><button type="button" onClick={() => setOpen(g.requestNo)} className="inline-flex px-3 py-1.5 rounded-lg text-xs font-medium bg-[#a5f0ec] text-[#0e4f55]" data-testid={`view-${g.requestNo}`}>{ready(g) ? 'View result' : 'View'}</button></td>
+      {flash && <p className="evs-note ok" role="status"><span data-testid="req-flash">{flash}</span></p>}
+      <div style={{ overflowX: 'auto', padding: '8px 10px 12px' }}><table className="evs-table" data-testid="req-table">
+        <thead><tr>{['SN', 'Request', 'Date', 'Patient', isLab ? 'Tests' : 'Studies', 'Priority', 'Status', 'Action'].map((h) => <th key={h}>{h}</th>)}</tr></thead>
+        <tbody>{list.map((g, i) => { const p = patientOf(db, g.patientId); const done = g.tests.filter((x) => x.status === 'Completed').length; return (
+          <tr key={g.requestNo} data-req={g.requestNo}>
+            <td>{i + 1}</td>
+            <td style={{ whiteSpace: 'nowrap' }}><b>{g.requestNo}</b></td><td style={{ whiteSpace: 'nowrap' }}>{dateTimeOf(g.orderedAt)}</td>
+            <td style={{ minWidth: 150 }}><Link href={`/front-office/profile/${g.patientId}`} className="evs-link" style={{ fontSize: 12, fontWeight: 600, textDecoration: 'none' }}>{fullName(p)}</Link><div className="evs-sub">{p?.uhid} · {p ? `${ageOf(p.dob)} / ${p.gender}` : ''}</div></td>
+            <td style={{ minWidth: 200 }}><div className="flex flex-wrap gap-1">{g.tests.map((x) => <span key={x.id} style={{ padding: '1px 6px', fontSize: 11, border: '1px solid', ...(x.status === 'Completed' ? (x.abnormal ? { background: '#fdeceb', borderColor: '#f3b8b4', color: '#b3261e' } : { background: '#e9f7ee', borderColor: '#b6e0c4', color: '#1d7a43' }) : x.status === 'Cancelled' ? { background: '#f1f3f5', borderColor: '#d9dee5', color: '#8a94a0', textDecoration: 'line-through' } : { background: '#fff', borderColor: '#cfd8e3', color: '#2f3b49' }) }}>{x.testName}</span>)}</div><div className="evs-sub" style={{ marginTop: 3 }}>{done} of {g.tests.length} reported</div></td>
+            <td><Pill value={prioTone(g.priority)} label={g.priority} /></td>
+            <td><Pill value={tone(g.status === 'In progress' ? 'In process' : g.status)} label={g.status === 'Ordered' ? (isLab ? 'Waiting for sample' : 'Waiting for scan') : g.status} />{ready(g) && <div className="evs-sub" style={{ color: '#1d7a43', marginTop: 3 }}>Result ready</div>}</td>
+            <td style={{ whiteSpace: 'nowrap' }}><button type="button" onClick={() => setOpen(g.requestNo)} className="ecl-ibtn evs-save" style={{ height: 26, fontSize: 11.5, ...(ready(g) ? { background: '#2e7d32' } : {}) }} data-testid={`view-${g.requestNo}`}><Eye size={13} /><span>{ready(g) ? 'View result' : 'View'}</span></button></td>
           </tr>); })}
-          {!list.length && <tr><td colSpan={7} className="px-4 py-12 text-center text-gray-500">{groups.length ? 'No request matches.' : `No request yet. Press Create New to order ${isLab ? 'a test' : 'a study'}.`}</td></tr>}</tbody></table></div></div>
+          {!list.length && <tr><td colSpan={8} className="evs-none">{groups.length ? 'No request matches.' : `No request yet. Press Create New to order ${isLab ? 'a test' : 'a study'}.`}</td></tr>}</tbody></table></div>
       {adding && <RequestFormModal category={category} onClose={() => setAdding(false)} onDone={setFlash} />}
       {openG && <RequestDetail g={openG} onClose={() => setOpen('')} canReview reviewer={staffName(db, mine) || user?.name || 'Doctor'} />}
     </div>
@@ -214,30 +247,41 @@ export function DoctorResults({ category }: { category: Category }) {
   const db = useDb(); const mounted = useMounted(); const user = useAuthStore((s) => s.user);
   const [q, setQ] = useState(''); const [view, setView] = useState<'all' | 'new' | 'abnormal'>('all'); const [err, setErr] = useState('');
   const isLab = category === 'Laboratory';
-  if (!mounted) return <div className="py-16 text-center text-sm text-gray-400">Loading...</div>;
+  if (!mounted) return <div className="evs"><p className="evs-hint">Loading...</p></div>;
   const mine = myDoctorId(db, user);
   const all = db.diagnosticOrders.filter((o) => o.category === category && o.status === 'Completed' && (!mine || o.doctorId === mine)).sort((a, b) => String(b.completedAt).localeCompare(String(a.completedAt)));
   const list = all.filter((o) => (view === 'all' || (view === 'new' ? !o.reviewedAt : !!o.abnormal)) && (!q.trim() || `${fullName(patientOf(db, o.patientId))} ${patientOf(db, o.patientId)?.uhid} ${o.testName} ${o.requestNo}`.toLowerCase().includes(q.trim().toLowerCase())));
+  const title = isLab ? 'Lab Results' : 'Radiology Reports';
+  const TABS = [['all', `ALL (${all.length})`], ['new', `NOT REVIEWED (${all.filter((o) => !o.reviewedAt).length})`], ['abnormal', `ABNORMAL (${all.filter((o) => o.abnormal).length})`]] as const;
+  const stat = (l: string, v: number, color: string) => <span style={{ borderLeft: `4px solid ${color}`, paddingLeft: 8 }}>{l}: <b>{v}</b></span>;
   return (
-    <div className="space-y-5">
-      <div><h1 className="text-2xl font-semibold text-white flex items-center gap-2"><FileText size={24} className="text-blue-500" />{isLab ? 'Lab Results' : 'Radiology Reports'}</h1><p className="text-sm text-gray-400 mt-1">Results and reports sent back for your requests. Mark each one reviewed once you have read it.</p></div>
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="inline-flex p-1 rounded-2xl bg-gray-500/10 gap-1" role="tablist">{([['all', `All (${all.length})`], ['new', `Not reviewed (${all.filter((o) => !o.reviewedAt).length})`], ['abnormal', `Abnormal (${all.filter((o) => o.abnormal).length})`]] as const).map(([k, l]) => <button key={k} role="tab" type="button" aria-selected={view === k} onClick={() => setView(k)} className={`px-4 py-2 text-sm font-medium rounded-xl whitespace-nowrap ${view === k ? 'wn-tab-on bg-[#1f3a5f] text-white' : 'text-gray-400'}`} data-testid={`res-${k}`}>{l}</button>)}</div>
-        <div className="relative"><Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search patient, test or request" className="pl-9 pr-3 py-2 w-72 text-sm" /></div>
+    <div className="evs" data-testid="res-page">
+      <h1 className="evs-h1">{title}</h1>
+      <div className="evs-info">
+        <span style={{ marginRight: 'auto', fontWeight: 700, fontSize: 13 }} className="flex items-center gap-2"><FileText size={16} />{title} <span className="evs-sub" style={{ fontWeight: 400 }}>sent back for your requests; mark each one reviewed once read</span></span>
+        {stat('Reported', all.length, '#1e9bea')}{stat('Not reviewed', all.filter((o) => !o.reviewedAt).length, '#b26a00')}{stat('Abnormal', all.filter((o) => o.abnormal).length, '#c62828')}
       </div>
-      {err && <p className="text-sm text-red-500">{err}</p>}
-      <div className={`${card} overflow-hidden`}><div className="overflow-x-auto"><table className="w-full text-sm" data-testid="res-table">
-        <thead><tr className="text-left">{['Reported', 'Patient', 'Test', 'Result', 'Report', 'Review'].map((h) => <th key={h} className="px-4 py-3">{h}</th>)}</tr></thead>
-        <tbody>{list.map((o) => { const p = patientOf(db, o.patientId); return (
-          <tr key={o.id} className="border-b border-gray-800 align-top" data-order={o.id}>
-            <td className="px-4 py-3 whitespace-nowrap">{dateTimeOf(o.completedAt)}<span className="block text-xs text-gray-500">{o.requestNo}</span></td>
-            <td className="px-4 py-3 min-w-[150px]"><Link href={`/front-office/profile/${o.patientId}`} className="text-white hover:underline">{fullName(p)}</Link><span className="block text-xs text-gray-500">{p?.uhid}</span></td>
-            <td className="px-4 py-3">{o.testName}</td>
-            <td className={`px-4 py-3 max-w-[320px] ${o.abnormal ? 'text-red-500 font-medium' : ''}`}>{o.abnormal && <AlertTriangle size={13} className="inline mr-1" />}{o.result || 'See the attached report.'}<span className="block text-[11px] text-gray-400 font-normal">by {o.reportedBy}</span></td>
-            <td className="px-4 py-3"><Report o={o} /></td>
-            <td className="px-4 py-3">{o.reviewedAt ? <span className="text-xs text-emerald-600">Reviewed</span> : <SmallBtn tone="green" onClick={() => { try { markReviewed(o.id, staffName(db, mine) || user?.name || 'Doctor'); setErr(''); } catch (e) { setErr(errMsg(e)); } }} data-testid={`review-${o.id}`}>Mark reviewed</SmallBtn>}</td>
+      <div className="evs-tabs" style={{ gridTemplateColumns: `repeat(${TABS.length}, minmax(0, 1fr))` }} role="tablist">
+        {TABS.map(([k, l]) => <button key={k} role="tab" type="button" aria-selected={view === k} onClick={() => setView(k)} className={`evs-tab ${view === k ? 'on' : ''}`} style={{ whiteSpace: 'nowrap' }} data-testid={`res-${k}`}>{l}</button>)}
+      </div>
+      <div className="evs-bar" style={{ gap: 8 }}>
+        <span className="relative"><Search size={13} style={{ position: 'absolute', left: 7, top: 8, color: '#7a8592' }} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search patient, test or request" style={{ paddingLeft: 24, width: 260 }} /></span>
+        <span className="evs-sub">{list.length} result{list.length === 1 ? '' : 's'}</span>
+      </div>
+      {err && <p className="evs-note bad" role="alert">{err}</p>}
+      <div style={{ overflowX: 'auto', padding: '8px 10px 12px' }}><table className="evs-table" data-testid="res-table">
+        <thead><tr>{['SN', 'Reported', 'Patient', isLab ? 'Test' : 'Study', 'Result', 'Report', 'Review'].map((h) => <th key={h}>{h}</th>)}</tr></thead>
+        <tbody>{list.map((o, i) => { const p = patientOf(db, o.patientId); return (
+          <tr key={o.id} data-order={o.id} style={o.abnormal && !o.reviewedAt ? { background: '#fff6f5' } : undefined}>
+            <td>{i + 1}</td>
+            <td style={{ whiteSpace: 'nowrap' }}>{dateTimeOf(o.completedAt)}<div className="evs-sub">{o.requestNo}</div></td>
+            <td style={{ minWidth: 150 }}><Link href={`/front-office/profile/${o.patientId}`} className="evs-link" style={{ fontSize: 12, fontWeight: 600, textDecoration: 'none' }}>{fullName(p)}</Link><div className="evs-sub">{p?.uhid}</div></td>
+            <td><b style={{ fontWeight: 600 }}>{o.testName}</b></td>
+            <td style={{ maxWidth: 340, ...(o.abnormal ? { color: '#b3261e', fontWeight: 600 } : {}) }}>{o.abnormal && <AlertTriangle size={13} className="inline mr-1" />}{o.result || 'See the attached report.'}{o.reportedBy && <div className="evs-sub" style={{ fontWeight: 400 }}>by {o.reportedBy}</div>}</td>
+            <td><Report o={o} /></td>
+            <td style={{ whiteSpace: 'nowrap' }}>{o.reviewedAt ? <span style={{ color: '#1d7a43', fontSize: 11.5 }}><CheckCircle2 size={13} className="inline" /> Reviewed</span> : <button type="button" className="ecl-ibtn evs-save" style={{ height: 26, fontSize: 11.5, background: '#2e7d32' }} onClick={() => { try { markReviewed(o.id, staffName(db, mine) || user?.name || 'Doctor'); setErr(''); } catch (e) { setErr(errMsg(e)); } }} data-testid={`review-${o.id}`}><CheckCircle2 size={13} /><span>Mark reviewed</span></button>}</td>
           </tr>); })}
-          {!list.length && <tr><td colSpan={6} className="px-4 py-12 text-center text-gray-500">{all.length ? 'Nothing matches.' : 'No result yet. Results appear here when the department uploads them.'}</td></tr>}</tbody></table></div></div>
+          {!list.length && <tr><td colSpan={7} className="evs-none">{all.length ? 'Nothing matches.' : 'No result yet. Results appear here when the department uploads them.'}</td></tr>}</tbody></table></div>
     </div>
   );
 }

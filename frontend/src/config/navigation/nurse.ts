@@ -1,5 +1,6 @@
 import { Stethoscope, Activity, AlertCircle, BarChart3, Clipboard, ClipboardList, Clock, FlaskConical, HeartPulse, LayoutDashboard, Pill, Users } from "lucide-react";
 import type { NavItem } from "./types";
+import { ipdMenuItem } from "./ipd";
 
 // Workflow menu: only the sections this department uses, in the order the work flows.
 export const nurseMenu: NavItem[] = [
@@ -26,6 +27,7 @@ export const nurseMenu: NavItem[] = [
         { label: "Visit Dashboard", href: "/nurse/visit-dashboard" },
       ],
     },
+    ipdMenuItem,
     {
       icon: Clock,
       label: "My Shift",

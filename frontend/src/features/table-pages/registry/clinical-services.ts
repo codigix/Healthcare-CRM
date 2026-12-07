@@ -382,37 +382,6 @@ const pages: TablePageRegistry = {
         return { dischargeid: 'DIS-' + (6001 + i), patientname: names[i], admitdate: admits[i], planneddischarge: plans[i], summarystatus: sums[i], status: statuses[i] };
       }),
   },
-  "/doctor/ipd/progress-notes": {
-    ui: 0,
-    title: "Progress Notes", description: "Daily clinical progress notes for admitted patients.",
-    stats: [{ label: "Notes Logged Today", color: "text-blue-400", value: "24" }, { label: "Pending Reviews", color: "text-amber-400", value: "3" }, { label: "Co-signed", color: "text-emerald-400", value: "15" }],
-    columns: [["Note ID", "noteid"], ["Patient Name", "patientname"], ["Recorded By", "recordedby"], ["Note Summary", "notesummary"], ["Timestamp", "timestamp"]],
-    badge: ["Status", "status", {"Draft":"gray","Signed":"emerald","Pending Review":"amber"}],
-    actions: "Actions",
-    rows: () => Array.from({ length: 5 }).map((_, i) => {
-        const names = ['Tony Stark', 'Steve Rogers', 'Natasha Romanoff', 'Bruce Banner', 'Clint Barton'];
-        const summaries = ['Patient stable. Vitals normal.', 'Complains of mild pain.', 'Fever reduced.', 'Awaiting lab results.', 'Ready for discharge.'];
-        const times = ['09:15 AM', '10:30 AM', '11:45 AM', '01:20 PM', '02:00 PM'];
-        const statuses = ['Draft', 'Signed', 'Signed', 'Pending Review', 'Signed'];
-        return { noteid: 'PRG-' + (3001 + i), patientname: names[i], recordedby: 'Dr. Jenkins', notesummary: summaries[i], timestamp: times[i], status: statuses[i] };
-      }),
-  },
-  "/doctor/ipd/rounds": {
-    ui: 0,
-    title: "Ward Rounds List", description: "Schedule and log daily ward rounds for IPD patients.",
-    stats: [{ label: "Rounds Pending", color: "text-amber-400", value: "12" }, { label: "Completed Today", color: "text-emerald-400", value: "8" }, { label: "Missed Rounds", color: "text-emerald-400", value: "0" }],
-    columns: [["Round ID", "roundid"], ["Patient Name", "patientname"], ["Ward/Bed", "wardbed"], ["Last Checked", "lastchecked"], ["Next Round Due", "nextrounddue"]],
-    badge: ["Status", "status", {"Pending":"gray","Overdue":"amber","Completed":"emerald"}],
-    actions: "Actions",
-    rows: () => Array.from({ length: 5 }).map((_, i) => {
-        const names = ['Lex Luthor', 'Joker', 'Riddler', 'Penguin', 'Two-Face'];
-        const beds = ['ICU-01', 'General-12', 'General-14', 'Private-02', 'ICU-03'];
-        const last = ['08:00 AM', '09:30 AM', 'Yesterday', '07:00 AM', '10:00 AM'];
-        const next = ['14:00 PM', '15:30 PM', '09:00 AM', '13:00 PM', '16:00 PM'];
-        const statuses = ['Pending', 'Pending', 'Overdue', 'Completed', 'Completed'];
-        return { roundid: 'RND-' + (2001 + i), patientname: names[i], wardbed: beds[i], lastchecked: last[i], nextrounddue: next[i], status: statuses[i] };
-      }),
-  },
   "/doctor/ipd/transfer-requests": {
     ui: 0,
     title: "Transfer Requests", description: "Manage patient transfers between ICU, wards, and other facilities.",
@@ -1231,22 +1200,6 @@ const pages: TablePageRegistry = {
         const dates = ['11 Dec 2026', '28 Feb 2027', '10 Dec 2026', '27 Dec 2026', '24 Dec 2026'];
         const statuses = ['Booked', 'Not Booked', 'Reminder Sent', 'Booked', 'Not Booked'];
         return { patientname: names[i], advice: advice[i], lifestyle: life[i], followupdate: dates[i], status: statuses[i] };
-    }),
-  },
-  "/doctor/ipd/discharge-summary": {
-    ui: 0,
-    title: "Discharge Summary", description: "Discharge summaries prepared for inpatients leaving the hospital.",
-    stats: [{ label: "Pending Summaries", color: "text-amber-400", value: "6" }, { label: "Completed Today", color: "text-emerald-400", value: "4" }, { label: "Awaiting Approval", color: "text-blue-400", value: "3" }],
-    columns: [["IPD No", "ipdno"], ["Patient Name", "patientname"], ["Admission Date", "admissiondate"], ["Discharge Date", "dischargedate"], ["Final Diagnosis", "finaldiagnosis"]],
-    badge: ["Status", "status", {"Completed":"emerald","Draft":"amber","Awaiting Approval":"blue"}],
-    actions: "Actions",
-    rows: () => Array.from({ length: 5 }).map((_, i) => {
-        const names = ['Mahesh Kale', 'Sunita Rane', 'Prakash Shinde', 'Lata Jadhav', 'Dinesh More'];
-        const adm = ['20 Nov 2026', '22 Nov 2026', '23 Nov 2026', '24 Nov 2026', '25 Nov 2026'];
-        const dis = ['26 Nov 2026', '27 Nov 2026', '27 Nov 2026', '28 Nov 2026', '28 Nov 2026'];
-        const dx = ['Community acquired pneumonia', 'Acute gastroenteritis', 'Fracture neck of femur', 'Diabetic ketoacidosis', 'Dengue fever'];
-        const statuses = ['Completed', 'Awaiting Approval', 'Draft', 'Draft', 'Awaiting Approval'];
-        return { ipdno: 'IPD-' + (5001 + i), patientname: names[i], admissiondate: adm[i], dischargedate: dis[i], finaldiagnosis: dx[i], status: statuses[i] };
     }),
   },
 };
