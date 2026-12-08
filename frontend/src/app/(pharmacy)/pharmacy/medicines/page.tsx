@@ -1,5 +1,5 @@
 "use client";
 
-import MedicineList from '@/features/pharmacy/MedicineList';
+import MedicineMaster from '@/features/pharmacy/MedicineMaster';
 
-export default function Page() { return <MedicineList />; }
+export default function Page() { return <MedicineMaster />; }
