@@ -235,7 +235,7 @@ export function IssuePage() {
             <Fld label="Department"><input className="evs-ro" readOnly value={r?.department || ''} /></Fld>
             <Fld label="Warehouse"><input className="evs-ro" readOnly value={r ? whName(d, r.warehouseId) : ''} /></Fld>
             <Fld label="Issue Date" req><input type="date" value={date} max={today()} onChange={(e) => setDate(e.target.value)} /></Fld>
-            <Fld label="Receiver Name" req><input value={receiver} onChange={(e) => setReceiver(e.target.value)} placeholder="Person collecting the items" data-testid="iss-receiver" /></Fld>
+            <Fld label="Receiver Name" req><input value={receiver} onChange={(e) => { setReceiver(e.target.value); if (msg?.bad) setMsg(null); }} placeholder="Person collecting the items" data-testid="iss-receiver" /></Fld>
             <Fld label="Remarks" wide><input value={remarks} onChange={(e) => setRemarks(e.target.value)} /></Fld>
           </div>
         </Section>
