@@ -12,16 +12,10 @@ import {
     Stethoscope,
     HeartPulse,
     FlaskConical,
-    Activity,
     Pill,
     Package,
     Wallet,
     Users,
-    FileText,
-    MessageSquare,
-    Wrench,
-    MonitorDot,
-    BarChart3,
     Mail,
     Lock,
     User,
@@ -41,16 +35,10 @@ const DEPARTMENTS = [
     { id: 'Clinical', label: 'Doctor', icon: Stethoscope, desc: 'Consultations & clinical care', role: 'doctor', color: 'border-emerald-500/30 hover:border-emerald-500 text-emerald-400 bg-emerald-500/5 hover:bg-emerald-500/10' },
     { id: 'Nursing', label: 'Nursing & Patient Care', icon: HeartPulse, desc: 'Ward & patient management', role: 'nurse', color: 'border-rose-500/30 hover:border-rose-500 text-rose-400 bg-rose-500/5 hover:bg-rose-500/10' },
     { id: 'Diagnostics', label: 'Diagnostics', icon: FlaskConical, desc: 'Testing & laboratory', role: 'laboratory', color: 'border-purple-500/30 hover:border-purple-500 text-purple-400 bg-purple-500/5 hover:bg-purple-500/10' },
-    { id: 'OT', label: 'OT & Critical Care', icon: Activity, desc: 'Surgery & ICU', role: 'ot', color: 'border-orange-500/30 hover:border-orange-500 text-orange-400 bg-orange-500/5 hover:bg-orange-500/10' },
     { id: 'Pharmacy', label: 'Pharmacy', icon: Pill, desc: 'Medications & prescriptions', role: 'pharmacy', color: 'border-teal-500/30 hover:border-teal-500 text-teal-400 bg-teal-500/5 hover:bg-teal-500/10' },
     { id: 'Inventory', label: 'Inventory & Procurement', icon: Package, desc: 'Stocks & clinical supplies', role: 'inventory', color: 'border-amber-500/30 hover:border-amber-500 text-amber-400 bg-amber-500/5 hover:bg-amber-500/10' },
     { id: 'Finance', label: 'Finance & Accounts', icon: Wallet, desc: 'Billing & accounting', role: 'finance', color: 'border-green-500/30 hover:border-green-500 text-green-400 bg-green-500/5 hover:bg-green-500/10' },
     { id: 'HR', label: 'Human Resources', icon: Users, desc: 'Staff management', role: 'hr', color: 'border-indigo-500/30 hover:border-indigo-500 text-indigo-400 bg-indigo-500/5 hover:bg-indigo-500/10' },
-    { id: 'Records', label: 'Medical Records & Quality', icon: FileText, desc: 'EMR & compliance', role: 'records', color: 'border-cyan-500/30 hover:border-cyan-500 text-cyan-400 bg-cyan-500/5 hover:bg-cyan-500/10' },
-    { id: 'CRM', label: 'Patient Relationship (CRM)', icon: MessageSquare, desc: 'Feedback & support', role: 'crm', color: 'border-fuchsia-500/30 hover:border-fuchsia-500 text-fuchsia-400 bg-fuchsia-500/5 hover:bg-fuchsia-500/10' },
-    { id: 'Facilities', label: 'Facilities & Support', icon: Wrench, desc: 'Maintenance & transport', role: 'facilities', color: 'border-stone-500/30 hover:border-stone-500 text-stone-400 bg-stone-500/5 hover:bg-stone-500/10' },
-    { id: 'IT', label: 'IT & System', icon: MonitorDot, desc: 'Tech support & infra', role: 'it', color: 'border-sky-500/30 hover:border-sky-500 text-sky-400 bg-sky-500/5 hover:bg-sky-500/10' },
-    { id: 'MIS', label: 'Executive MIS', icon: BarChart3, desc: 'Analytics & reporting', role: 'executive', color: 'border-violet-500/30 hover:border-violet-500 text-violet-400 bg-violet-500/5 hover:bg-violet-500/10' }
 ];
 
 /** Accent colour of each department's tile (demo logins and registration). */
@@ -212,7 +200,7 @@ export default function LoginPage() {
         setSuccess("");
     };
 
-    const sortedDemo = [...dummyUsers].sort((a, b) => quickOrder(a.role) - quickOrder(b.role));
+    const sortedDemo = dummyUsers.filter((u) => DEPARTMENTS.some((d) => d.role === u.role)).sort((a, b) => quickOrder(a.role) - quickOrder(b.role));
 
     return (
         <div className="ecl-login ecl-login2 min-h-screen relative overflow-hidden flex items-center justify-center p-4 md:p-8">

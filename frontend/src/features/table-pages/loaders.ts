@@ -12,6 +12,5 @@ export const registryLoaders: Record<string, () => Promise<{ default: TablePageR
   "nursing-patient-care": () => import('./registry/nursing-patient-care'),
   "ot-critical-care": () => import('./registry/ot-critical-care'),
   "patient-relationship-crm": () => import('./registry/patient-relationship-crm'),
-  "pharmacy": () => import('./registry/pharmacy'),
   "reception-front-office": () => import('./registry/reception-front-office'),
 };
