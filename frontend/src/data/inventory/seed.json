@@ -1,0 +1,4152 @@
+{
+ "categories": [
+  {
+   "id": "cat-01",
+   "code": "CAT-001",
+   "name": "Tablets & Capsules",
+   "description": "Oral solid medicines",
+   "status": "Active"
+  },
+  {
+   "id": "cat-02",
+   "code": "CAT-002",
+   "name": "Injections",
+   "description": "Vials and ampoules",
+   "status": "Active"
+  },
+  {
+   "id": "cat-03",
+   "code": "CAT-003",
+   "name": "IV Fluids",
+   "description": "Infusion fluids",
+   "status": "Active"
+  },
+  {
+   "id": "cat-04",
+   "code": "CAT-004",
+   "name": "Disposables",
+   "description": "Single-use clinical items",
+   "status": "Active"
+  },
+  {
+   "id": "cat-05",
+   "code": "CAT-005",
+   "name": "Surgical Consumables",
+   "description": "OT and dressing consumables",
+   "status": "Active"
+  },
+  {
+   "id": "cat-06",
+   "code": "CAT-006",
+   "name": "Sutures",
+   "description": "Absorbable and non-absorbable sutures",
+   "status": "Active"
+  },
+  {
+   "id": "cat-07",
+   "code": "CAT-007",
+   "name": "Lab Reagents",
+   "description": "Laboratory kits and reagents",
+   "status": "Active"
+  },
+  {
+   "id": "cat-08",
+   "code": "CAT-008",
+   "name": "Medical Equipment",
+   "description": "Capital medical equipment",
+   "status": "Active"
+  },
+  {
+   "id": "cat-09",
+   "code": "CAT-009",
+   "name": "Stationery",
+   "description": "Office and printing supplies",
+   "status": "Active"
+  },
+  {
+   "id": "cat-10",
+   "code": "CAT-010",
+   "name": "Linen",
+   "description": "Bed and patient linen",
+   "status": "Active"
+  },
+  {
+   "id": "cat-11",
+   "code": "CAT-011",
+   "name": "Housekeeping",
+   "description": "Cleaning and hygiene supplies",
+   "status": "Active"
+  }
+ ],
+ "manufacturers": [
+  {
+   "id": "mfr-01",
+   "code": "MFR-001",
+   "name": "Micro Labs Ltd",
+   "country": "India",
+   "status": "Active"
+  },
+  {
+   "id": "mfr-02",
+   "code": "MFR-002",
+   "name": "Alkem Laboratories",
+   "country": "India",
+   "status": "Active"
+  },
+  {
+   "id": "mfr-03",
+   "code": "MFR-003",
+   "name": "Sun Pharmaceutical",
+   "country": "India",
+   "status": "Active"
+  },
+  {
+   "id": "mfr-04",
+   "code": "MFR-004",
+   "name": "Baxter India",
+   "country": "India",
+   "status": "Active"
+  },
+  {
+   "id": "mfr-05",
+   "code": "MFR-005",
+   "name": "BD India",
+   "country": "India",
+   "status": "Active"
+  },
+  {
+   "id": "mfr-06",
+   "code": "MFR-006",
+   "name": "Romsons Group",
+   "country": "India",
+   "status": "Active"
+  },
+  {
+   "id": "mfr-07",
+   "code": "MFR-007",
+   "name": "Ethicon (J&J)",
+   "country": "USA",
+   "status": "Active"
+  },
+  {
+   "id": "mfr-08",
+   "code": "MFR-008",
+   "name": "3M India",
+   "country": "India",
+   "status": "Active"
+  },
+  {
+   "id": "mfr-09",
+   "code": "MFR-009",
+   "name": "Erba Mannheim",
+   "country": "Germany",
+   "status": "Active"
+  },
+  {
+   "id": "mfr-10",
+   "code": "MFR-010",
+   "name": "Philips Healthcare",
+   "country": "Netherlands",
+   "status": "Active"
+  },
+  {
+   "id": "mfr-11",
+   "code": "MFR-011",
+   "name": "Navneet Education",
+   "country": "India",
+   "status": "Active"
+  }
+ ],
+ "brands": [
+  {
+   "id": "brd-01",
+   "name": "Dolo",
+   "manufacturerId": "mfr-01",
+   "status": "Active"
+  },
+  {
+   "id": "brd-02",
+   "name": "Taxim",
+   "manufacturerId": "mfr-02",
+   "status": "Active"
+  },
+  {
+   "id": "brd-03",
+   "name": "Pantocid",
+   "manufacturerId": "mfr-03",
+   "status": "Active"
+  },
+  {
+   "id": "brd-04",
+   "name": "Viaflex",
+   "manufacturerId": "mfr-04",
+   "status": "Active"
+  },
+  {
+   "id": "brd-05",
+   "name": "Emerald",
+   "manufacturerId": "mfr-05",
+   "status": "Active"
+  },
+  {
+   "id": "brd-06",
+   "name": "Venflon",
+   "manufacturerId": "mfr-05",
+   "status": "Active"
+  },
+  {
+   "id": "brd-07",
+   "name": "Uro Bag",
+   "manufacturerId": "mfr-06",
+   "status": "Active"
+  },
+  {
+   "id": "brd-08",
+   "name": "Romo Gloves",
+   "manufacturerId": "mfr-06",
+   "status": "Active"
+  },
+  {
+   "id": "brd-09",
+   "name": "Vicryl",
+   "manufacturerId": "mfr-07",
+   "status": "Active"
+  },
+  {
+   "id": "brd-10",
+   "name": "Micropore",
+   "manufacturerId": "mfr-08",
+   "status": "Active"
+  },
+  {
+   "id": "brd-11",
+   "name": "Erba",
+   "manufacturerId": "mfr-09",
+   "status": "Active"
+  },
+  {
+   "id": "brd-12",
+   "name": "IntelliVue",
+   "manufacturerId": "mfr-10",
+   "status": "Active"
+  },
+  {
+   "id": "brd-13",
+   "name": "Youva",
+   "manufacturerId": "mfr-11",
+   "status": "Active"
+  },
+  {
+   "id": "brd-14",
+   "name": "Romsons IV Set",
+   "manufacturerId": "mfr-06",
+   "status": "Active"
+  },
+  {
+   "id": "brd-15",
+   "name": "BD Alaris",
+   "manufacturerId": "mfr-05",
+   "status": "Active"
+  }
+ ],
+ "units": [
+  {
+   "id": "uom-01",
+   "name": "Tablet",
+   "code": "TAB",
+   "status": "Active"
+  },
+  {
+   "id": "uom-02",
+   "name": "Capsule",
+   "code": "CAP",
+   "status": "Active"
+  },
+  {
+   "id": "uom-03",
+   "name": "Strip",
+   "code": "STRP",
+   "status": "Active"
+  },
+  {
+   "id": "uom-04",
+   "name": "Vial",
+   "code": "VIAL",
+   "status": "Active"
+  },
+  {
+   "id": "uom-05",
+   "name": "Ampoule",
+   "code": "AMP",
+   "status": "Active"
+  },
+  {
+   "id": "uom-06",
+   "name": "Bottle",
+   "code": "BTL",
+   "status": "Active"
+  },
+  {
+   "id": "uom-07",
+   "name": "Piece",
+   "code": "PCS",
+   "status": "Active"
+  },
+  {
+   "id": "uom-08",
+   "name": "Box",
+   "code": "BOX",
+   "status": "Active"
+  },
+  {
+   "id": "uom-09",
+   "name": "Pair",
+   "code": "PAIR",
+   "status": "Active"
+  },
+  {
+   "id": "uom-10",
+   "name": "Roll",
+   "code": "ROLL",
+   "status": "Active"
+  },
+  {
+   "id": "uom-11",
+   "name": "Kit",
+   "code": "KIT",
+   "status": "Active"
+  },
+  {
+   "id": "uom-12",
+   "name": "Pack",
+   "code": "PACK",
+   "status": "Active"
+  },
+  {
+   "id": "uom-13",
+   "name": "Ream",
+   "code": "REAM",
+   "status": "Active"
+  }
+ ],
+ "items": [
+  {
+   "id": "itm-001",
+   "code": "ITM-00001",
+   "name": "Dolo 650 Tablet",
+   "categoryId": "cat-01",
+   "itemType": "Medicine",
+   "genericName": "Paracetamol 650 mg",
+   "manufacturerId": "mfr-01",
+   "brandId": "brd-01",
+   "unitId": "uom-03",
+   "packSize": 15,
+   "hsnCode": "30049099",
+   "gstRate": 12,
+   "minStock": 50,
+   "maxStock": 500,
+   "reorderLevel": 100,
+   "barcode": "8901000000019",
+   "status": "Active",
+   "createdAt": "2026-11-01T08:00:00.000Z",
+   "updatedAt": "2026-11-01T08:00:00.000Z",
+   "createdBy": "System (opening data)"
+  },
+  {
+   "id": "itm-002",
+   "code": "ITM-00002",
+   "name": "Taxim 1 g Injection",
+   "categoryId": "cat-02",
+   "itemType": "Medicine",
+   "genericName": "Cefotaxime 1 g",
+   "manufacturerId": "mfr-02",
+   "brandId": "brd-02",
+   "unitId": "uom-04",
+   "packSize": 1,
+   "hsnCode": "30042019",
+   "gstRate": 12,
+   "minStock": 30,
+   "maxStock": 300,
+   "reorderLevel": 60,
+   "barcode": "8901000000026",
+   "status": "Active",
+   "createdAt": "2026-11-01T08:00:00.000Z",
+   "updatedAt": "2026-11-01T08:00:00.000Z",
+   "createdBy": "System (opening data)"
+  },
+  {
+   "id": "itm-003",
+   "code": "ITM-00003",
+   "name": "Pantocid 40 mg Injection",
+   "categoryId": "cat-02",
+   "itemType": "Medicine",
+   "genericName": "Pantoprazole 40 mg",
+   "manufacturerId": "mfr-03",
+   "brandId": "brd-03",
+   "unitId": "uom-04",
+   "packSize": 1,
+   "hsnCode": "30049099",
+   "gstRate": 12,
+   "minStock": 40,
+   "maxStock": 400,
+   "reorderLevel": 80,
+   "barcode": "8901000000033",
+   "status": "Active",
+   "createdAt": "2026-11-01T08:00:00.000Z",
+   "updatedAt": "2026-11-01T08:00:00.000Z",
+   "createdBy": "System (opening data)"
+  },
+  {
+   "id": "itm-004",
+   "code": "ITM-00004",
+   "name": "Normal Saline 0.9% 500 ml",
+   "categoryId": "cat-03",
+   "itemType": "Medicine",
+   "genericName": "Sodium Chloride 0.9% w/v",
+   "manufacturerId": "mfr-04",
+   "brandId": "brd-04",
+   "unitId": "uom-06",
+   "packSize": 1,
+   "hsnCode": "30049099",
+   "gstRate": 12,
+   "minStock": 100,
+   "maxStock": 1000,
+   "reorderLevel": 200,
+   "barcode": "8901000000040",
+   "status": "Active",
+   "createdAt": "2026-11-01T08:00:00.000Z",
+   "updatedAt": "2026-11-01T08:00:00.000Z",
+   "createdBy": "System (opening data)"
+  },
+  {
+   "id": "itm-005",
+   "code": "ITM-00005",
+   "name": "Disposable Syringe 5 ml",
+   "categoryId": "cat-04",
+   "itemType": "Consumable",
+   "genericName": "",
+   "manufacturerId": "mfr-05",
+   "brandId": "brd-05",
+   "unitId": "uom-07",
+   "packSize": 100,
+   "hsnCode": "90183100",
+   "gstRate": 12,
+   "minStock": 500,
+   "maxStock": 5000,
+   "reorderLevel": 1000,
+   "barcode": "8901000000057",
+   "status": "Active",
+   "createdAt": "2026-11-01T08:00:00.000Z",
+   "updatedAt": "2026-11-01T08:00:00.000Z",
+   "createdBy": "System (opening data)"
+  },
+  {
+   "id": "itm-006",
+   "code": "ITM-00006",
+   "name": "IV Cannula 20G",
+   "categoryId": "cat-04",
+   "itemType": "Consumable",
+   "genericName": "",
+   "manufacturerId": "mfr-05",
+   "brandId": "brd-06",
+   "unitId": "uom-07",
+   "packSize": 50,
+   "hsnCode": "90183930",
+   "gstRate": 12,
+   "minStock": 200,
+   "maxStock": 2000,
+   "reorderLevel": 400,
+   "barcode": "8901000000064",
+   "status": "Active",
+   "createdAt": "2026-11-01T08:00:00.000Z",
+   "updatedAt": "2026-11-01T08:00:00.000Z",
+   "createdBy": "System (opening data)"
+  },
+  {
+   "id": "itm-007",
+   "code": "ITM-00007",
+   "name": "Urine Collection Bag 2000 ml",
+   "categoryId": "cat-04",
+   "itemType": "Consumable",
+   "genericName": "",
+   "manufacturerId": "mfr-06",
+   "brandId": "brd-07",
+   "unitId": "uom-07",
+   "packSize": 10,
+   "hsnCode": "90183990",
+   "gstRate": 12,
+   "minStock": 100,
+   "maxStock": 800,
+   "reorderLevel": 200,
+   "barcode": "8901000000071",
+   "status": "Active",
+   "createdAt": "2026-11-01T08:00:00.000Z",
+   "updatedAt": "2026-11-01T08:00:00.000Z",
+   "createdBy": "System (opening data)"
+  },
+  {
+   "id": "itm-008",
+   "code": "ITM-00008",
+   "name": "Vicryl 2-0 Absorbable Suture",
+   "categoryId": "cat-06",
+   "itemType": "Surgical",
+   "genericName": "Polyglactin 910",
+   "manufacturerId": "mfr-07",
+   "brandId": "brd-09",
+   "unitId": "uom-08",
+   "packSize": 12,
+   "hsnCode": "30061010",
+   "gstRate": 12,
+   "minStock": 20,
+   "maxStock": 200,
+   "reorderLevel": 40,
+   "barcode": "8901000000088",
+   "status": "Active",
+   "createdAt": "2026-11-01T08:00:00.000Z",
+   "updatedAt": "2026-11-01T08:00:00.000Z",
+   "createdBy": "System (opening data)"
+  },
+  {
+   "id": "itm-009",
+   "code": "ITM-00009",
+   "name": "Micropore Surgical Tape 1 inch",
+   "categoryId": "cat-05",
+   "itemType": "Surgical",
+   "genericName": "",
+   "manufacturerId": "mfr-08",
+   "brandId": "brd-10",
+   "unitId": "uom-10",
+   "packSize": 12,
+   "hsnCode": "30051090",
+   "gstRate": 12,
+   "minStock": 50,
+   "maxStock": 500,
+   "reorderLevel": 100,
+   "barcode": "8901000000095",
+   "status": "Active",
+   "createdAt": "2026-11-01T08:00:00.000Z",
+   "updatedAt": "2026-11-01T08:00:00.000Z",
+   "createdBy": "System (opening data)"
+  },
+  {
+   "id": "itm-010",
+   "code": "ITM-00010",
+   "name": "Glucose Reagent Kit 2 x 100 ml",
+   "categoryId": "cat-07",
+   "itemType": "Consumable",
+   "genericName": "",
+   "manufacturerId": "mfr-09",
+   "brandId": "brd-11",
+   "unitId": "uom-11",
+   "packSize": 1,
+   "hsnCode": "38220090",
+   "gstRate": 12,
+   "minStock": 5,
+   "maxStock": 40,
+   "reorderLevel": 10,
+   "barcode": "8901000000101",
+   "status": "Active",
+   "createdAt": "2026-11-01T08:00:00.000Z",
+   "updatedAt": "2026-11-01T08:00:00.000Z",
+   "createdBy": "System (opening data)"
+  },
+  {
+   "id": "itm-011",
+   "code": "ITM-00011",
+   "name": "Multipara Patient Monitor",
+   "categoryId": "cat-08",
+   "itemType": "Equipment",
+   "genericName": "",
+   "manufacturerId": "mfr-10",
+   "brandId": "brd-12",
+   "unitId": "uom-07",
+   "packSize": 1,
+   "hsnCode": "90181990",
+   "gstRate": 12,
+   "minStock": 2,
+   "maxStock": 10,
+   "reorderLevel": 3,
+   "barcode": "8901000000118",
+   "status": "Active",
+   "createdAt": "2026-11-01T08:00:00.000Z",
+   "updatedAt": "2026-11-01T08:00:00.000Z",
+   "createdBy": "System (opening data)"
+  },
+  {
+   "id": "itm-012",
+   "code": "ITM-00012",
+   "name": "A4 Copier Paper 75 GSM",
+   "categoryId": "cat-09",
+   "itemType": "Stationery",
+   "genericName": "",
+   "manufacturerId": "mfr-11",
+   "brandId": "brd-13",
+   "unitId": "uom-13",
+   "packSize": 500,
+   "hsnCode": "48025690",
+   "gstRate": 18,
+   "minStock": 20,
+   "maxStock": 200,
+   "reorderLevel": 40,
+   "barcode": "8901000000125",
+   "status": "Active",
+   "createdAt": "2026-11-01T08:00:00.000Z",
+   "updatedAt": "2026-11-01T08:00:00.000Z",
+   "createdBy": "System (opening data)"
+  },
+  {
+   "id": "itm-013",
+   "code": "ITM-00013",
+   "name": "Latex Examination Gloves (Medium)",
+   "categoryId": "cat-04",
+   "itemType": "Consumable",
+   "genericName": "",
+   "manufacturerId": "mfr-06",
+   "brandId": "brd-08",
+   "unitId": "uom-08",
+   "packSize": 100,
+   "hsnCode": "40151900",
+   "gstRate": 12,
+   "minStock": 50,
+   "maxStock": 400,
+   "reorderLevel": 100,
+   "barcode": "8901000000132",
+   "status": "Inactive",
+   "createdAt": "2026-11-01T08:00:00.000Z",
+   "updatedAt": "2026-11-01T08:00:00.000Z",
+   "createdBy": "System (opening data)"
+  },
+  {
+   "id": "itm-014",
+   "code": "ITM-00014",
+   "name": "Surgical Gloves 7.0 Sterile",
+   "categoryId": "cat-05",
+   "itemType": "Surgical",
+   "genericName": "",
+   "manufacturerId": "mfr-06",
+   "brandId": "brd-08",
+   "unitId": "uom-09",
+   "packSize": 1,
+   "hsnCode": "40151100",
+   "gstRate": 12,
+   "minStock": 100,
+   "maxStock": 1000,
+   "reorderLevel": 200,
+   "barcode": "8901000000149",
+   "status": "Active",
+   "createdAt": "2026-11-01T08:00:00.000Z",
+   "updatedAt": "2026-11-01T08:00:00.000Z",
+   "createdBy": "System (opening data)"
+  },
+  {
+   "id": "itm-015",
+   "code": "ITM-00015",
+   "name": "IV Infusion Set",
+   "categoryId": "cat-04",
+   "itemType": "Consumable",
+   "genericName": "",
+   "manufacturerId": "mfr-06",
+   "brandId": "brd-14",
+   "unitId": "uom-07",
+   "packSize": 1,
+   "hsnCode": "90183990",
+   "gstRate": 12,
+   "minStock": 100,
+   "maxStock": 800,
+   "reorderLevel": 200,
+   "barcode": "8901000000156",
+   "status": "Active",
+   "createdAt": "2026-11-01T08:00:00.000Z",
+   "updatedAt": "2026-11-01T08:00:00.000Z",
+   "createdBy": "System (opening data)"
+  },
+  {
+   "id": "itm-016",
+   "code": "ITM-00016",
+   "name": "Ringer Lactate 500 ml",
+   "categoryId": "cat-03",
+   "itemType": "Medicine",
+   "genericName": "Compound Sodium Lactate",
+   "manufacturerId": "mfr-04",
+   "brandId": "brd-04",
+   "unitId": "uom-06",
+   "packSize": 1,
+   "hsnCode": "30049099",
+   "gstRate": 12,
+   "minStock": 100,
+   "maxStock": 800,
+   "reorderLevel": 200,
+   "barcode": "8901000000163",
+   "status": "Active",
+   "createdAt": "2026-11-01T08:00:00.000Z",
+   "updatedAt": "2026-11-01T08:00:00.000Z",
+   "createdBy": "System (opening data)"
+  },
+  {
+   "id": "itm-017",
+   "code": "ITM-00017",
+   "name": "Volumetric Infusion Pump",
+   "categoryId": "cat-08",
+   "itemType": "Equipment",
+   "genericName": "",
+   "manufacturerId": "mfr-05",
+   "brandId": "brd-15",
+   "unitId": "uom-07",
+   "packSize": 1,
+   "hsnCode": "90189099",
+   "gstRate": 12,
+   "minStock": 1,
+   "maxStock": 6,
+   "reorderLevel": 2,
+   "barcode": "8901000000170",
+   "status": "Active",
+   "createdAt": "2026-11-01T08:00:00.000Z",
+   "updatedAt": "2026-11-01T08:00:00.000Z",
+   "createdBy": "System (opening data)"
+  }
+ ],
+ "history": [
+  {
+   "id": "his-001",
+   "entity": "item",
+   "recordId": "itm-001",
+   "action": "Created",
+   "changes": [],
+   "note": "Loaded with the opening item list",
+   "by": "System (opening data)",
+   "role": "",
+   "at": "2026-11-01T08:00:00.000Z"
+  },
+  {
+   "id": "his-002",
+   "entity": "item",
+   "recordId": "itm-002",
+   "action": "Created",
+   "changes": [],
+   "note": "Loaded with the opening item list",
+   "by": "System (opening data)",
+   "role": "",
+   "at": "2026-11-01T08:00:00.000Z"
+  },
+  {
+   "id": "his-003",
+   "entity": "item",
+   "recordId": "itm-003",
+   "action": "Created",
+   "changes": [],
+   "note": "Loaded with the opening item list",
+   "by": "System (opening data)",
+   "role": "",
+   "at": "2026-11-01T08:00:00.000Z"
+  },
+  {
+   "id": "his-004",
+   "entity": "item",
+   "recordId": "itm-004",
+   "action": "Created",
+   "changes": [],
+   "note": "Loaded with the opening item list",
+   "by": "System (opening data)",
+   "role": "",
+   "at": "2026-11-01T08:00:00.000Z"
+  },
+  {
+   "id": "his-005",
+   "entity": "item",
+   "recordId": "itm-005",
+   "action": "Created",
+   "changes": [],
+   "note": "Loaded with the opening item list",
+   "by": "System (opening data)",
+   "role": "",
+   "at": "2026-11-01T08:00:00.000Z"
+  },
+  {
+   "id": "his-006",
+   "entity": "item",
+   "recordId": "itm-006",
+   "action": "Created",
+   "changes": [],
+   "note": "Loaded with the opening item list",
+   "by": "System (opening data)",
+   "role": "",
+   "at": "2026-11-01T08:00:00.000Z"
+  },
+  {
+   "id": "his-007",
+   "entity": "item",
+   "recordId": "itm-007",
+   "action": "Created",
+   "changes": [],
+   "note": "Loaded with the opening item list",
+   "by": "System (opening data)",
+   "role": "",
+   "at": "2026-11-01T08:00:00.000Z"
+  },
+  {
+   "id": "his-008",
+   "entity": "item",
+   "recordId": "itm-008",
+   "action": "Created",
+   "changes": [],
+   "note": "Loaded with the opening item list",
+   "by": "System (opening data)",
+   "role": "",
+   "at": "2026-11-01T08:00:00.000Z"
+  },
+  {
+   "id": "his-009",
+   "entity": "item",
+   "recordId": "itm-009",
+   "action": "Created",
+   "changes": [],
+   "note": "Loaded with the opening item list",
+   "by": "System (opening data)",
+   "role": "",
+   "at": "2026-11-01T08:00:00.000Z"
+  },
+  {
+   "id": "his-010",
+   "entity": "item",
+   "recordId": "itm-010",
+   "action": "Created",
+   "changes": [],
+   "note": "Loaded with the opening item list",
+   "by": "System (opening data)",
+   "role": "",
+   "at": "2026-11-01T08:00:00.000Z"
+  },
+  {
+   "id": "his-011",
+   "entity": "item",
+   "recordId": "itm-011",
+   "action": "Created",
+   "changes": [],
+   "note": "Loaded with the opening item list",
+   "by": "System (opening data)",
+   "role": "",
+   "at": "2026-11-01T08:00:00.000Z"
+  },
+  {
+   "id": "his-012",
+   "entity": "item",
+   "recordId": "itm-012",
+   "action": "Created",
+   "changes": [],
+   "note": "Loaded with the opening item list",
+   "by": "System (opening data)",
+   "role": "",
+   "at": "2026-11-01T08:00:00.000Z"
+  },
+  {
+   "id": "his-013",
+   "entity": "item",
+   "recordId": "itm-013",
+   "action": "Created",
+   "changes": [],
+   "note": "Loaded with the opening item list",
+   "by": "System (opening data)",
+   "role": "",
+   "at": "2026-11-01T08:00:00.000Z"
+  },
+  {
+   "id": "his-014",
+   "entity": "item",
+   "recordId": "itm-014",
+   "action": "Created",
+   "changes": [],
+   "note": "Loaded with the opening item list",
+   "by": "System (opening data)",
+   "role": "",
+   "at": "2026-11-01T08:00:00.000Z"
+  },
+  {
+   "id": "his-015",
+   "entity": "item",
+   "recordId": "itm-015",
+   "action": "Created",
+   "changes": [],
+   "note": "Loaded with the opening item list",
+   "by": "System (opening data)",
+   "role": "",
+   "at": "2026-11-01T08:00:00.000Z"
+  },
+  {
+   "id": "his-016",
+   "entity": "item",
+   "recordId": "itm-016",
+   "action": "Created",
+   "changes": [],
+   "note": "Loaded with the opening item list",
+   "by": "System (opening data)",
+   "role": "",
+   "at": "2026-11-01T08:00:00.000Z"
+  },
+  {
+   "id": "his-017",
+   "entity": "item",
+   "recordId": "itm-017",
+   "action": "Created",
+   "changes": [],
+   "note": "Loaded with the opening item list",
+   "by": "System (opening data)",
+   "role": "",
+   "at": "2026-11-01T08:00:00.000Z"
+  },
+  {
+   "id": "his-900",
+   "entity": "item",
+   "recordId": "itm-013",
+   "action": "Deactivated",
+   "changes": [
+    {
+     "field": "status",
+     "label": "Status",
+     "from": "Active",
+     "to": "Inactive"
+    }
+   ],
+   "note": "Replaced by nitrile gloves",
+   "by": "System (opening data)",
+   "role": "",
+   "at": "2026-11-20T11:00:00.000Z"
+  }
+ ],
+ "vendors": [
+  {
+   "id": "ven-01",
+   "code": "VEN-0001",
+   "name": "Shree Medical Distributors",
+   "vendorType": "Distributor",
+   "contactPerson": "Mahesh Shah",
+   "mobile": "9850011122",
+   "email": "orders@shreemedical.in",
+   "gstin": "27AABCS1234F1Z5",
+   "pan": "AABCS1234F",
+   "address": "Shop 12, Market Yard",
+   "city": "Pune",
+   "state": "Maharashtra",
+   "pincode": "411037",
+   "bankName": "HDFC Bank",
+   "accountNo": "50200012345678",
+   "ifsc": "HDFC0000123",
+   "accountHolder": "Shree Medical Distributors",
+   "paymentTerms": "Net 30",
+   "creditDays": 30,
+   "approval": "Approved",
+   "rating": 4,
+   "status": "Active",
+   "documents": [
+    {
+     "type": "GST Certificate",
+     "number": "27AABCS1234F1Z5",
+     "validTill": "",
+     "fileName": "gst-certificate.pdf"
+    },
+    {
+     "type": "Drug Licence",
+     "number": "MH-PZ-20-1000",
+     "validTill": "2028-03-31",
+     "fileName": "drug-licence.pdf"
+    }
+   ],
+   "createdAt": "2026-11-01T08:00:00.000Z",
+   "updatedAt": "2026-11-01T08:00:00.000Z",
+   "createdBy": "System (opening data)",
+   "approvedBy": "System (opening data)",
+   "approvedAt": "2026-11-01T08:00:00.000Z",
+   "log": [
+    {
+     "at": "2026-11-01T08:00:00.000Z",
+     "by": "System (opening data)",
+     "role": "",
+     "action": "Created and approved",
+     "note": ""
+    }
+   ]
+  },
+  {
+   "id": "ven-02",
+   "code": "VEN-0002",
+   "name": "Lifeline Surgicals Pvt Ltd",
+   "vendorType": "Distributor",
+   "contactPerson": "Neha Rao",
+   "mobile": "9850022233",
+   "email": "sales@lifelinesurgicals.in",
+   "gstin": "27AACCL5678K1Z2",
+   "pan": "AACCL5678K",
+   "address": "Plot 44, MIDC Andheri",
+   "city": "Mumbai",
+   "state": "Maharashtra",
+   "pincode": "400093",
+   "bankName": "ICICI Bank",
+   "accountNo": "012305001234",
+   "ifsc": "ICIC0000123",
+   "accountHolder": "Lifeline Surgicals Pvt Ltd",
+   "paymentTerms": "Net 45",
+   "creditDays": 45,
+   "approval": "Approved",
+   "rating": 5,
+   "status": "Active",
+   "documents": [
+    {
+     "type": "GST Certificate",
+     "number": "27AACCL5678K1Z2",
+     "validTill": "",
+     "fileName": "gst-certificate.pdf"
+    },
+    {
+     "type": "Drug Licence",
+     "number": "MH-PZ-21-1001",
+     "validTill": "2028-03-31",
+     "fileName": "drug-licence.pdf"
+    }
+   ],
+   "createdAt": "2026-11-01T08:00:00.000Z",
+   "updatedAt": "2026-11-01T08:00:00.000Z",
+   "createdBy": "System (opening data)",
+   "approvedBy": "System (opening data)",
+   "approvedAt": "2026-11-01T08:00:00.000Z",
+   "log": [
+    {
+     "at": "2026-11-01T08:00:00.000Z",
+     "by": "System (opening data)",
+     "role": "",
+     "action": "Created and approved",
+     "note": ""
+    }
+   ]
+  },
+  {
+   "id": "ven-03",
+   "code": "VEN-0003",
+   "name": "Apex Pharma Agencies",
+   "vendorType": "Stockist",
+   "contactPerson": "Sunil Jain",
+   "mobile": "9850033344",
+   "email": "apexpharma@gmail.com",
+   "gstin": "27AAFFA9012M1Z8",
+   "pan": "AAFFA9012M",
+   "address": "22 Laxmi Road",
+   "city": "Pune",
+   "state": "Maharashtra",
+   "pincode": "411030",
+   "bankName": "State Bank of India",
+   "accountNo": "30123456789",
+   "ifsc": "SBIN0001234",
+   "accountHolder": "Apex Pharma Agencies",
+   "paymentTerms": "Net 15",
+   "creditDays": 15,
+   "approval": "Approved",
+   "rating": 3,
+   "status": "Active",
+   "documents": [
+    {
+     "type": "GST Certificate",
+     "number": "27AAFFA9012M1Z8",
+     "validTill": "",
+     "fileName": "gst-certificate.pdf"
+    },
+    {
+     "type": "Drug Licence",
+     "number": "MH-PZ-22-1002",
+     "validTill": "2028-03-31",
+     "fileName": "drug-licence.pdf"
+    }
+   ],
+   "createdAt": "2026-11-01T08:00:00.000Z",
+   "updatedAt": "2026-11-01T08:00:00.000Z",
+   "createdBy": "System (opening data)",
+   "approvedBy": "System (opening data)",
+   "approvedAt": "2026-11-01T08:00:00.000Z",
+   "log": [
+    {
+     "at": "2026-11-01T08:00:00.000Z",
+     "by": "System (opening data)",
+     "role": "",
+     "action": "Created and approved",
+     "note": ""
+    }
+   ]
+  },
+  {
+   "id": "ven-04",
+   "code": "VEN-0004",
+   "name": "MedEquip Solutions",
+   "vendorType": "Manufacturer",
+   "contactPerson": "Arjun Menon",
+   "mobile": "9845044455",
+   "email": "enquiry@medequip.co.in",
+   "gstin": "29AAGCM3456P1Z1",
+   "pan": "AAGCM3456P",
+   "address": "18 Peenya Industrial Area",
+   "city": "Bengaluru",
+   "state": "Karnataka",
+   "pincode": "560058",
+   "bankName": "Axis Bank",
+   "accountNo": "917020012345678",
+   "ifsc": "UTIB0000123",
+   "accountHolder": "MedEquip Solutions",
+   "paymentTerms": "Net 60",
+   "creditDays": 60,
+   "approval": "Approved",
+   "rating": 4,
+   "status": "Active",
+   "documents": [
+    {
+     "type": "GST Certificate",
+     "number": "29AAGCM3456P1Z1",
+     "validTill": "",
+     "fileName": "gst-certificate.pdf"
+    },
+    {
+     "type": "Drug Licence",
+     "number": "MH-PZ-23-1003",
+     "validTill": "2028-03-31",
+     "fileName": "drug-licence.pdf"
+    }
+   ],
+   "createdAt": "2026-11-01T08:00:00.000Z",
+   "updatedAt": "2026-11-01T08:00:00.000Z",
+   "createdBy": "System (opening data)",
+   "approvedBy": "System (opening data)",
+   "approvedAt": "2026-11-01T08:00:00.000Z",
+   "log": [
+    {
+     "at": "2026-11-01T08:00:00.000Z",
+     "by": "System (opening data)",
+     "role": "",
+     "action": "Created and approved",
+     "note": ""
+    }
+   ]
+  },
+  {
+   "id": "ven-05",
+   "code": "VEN-0005",
+   "name": "Prime Diagnostics Supplies",
+   "vendorType": "Distributor",
+   "contactPerson": "Farah Khan",
+   "mobile": "9850055566",
+   "email": "info@primediag.in",
+   "gstin": "27AAHCP7890Q1Z4",
+   "pan": "AAHCP7890Q",
+   "address": "5 Shivaji Nagar",
+   "city": "Pune",
+   "state": "Maharashtra",
+   "pincode": "411005",
+   "bankName": "Kotak Mahindra Bank",
+   "accountNo": "4512345678",
+   "ifsc": "KKBK0000123",
+   "accountHolder": "Prime Diagnostics Supplies",
+   "paymentTerms": "Net 30",
+   "creditDays": 30,
+   "approval": "Approved",
+   "rating": 4,
+   "status": "Active",
+   "documents": [
+    {
+     "type": "GST Certificate",
+     "number": "27AAHCP7890Q1Z4",
+     "validTill": "",
+     "fileName": "gst-certificate.pdf"
+    },
+    {
+     "type": "Drug Licence",
+     "number": "MH-PZ-24-1004",
+     "validTill": "2028-03-31",
+     "fileName": "drug-licence.pdf"
+    }
+   ],
+   "createdAt": "2026-11-01T08:00:00.000Z",
+   "updatedAt": "2026-11-01T08:00:00.000Z",
+   "createdBy": "System (opening data)",
+   "approvedBy": "System (opening data)",
+   "approvedAt": "2026-11-01T08:00:00.000Z",
+   "log": [
+    {
+     "at": "2026-11-01T08:00:00.000Z",
+     "by": "System (opening data)",
+     "role": "",
+     "action": "Created and approved",
+     "note": ""
+    }
+   ]
+  },
+  {
+   "id": "ven-06",
+   "code": "VEN-0006",
+   "name": "CareWell Healthcare LLP",
+   "vendorType": "Distributor",
+   "contactPerson": "Rohit Pawar",
+   "mobile": "9850066677",
+   "email": "carewell.llp@gmail.com",
+   "gstin": "27AAKFC2345R1Z6",
+   "pan": "AAKFC2345R",
+   "address": "7 Station Road",
+   "city": "Nashik",
+   "state": "Maharashtra",
+   "pincode": "422001",
+   "bankName": "Bank of Maharashtra",
+   "accountNo": "60123456789",
+   "ifsc": "MAHB0000123",
+   "accountHolder": "CareWell Healthcare LLP",
+   "paymentTerms": "Net 30",
+   "creditDays": 30,
+   "approval": "Pending Approval",
+   "rating": 0,
+   "status": "Active",
+   "documents": [
+    {
+     "type": "GST Certificate",
+     "number": "27AAKFC2345R1Z6",
+     "validTill": "",
+     "fileName": "gst.pdf"
+    }
+   ],
+   "createdAt": "2026-11-01T08:00:00.000Z",
+   "updatedAt": "2026-11-01T08:00:00.000Z",
+   "createdBy": "System (opening data)",
+   "approvedBy": "",
+   "approvedAt": "",
+   "log": [
+    {
+     "at": "2026-11-01T08:00:00.000Z",
+     "by": "System (opening data)",
+     "role": "",
+     "action": "Created",
+     "note": ""
+    }
+   ]
+  }
+ ],
+ "warehouses": [
+  {
+   "id": "wh-01",
+   "code": "WH-CEN",
+   "name": "Central Warehouse",
+   "type": "Central Warehouse",
+   "department": "",
+   "address": "Ground Floor, Block B",
+   "incharge": "Ramesh Patil",
+   "phone": "9822012345",
+   "isMain": "Yes",
+   "locations": [
+    {
+     "code": "A-01",
+     "description": "Rack A, Shelf 1 – Tablets and injections"
+    },
+    {
+     "code": "A-02",
+     "description": "Rack A, Shelf 2 – IV fluids"
+    },
+    {
+     "code": "B-01",
+     "description": "Rack B, Shelf 1 – Disposables"
+    },
+    {
+     "code": "C-01",
+     "description": "Rack C – Surgical and sutures"
+    },
+    {
+     "code": "EQ-01",
+     "description": "Equipment bay"
+    }
+   ],
+   "status": "Active",
+   "createdAt": "2026-11-01T08:00:00.000Z",
+   "updatedAt": "2026-11-01T08:00:00.000Z",
+   "createdBy": "System (opening data)"
+  },
+  {
+   "id": "wh-02",
+   "code": "WH-PHA",
+   "name": "Main Pharmacy Store",
+   "type": "Pharmacy Store",
+   "department": "Pharmacy",
+   "address": "Ground Floor, OPD Block",
+   "incharge": "Sneha Kulkarni",
+   "phone": "9822023456",
+   "isMain": "No",
+   "locations": [
+    {
+     "code": "PH-01",
+     "description": "Medicine racks"
+    },
+    {
+     "code": "PH-CR",
+     "description": "Cold room 2–8 °C"
+    }
+   ],
+   "status": "Active",
+   "createdAt": "2026-11-01T08:00:00.000Z",
+   "updatedAt": "2026-11-01T08:00:00.000Z",
+   "createdBy": "System (opening data)"
+  },
+  {
+   "id": "wh-03",
+   "code": "WH-OT",
+   "name": "OT Sub Store",
+   "type": "Sub Store",
+   "department": "OT",
+   "address": "3rd Floor, OT Complex",
+   "incharge": "Anil Deshmukh",
+   "phone": "9822034567",
+   "isMain": "No",
+   "locations": [
+    {
+     "code": "OT-01",
+     "description": "Sterile store"
+    }
+   ],
+   "status": "Active",
+   "createdAt": "2026-11-01T08:00:00.000Z",
+   "updatedAt": "2026-11-01T08:00:00.000Z",
+   "createdBy": "System (opening data)"
+  },
+  {
+   "id": "wh-04",
+   "code": "WH-ICU",
+   "name": "ICU Sub Store",
+   "type": "Sub Store",
+   "department": "ICU",
+   "address": "2nd Floor, ICU Wing",
+   "incharge": "Priya Joshi",
+   "phone": "9822045678",
+   "isMain": "No",
+   "locations": [
+    {
+     "code": "ICU-01",
+     "description": "Main cabinet"
+    }
+   ],
+   "status": "Active",
+   "createdAt": "2026-11-01T08:00:00.000Z",
+   "updatedAt": "2026-11-01T08:00:00.000Z",
+   "createdBy": "System (opening data)"
+  },
+  {
+   "id": "wh-05",
+   "code": "WH-LAB",
+   "name": "Laboratory Store",
+   "type": "Department Store",
+   "department": "Laboratory",
+   "address": "1st Floor, Diagnostics",
+   "incharge": "Kiran More",
+   "phone": "9822056789",
+   "isMain": "No",
+   "locations": [
+    {
+     "code": "LB-01",
+     "description": "Reagent fridge"
+    },
+    {
+     "code": "LB-02",
+     "description": "Dry store"
+    }
+   ],
+   "status": "Active",
+   "createdAt": "2026-11-01T08:00:00.000Z",
+   "updatedAt": "2026-11-01T08:00:00.000Z",
+   "createdBy": "System (opening data)"
+  }
+ ],
+ "budgets": [
+  {
+   "id": "bud-01",
+   "department": "IPD",
+   "fy": "26-27",
+   "amount": 1500000
+  },
+  {
+   "id": "bud-02",
+   "department": "OPD",
+   "fy": "26-27",
+   "amount": 400000
+  },
+  {
+   "id": "bud-03",
+   "department": "OT",
+   "fy": "26-27",
+   "amount": 1200000
+  },
+  {
+   "id": "bud-04",
+   "department": "ICU",
+   "fy": "26-27",
+   "amount": 1000000
+  },
+  {
+   "id": "bud-05",
+   "department": "Emergency",
+   "fy": "26-27",
+   "amount": 500000
+  },
+  {
+   "id": "bud-06",
+   "department": "Laboratory",
+   "fy": "26-27",
+   "amount": 800000
+  },
+  {
+   "id": "bud-07",
+   "department": "Radiology",
+   "fy": "26-27",
+   "amount": 600000
+  },
+  {
+   "id": "bud-08",
+   "department": "Pharmacy",
+   "fy": "26-27",
+   "amount": 3000000
+  },
+  {
+   "id": "bud-09",
+   "department": "Housekeeping",
+   "fy": "26-27",
+   "amount": 200000
+  },
+  {
+   "id": "bud-10",
+   "department": "Administration",
+   "fy": "26-27",
+   "amount": 150000
+  }
+ ],
+ "batches": [
+  {
+   "id": "bat-001",
+   "itemId": "itm-001",
+   "warehouseId": "wh-01",
+   "batchNo": "DL24091",
+   "mfgDate": "2026-06-01",
+   "expiryDate": "2028-05-31",
+   "qty": 320,
+   "rate": 28,
+   "mrp": 33.6,
+   "location": "A-01",
+   "status": "Available",
+   "source": "Opening Stock",
+   "receivedAt": "2026-11-01T08:00:00.000Z"
+  },
+  {
+   "id": "bat-002",
+   "itemId": "itm-001",
+   "warehouseId": "wh-02",
+   "batchNo": "DL24091",
+   "mfgDate": "2026-06-01",
+   "expiryDate": "2028-05-31",
+   "qty": 80,
+   "rate": 28,
+   "mrp": 33.6,
+   "location": "PH-01",
+   "status": "Available",
+   "source": "Opening Stock",
+   "receivedAt": "2026-11-01T08:00:00.000Z"
+  },
+  {
+   "id": "bat-003",
+   "itemId": "itm-002",
+   "warehouseId": "wh-01",
+   "batchNo": "TX2511A",
+   "mfgDate": "2025-02-01",
+   "expiryDate": "2027-01-20",
+   "qty": 40,
+   "rate": 42,
+   "mrp": 58,
+   "location": "A-01",
+   "status": "Available",
+   "source": "Opening Stock",
+   "receivedAt": "2026-11-01T08:00:00.000Z"
+  },
+  {
+   "id": "bat-004",
+   "itemId": "itm-002",
+   "warehouseId": "wh-01",
+   "batchNo": "TX2608C",
+   "mfgDate": "2026-08-01",
+   "expiryDate": "2028-07-31",
+   "qty": 180,
+   "rate": 44,
+   "mrp": 58,
+   "location": "A-01",
+   "status": "Available",
+   "source": "Opening Stock",
+   "receivedAt": "2026-11-01T08:00:00.000Z"
+  },
+  {
+   "id": "bat-005",
+   "itemId": "itm-003",
+   "warehouseId": "wh-01",
+   "batchNo": "PN2411",
+   "mfgDate": "2024-12-01",
+   "expiryDate": "2026-11-30",
+   "qty": 15,
+   "rate": 48,
+   "mrp": 62,
+   "location": "A-01",
+   "status": "Available",
+   "source": "Opening Stock",
+   "receivedAt": "2026-11-01T08:00:00.000Z"
+  },
+  {
+   "id": "bat-006",
+   "itemId": "itm-003",
+   "warehouseId": "wh-01",
+   "batchNo": "PN2607",
+   "mfgDate": "2026-07-01",
+   "expiryDate": "2028-06-30",
+   "qty": 210,
+   "rate": 49,
+   "mrp": 62,
+   "location": "A-01",
+   "status": "Available",
+   "source": "Opening Stock",
+   "receivedAt": "2026-11-01T08:00:00.000Z"
+  },
+  {
+   "id": "bat-007",
+   "itemId": "itm-004",
+   "warehouseId": "wh-01",
+   "batchNo": "NS26K14",
+   "mfgDate": "2026-10-01",
+   "expiryDate": "2028-09-30",
+   "qty": 640,
+   "rate": 22,
+   "mrp": 30,
+   "location": "A-02",
+   "status": "Available",
+   "source": "Opening Stock",
+   "receivedAt": "2026-11-01T08:00:00.000Z"
+  },
+  {
+   "id": "bat-008",
+   "itemId": "itm-004",
+   "warehouseId": "wh-04",
+   "batchNo": "NS26K14",
+   "mfgDate": "2026-10-01",
+   "expiryDate": "2028-09-30",
+   "qty": 60,
+   "rate": 22,
+   "mrp": 30,
+   "location": "ICU-01",
+   "status": "Available",
+   "source": "Opening Stock",
+   "receivedAt": "2026-11-01T08:00:00.000Z"
+  },
+  {
+   "id": "bat-009",
+   "itemId": "itm-005",
+   "warehouseId": "wh-01",
+   "batchNo": "SY2609",
+   "mfgDate": "2026-09-01",
+   "expiryDate": "2031-08-31",
+   "qty": 2400,
+   "rate": 4.5,
+   "mrp": 7,
+   "location": "B-01",
+   "status": "Available",
+   "source": "Opening Stock",
+   "receivedAt": "2026-11-01T08:00:00.000Z"
+  },
+  {
+   "id": "bat-010",
+   "itemId": "itm-006",
+   "warehouseId": "wh-01",
+   "batchNo": "VC2607",
+   "mfgDate": "2026-07-01",
+   "expiryDate": "2029-06-30",
+   "qty": 650,
+   "rate": 38,
+   "mrp": 55,
+   "location": "B-01",
+   "status": "Available",
+   "source": "Opening Stock",
+   "receivedAt": "2026-11-01T08:00:00.000Z"
+  },
+  {
+   "id": "bat-011",
+   "itemId": "itm-007",
+   "warehouseId": "wh-01",
+   "batchNo": "UB2605",
+   "mfgDate": "2026-05-01",
+   "expiryDate": "2029-04-30",
+   "qty": 260,
+   "rate": 35,
+   "mrp": 49,
+   "location": "B-01",
+   "status": "Available",
+   "source": "Opening Stock",
+   "receivedAt": "2026-11-01T08:00:00.000Z"
+  },
+  {
+   "id": "bat-012",
+   "itemId": "itm-008",
+   "warehouseId": "wh-03",
+   "batchNo": "VY26D2",
+   "mfgDate": "2026-04-01",
+   "expiryDate": "2029-03-31",
+   "qty": 24,
+   "rate": 2900,
+   "mrp": 3600,
+   "location": "OT-01",
+   "status": "Available",
+   "source": "Opening Stock",
+   "receivedAt": "2026-11-01T08:00:00.000Z"
+  },
+  {
+   "id": "bat-013",
+   "itemId": "itm-008",
+   "warehouseId": "wh-01",
+   "batchNo": "VY26D2",
+   "mfgDate": "2026-04-01",
+   "expiryDate": "2029-03-31",
+   "qty": 36,
+   "rate": 2900,
+   "mrp": 3600,
+   "location": "C-01",
+   "status": "Available",
+   "source": "Opening Stock",
+   "receivedAt": "2026-11-01T08:00:00.000Z"
+  },
+  {
+   "id": "bat-014",
+   "itemId": "itm-009",
+   "warehouseId": "wh-01",
+   "batchNo": "MP2603",
+   "mfgDate": "2026-03-01",
+   "expiryDate": "2029-02-28",
+   "qty": 180,
+   "rate": 45,
+   "mrp": 62,
+   "location": "C-01",
+   "status": "Available",
+   "source": "Opening Stock",
+   "receivedAt": "2026-11-01T08:00:00.000Z"
+  },
+  {
+   "id": "bat-015",
+   "itemId": "itm-010",
+   "warehouseId": "wh-05",
+   "batchNo": "GL2610",
+   "mfgDate": "2026-10-01",
+   "expiryDate": "2027-03-31",
+   "qty": 6,
+   "rate": 1650,
+   "mrp": 2100,
+   "location": "LB-01",
+   "status": "Available",
+   "source": "Opening Stock",
+   "receivedAt": "2026-11-01T08:00:00.000Z"
+  },
+  {
+   "id": "bat-016",
+   "itemId": "itm-011",
+   "warehouseId": "wh-01",
+   "batchNo": "",
+   "mfgDate": "",
+   "expiryDate": "",
+   "qty": 2,
+   "rate": 185000,
+   "mrp": 0,
+   "location": "EQ-01",
+   "status": "Available",
+   "source": "Opening Stock",
+   "receivedAt": "2026-11-01T08:00:00.000Z"
+  },
+  {
+   "id": "bat-017",
+   "itemId": "itm-012",
+   "warehouseId": "wh-01",
+   "batchNo": "",
+   "mfgDate": "",
+   "expiryDate": "",
+   "qty": 95,
+   "rate": 260,
+   "mrp": 0,
+   "location": "B-01",
+   "status": "Available",
+   "source": "Opening Stock",
+   "receivedAt": "2026-11-01T08:00:00.000Z"
+  },
+  {
+   "id": "bat-018",
+   "itemId": "itm-014",
+   "warehouseId": "wh-01",
+   "batchNo": "SG2608",
+   "mfgDate": "2026-08-01",
+   "expiryDate": "2031-07-31",
+   "qty": 120,
+   "rate": 32,
+   "mrp": 45,
+   "location": "C-01",
+   "status": "Available",
+   "source": "Opening Stock",
+   "receivedAt": "2026-11-01T08:00:00.000Z"
+  },
+  {
+   "id": "bat-019",
+   "itemId": "itm-015",
+   "warehouseId": "wh-01",
+   "batchNo": "IS2606",
+   "mfgDate": "2026-06-01",
+   "expiryDate": "2029-05-31",
+   "qty": 60,
+   "rate": 18,
+   "mrp": 28,
+   "location": "B-01",
+   "status": "Available",
+   "source": "Opening Stock",
+   "receivedAt": "2026-11-01T08:00:00.000Z"
+  },
+  {
+   "id": "bat-020",
+   "itemId": "itm-016",
+   "warehouseId": "wh-01",
+   "batchNo": "RL26J02",
+   "mfgDate": "2026-09-15",
+   "expiryDate": "2028-09-14",
+   "qty": 420,
+   "rate": 26,
+   "mrp": 35,
+   "location": "A-02",
+   "status": "Available",
+   "source": "Opening Stock",
+   "receivedAt": "2026-11-01T08:00:00.000Z"
+  }
+ ],
+ "ledger": [
+  {
+   "id": "led-0001",
+   "at": "2026-11-01T08:00:00.000Z",
+   "date": "2026-11-01",
+   "txnType": "Opening Stock",
+   "refType": "Opening",
+   "refNo": "OPENING",
+   "itemId": "itm-001",
+   "warehouseId": "wh-01",
+   "batchNo": "DL24091",
+   "expiryDate": "2028-05-31",
+   "qtyIn": 500,
+   "qtyOut": 0,
+   "rate": 28,
+   "value": 14000,
+   "party": "Opening balance",
+   "department": "",
+   "by": "System (opening data)",
+   "role": "",
+   "stockStatus": "Available",
+   "remarks": "",
+   "balance": 500
+  },
+  {
+   "id": "led-0002",
+   "at": "2026-11-01T08:00:00.000Z",
+   "date": "2026-11-01",
+   "txnType": "Opening Stock",
+   "refType": "Opening",
+   "refNo": "OPENING",
+   "itemId": "itm-001",
+   "warehouseId": "wh-02",
+   "batchNo": "DL24091",
+   "expiryDate": "2028-05-31",
+   "qtyIn": 80,
+   "qtyOut": 0,
+   "rate": 28,
+   "value": 2240,
+   "party": "Opening balance",
+   "department": "",
+   "by": "System (opening data)",
+   "role": "",
+   "stockStatus": "Available",
+   "remarks": "",
+   "balance": 80
+  },
+  {
+   "id": "led-0003",
+   "at": "2026-11-01T08:00:00.000Z",
+   "date": "2026-11-01",
+   "txnType": "Opening Stock",
+   "refType": "Opening",
+   "refNo": "OPENING",
+   "itemId": "itm-002",
+   "warehouseId": "wh-01",
+   "batchNo": "TX2511A",
+   "expiryDate": "2027-01-20",
+   "qtyIn": 40,
+   "qtyOut": 0,
+   "rate": 42,
+   "value": 1680,
+   "party": "Opening balance",
+   "department": "",
+   "by": "System (opening data)",
+   "role": "",
+   "stockStatus": "Available",
+   "remarks": "",
+   "balance": 40
+  },
+  {
+   "id": "led-0004",
+   "at": "2026-11-01T08:00:00.000Z",
+   "date": "2026-11-01",
+   "txnType": "Opening Stock",
+   "refType": "Opening",
+   "refNo": "OPENING",
+   "itemId": "itm-002",
+   "warehouseId": "wh-01",
+   "batchNo": "TX2608C",
+   "expiryDate": "2028-07-31",
+   "qtyIn": 250,
+   "qtyOut": 0,
+   "rate": 44,
+   "value": 11000,
+   "party": "Opening balance",
+   "department": "",
+   "by": "System (opening data)",
+   "role": "",
+   "stockStatus": "Available",
+   "remarks": "",
+   "balance": 290
+  },
+  {
+   "id": "led-0005",
+   "at": "2026-11-01T08:00:00.000Z",
+   "date": "2026-11-01",
+   "txnType": "Opening Stock",
+   "refType": "Opening",
+   "refNo": "OPENING",
+   "itemId": "itm-003",
+   "warehouseId": "wh-01",
+   "batchNo": "PN2411",
+   "expiryDate": "2026-11-30",
+   "qtyIn": 15,
+   "qtyOut": 0,
+   "rate": 48,
+   "value": 720,
+   "party": "Opening balance",
+   "department": "",
+   "by": "System (opening data)",
+   "role": "",
+   "stockStatus": "Available",
+   "remarks": "",
+   "balance": 15
+  },
+  {
+   "id": "led-0006",
+   "at": "2026-11-01T08:00:00.000Z",
+   "date": "2026-11-01",
+   "txnType": "Opening Stock",
+   "refType": "Opening",
+   "refNo": "OPENING",
+   "itemId": "itm-003",
+   "warehouseId": "wh-01",
+   "batchNo": "PN2607",
+   "expiryDate": "2028-06-30",
+   "qtyIn": 285,
+   "qtyOut": 0,
+   "rate": 49,
+   "value": 13965,
+   "party": "Opening balance",
+   "department": "",
+   "by": "System (opening data)",
+   "role": "",
+   "stockStatus": "Available",
+   "remarks": "",
+   "balance": 300
+  },
+  {
+   "id": "led-0007",
+   "at": "2026-11-01T08:00:00.000Z",
+   "date": "2026-11-01",
+   "txnType": "Opening Stock",
+   "refType": "Opening",
+   "refNo": "OPENING",
+   "itemId": "itm-004",
+   "warehouseId": "wh-01",
+   "batchNo": "NS26K14",
+   "expiryDate": "2028-09-30",
+   "qtyIn": 1050,
+   "qtyOut": 0,
+   "rate": 22,
+   "value": 23100,
+   "party": "Opening balance",
+   "department": "",
+   "by": "System (opening data)",
+   "role": "",
+   "stockStatus": "Available",
+   "remarks": "",
+   "balance": 1050
+  },
+  {
+   "id": "led-0008",
+   "at": "2026-11-01T08:00:00.000Z",
+   "date": "2026-11-01",
+   "txnType": "Opening Stock",
+   "refType": "Opening",
+   "refNo": "OPENING",
+   "itemId": "itm-004",
+   "warehouseId": "wh-04",
+   "batchNo": "NS26K14",
+   "expiryDate": "2028-09-30",
+   "qtyIn": 60,
+   "qtyOut": 0,
+   "rate": 22,
+   "value": 1320,
+   "party": "Opening balance",
+   "department": "",
+   "by": "System (opening data)",
+   "role": "",
+   "stockStatus": "Available",
+   "remarks": "",
+   "balance": 60
+  },
+  {
+   "id": "led-0009",
+   "at": "2026-11-01T08:00:00.000Z",
+   "date": "2026-11-01",
+   "txnType": "Opening Stock",
+   "refType": "Opening",
+   "refNo": "OPENING",
+   "itemId": "itm-005",
+   "warehouseId": "wh-01",
+   "batchNo": "SY2609",
+   "expiryDate": "2031-08-31",
+   "qtyIn": 3600,
+   "qtyOut": 0,
+   "rate": 4.5,
+   "value": 16200,
+   "party": "Opening balance",
+   "department": "",
+   "by": "System (opening data)",
+   "role": "",
+   "stockStatus": "Available",
+   "remarks": "",
+   "balance": 3600
+  },
+  {
+   "id": "led-0010",
+   "at": "2026-11-01T08:00:00.000Z",
+   "date": "2026-11-01",
+   "txnType": "Opening Stock",
+   "refType": "Opening",
+   "refNo": "OPENING",
+   "itemId": "itm-006",
+   "warehouseId": "wh-01",
+   "batchNo": "VC2607",
+   "expiryDate": "2029-06-30",
+   "qtyIn": 840,
+   "qtyOut": 0,
+   "rate": 38,
+   "value": 31920,
+   "party": "Opening balance",
+   "department": "",
+   "by": "System (opening data)",
+   "role": "",
+   "stockStatus": "Available",
+   "remarks": "",
+   "balance": 840
+  },
+  {
+   "id": "led-0011",
+   "at": "2026-11-01T08:00:00.000Z",
+   "date": "2026-11-01",
+   "txnType": "Opening Stock",
+   "refType": "Opening",
+   "refNo": "OPENING",
+   "itemId": "itm-007",
+   "warehouseId": "wh-01",
+   "batchNo": "UB2605",
+   "expiryDate": "2029-04-30",
+   "qtyIn": 390,
+   "qtyOut": 0,
+   "rate": 35,
+   "value": 13650,
+   "party": "Opening balance",
+   "department": "",
+   "by": "System (opening data)",
+   "role": "",
+   "stockStatus": "Available",
+   "remarks": "",
+   "balance": 390
+  },
+  {
+   "id": "led-0012",
+   "at": "2026-11-01T08:00:00.000Z",
+   "date": "2026-11-01",
+   "txnType": "Opening Stock",
+   "refType": "Opening",
+   "refNo": "OPENING",
+   "itemId": "itm-008",
+   "warehouseId": "wh-03",
+   "batchNo": "VY26D2",
+   "expiryDate": "2029-03-31",
+   "qtyIn": 24,
+   "qtyOut": 0,
+   "rate": 2900,
+   "value": 69600,
+   "party": "Opening balance",
+   "department": "",
+   "by": "System (opening data)",
+   "role": "",
+   "stockStatus": "Available",
+   "remarks": "",
+   "balance": 24
+  },
+  {
+   "id": "led-0013",
+   "at": "2026-11-01T08:00:00.000Z",
+   "date": "2026-11-01",
+   "txnType": "Opening Stock",
+   "refType": "Opening",
+   "refNo": "OPENING",
+   "itemId": "itm-008",
+   "warehouseId": "wh-01",
+   "batchNo": "VY26D2",
+   "expiryDate": "2029-03-31",
+   "qtyIn": 42,
+   "qtyOut": 0,
+   "rate": 2900,
+   "value": 121800,
+   "party": "Opening balance",
+   "department": "",
+   "by": "System (opening data)",
+   "role": "",
+   "stockStatus": "Available",
+   "remarks": "",
+   "balance": 42
+  },
+  {
+   "id": "led-0014",
+   "at": "2026-11-01T08:00:00.000Z",
+   "date": "2026-11-01",
+   "txnType": "Opening Stock",
+   "refType": "Opening",
+   "refNo": "OPENING",
+   "itemId": "itm-009",
+   "warehouseId": "wh-01",
+   "batchNo": "MP2603",
+   "expiryDate": "2029-02-28",
+   "qtyIn": 250,
+   "qtyOut": 0,
+   "rate": 45,
+   "value": 11250,
+   "party": "Opening balance",
+   "department": "",
+   "by": "System (opening data)",
+   "role": "",
+   "stockStatus": "Available",
+   "remarks": "",
+   "balance": 250
+  },
+  {
+   "id": "led-0015",
+   "at": "2026-11-01T08:00:00.000Z",
+   "date": "2026-11-01",
+   "txnType": "Opening Stock",
+   "refType": "Opening",
+   "refNo": "OPENING",
+   "itemId": "itm-010",
+   "warehouseId": "wh-05",
+   "batchNo": "GL2610",
+   "expiryDate": "2027-03-31",
+   "qtyIn": 6,
+   "qtyOut": 0,
+   "rate": 1650,
+   "value": 9900,
+   "party": "Opening balance",
+   "department": "",
+   "by": "System (opening data)",
+   "role": "",
+   "stockStatus": "Available",
+   "remarks": "",
+   "balance": 6
+  },
+  {
+   "id": "led-0016",
+   "at": "2026-11-01T08:00:00.000Z",
+   "date": "2026-11-01",
+   "txnType": "Opening Stock",
+   "refType": "Opening",
+   "refNo": "OPENING",
+   "itemId": "itm-011",
+   "warehouseId": "wh-01",
+   "batchNo": "",
+   "expiryDate": "",
+   "qtyIn": 2,
+   "qtyOut": 0,
+   "rate": 185000,
+   "value": 370000,
+   "party": "Opening balance",
+   "department": "",
+   "by": "System (opening data)",
+   "role": "",
+   "stockStatus": "Available",
+   "remarks": "",
+   "balance": 2
+  },
+  {
+   "id": "led-0017",
+   "at": "2026-11-01T08:00:00.000Z",
+   "date": "2026-11-01",
+   "txnType": "Opening Stock",
+   "refType": "Opening",
+   "refNo": "OPENING",
+   "itemId": "itm-012",
+   "warehouseId": "wh-01",
+   "batchNo": "",
+   "expiryDate": "",
+   "qtyIn": 150,
+   "qtyOut": 0,
+   "rate": 260,
+   "value": 39000,
+   "party": "Opening balance",
+   "department": "",
+   "by": "System (opening data)",
+   "role": "",
+   "stockStatus": "Available",
+   "remarks": "",
+   "balance": 150
+  },
+  {
+   "id": "led-0018",
+   "at": "2026-11-01T08:00:00.000Z",
+   "date": "2026-11-01",
+   "txnType": "Opening Stock",
+   "refType": "Opening",
+   "refNo": "OPENING",
+   "itemId": "itm-014",
+   "warehouseId": "wh-01",
+   "batchNo": "SG2608",
+   "expiryDate": "2031-07-31",
+   "qtyIn": 460,
+   "qtyOut": 0,
+   "rate": 32,
+   "value": 14720,
+   "party": "Opening balance",
+   "department": "",
+   "by": "System (opening data)",
+   "role": "",
+   "stockStatus": "Available",
+   "remarks": "",
+   "balance": 460
+  },
+  {
+   "id": "led-0019",
+   "at": "2026-11-01T08:00:00.000Z",
+   "date": "2026-11-01",
+   "txnType": "Opening Stock",
+   "refType": "Opening",
+   "refNo": "OPENING",
+   "itemId": "itm-015",
+   "warehouseId": "wh-01",
+   "batchNo": "IS2606",
+   "expiryDate": "2029-05-31",
+   "qtyIn": 410,
+   "qtyOut": 0,
+   "rate": 18,
+   "value": 7380,
+   "party": "Opening balance",
+   "department": "",
+   "by": "System (opening data)",
+   "role": "",
+   "stockStatus": "Available",
+   "remarks": "",
+   "balance": 410
+  },
+  {
+   "id": "led-0020",
+   "at": "2026-11-01T08:00:00.000Z",
+   "date": "2026-11-01",
+   "txnType": "Opening Stock",
+   "refType": "Opening",
+   "refNo": "OPENING",
+   "itemId": "itm-016",
+   "warehouseId": "wh-01",
+   "batchNo": "RL26J02",
+   "expiryDate": "2028-09-14",
+   "qtyIn": 650,
+   "qtyOut": 0,
+   "rate": 26,
+   "value": 16900,
+   "party": "Opening balance",
+   "department": "",
+   "by": "System (opening data)",
+   "role": "",
+   "stockStatus": "Available",
+   "remarks": "",
+   "balance": 650
+  },
+  {
+   "id": "led-0021",
+   "at": "2026-11-03T10:30:00.000Z",
+   "date": "2026-11-03",
+   "txnType": "Department Issue",
+   "refType": "Stock Issue",
+   "refNo": "IS/26-27/0001",
+   "itemId": "itm-004",
+   "warehouseId": "wh-01",
+   "batchNo": "NS26K14",
+   "expiryDate": "2028-09-30",
+   "qtyIn": 0,
+   "qtyOut": 120,
+   "rate": 22,
+   "value": 2640,
+   "party": "IPD",
+   "department": "IPD",
+   "by": "Ramesh Patil",
+   "role": "Storekeeper",
+   "stockStatus": "Available",
+   "remarks": "Against SR/26-27/0001",
+   "balance": 930
+  },
+  {
+   "id": "led-0022",
+   "at": "2026-11-03T10:30:00.000Z",
+   "date": "2026-11-03",
+   "txnType": "Department Issue",
+   "refType": "Stock Issue",
+   "refNo": "IS/26-27/0001",
+   "itemId": "itm-005",
+   "warehouseId": "wh-01",
+   "batchNo": "SY2609",
+   "expiryDate": "2031-08-31",
+   "qtyIn": 0,
+   "qtyOut": 400,
+   "rate": 4.5,
+   "value": 1800,
+   "party": "IPD",
+   "department": "IPD",
+   "by": "Ramesh Patil",
+   "role": "Storekeeper",
+   "stockStatus": "Available",
+   "remarks": "Against SR/26-27/0001",
+   "balance": 3200
+  },
+  {
+   "id": "led-0023",
+   "at": "2026-11-03T10:30:00.000Z",
+   "date": "2026-11-03",
+   "txnType": "Department Issue",
+   "refType": "Stock Issue",
+   "refNo": "IS/26-27/0001",
+   "itemId": "itm-006",
+   "warehouseId": "wh-01",
+   "batchNo": "VC2607",
+   "expiryDate": "2029-06-30",
+   "qtyIn": 0,
+   "qtyOut": 80,
+   "rate": 38,
+   "value": 3040,
+   "party": "IPD",
+   "department": "IPD",
+   "by": "Ramesh Patil",
+   "role": "Storekeeper",
+   "stockStatus": "Available",
+   "remarks": "Against SR/26-27/0001",
+   "balance": 760
+  },
+  {
+   "id": "led-0024",
+   "at": "2026-11-05T10:30:00.000Z",
+   "date": "2026-11-05",
+   "txnType": "Department Issue",
+   "refType": "Stock Issue",
+   "refNo": "IS/26-27/0002",
+   "itemId": "itm-002",
+   "warehouseId": "wh-01",
+   "batchNo": "TX2608C",
+   "expiryDate": "2028-07-31",
+   "qtyIn": 0,
+   "qtyOut": 40,
+   "rate": 44,
+   "value": 1760,
+   "party": "ICU",
+   "department": "ICU",
+   "by": "Ramesh Patil",
+   "role": "Storekeeper",
+   "stockStatus": "Available",
+   "remarks": "Against SR/26-27/0002",
+   "balance": 250
+  },
+  {
+   "id": "led-0025",
+   "at": "2026-11-05T10:30:00.000Z",
+   "date": "2026-11-05",
+   "txnType": "Department Issue",
+   "refType": "Stock Issue",
+   "refNo": "IS/26-27/0002",
+   "itemId": "itm-003",
+   "warehouseId": "wh-01",
+   "batchNo": "PN2607",
+   "expiryDate": "2028-06-30",
+   "qtyIn": 0,
+   "qtyOut": 30,
+   "rate": 49,
+   "value": 1470,
+   "party": "ICU",
+   "department": "ICU",
+   "by": "Ramesh Patil",
+   "role": "Storekeeper",
+   "stockStatus": "Available",
+   "remarks": "Against SR/26-27/0002",
+   "balance": 270
+  },
+  {
+   "id": "led-0026",
+   "at": "2026-11-05T10:30:00.000Z",
+   "date": "2026-11-05",
+   "txnType": "Department Issue",
+   "refType": "Stock Issue",
+   "refNo": "IS/26-27/0002",
+   "itemId": "itm-004",
+   "warehouseId": "wh-01",
+   "batchNo": "NS26K14",
+   "expiryDate": "2028-09-30",
+   "qtyIn": 0,
+   "qtyOut": 80,
+   "rate": 22,
+   "value": 1760,
+   "party": "ICU",
+   "department": "ICU",
+   "by": "Ramesh Patil",
+   "role": "Storekeeper",
+   "stockStatus": "Available",
+   "remarks": "Against SR/26-27/0002",
+   "balance": 850
+  },
+  {
+   "id": "led-0027",
+   "at": "2026-11-08T10:30:00.000Z",
+   "date": "2026-11-08",
+   "txnType": "Department Issue",
+   "refType": "Stock Issue",
+   "refNo": "IS/26-27/0003",
+   "itemId": "itm-014",
+   "warehouseId": "wh-01",
+   "batchNo": "SG2608",
+   "expiryDate": "2031-07-31",
+   "qtyIn": 0,
+   "qtyOut": 180,
+   "rate": 32,
+   "value": 5760,
+   "party": "OT",
+   "department": "OT",
+   "by": "Ramesh Patil",
+   "role": "Storekeeper",
+   "stockStatus": "Available",
+   "remarks": "Against SR/26-27/0003",
+   "balance": 280
+  },
+  {
+   "id": "led-0028",
+   "at": "2026-11-08T10:30:00.000Z",
+   "date": "2026-11-08",
+   "txnType": "Department Issue",
+   "refType": "Stock Issue",
+   "refNo": "IS/26-27/0003",
+   "itemId": "itm-009",
+   "warehouseId": "wh-01",
+   "batchNo": "MP2603",
+   "expiryDate": "2029-02-28",
+   "qtyIn": 0,
+   "qtyOut": 40,
+   "rate": 45,
+   "value": 1800,
+   "party": "OT",
+   "department": "OT",
+   "by": "Ramesh Patil",
+   "role": "Storekeeper",
+   "stockStatus": "Available",
+   "remarks": "Against SR/26-27/0003",
+   "balance": 210
+  },
+  {
+   "id": "led-0029",
+   "at": "2026-11-08T10:30:00.000Z",
+   "date": "2026-11-08",
+   "txnType": "Department Issue",
+   "refType": "Stock Issue",
+   "refNo": "IS/26-27/0003",
+   "itemId": "itm-008",
+   "warehouseId": "wh-01",
+   "batchNo": "VY26D2",
+   "expiryDate": "2029-03-31",
+   "qtyIn": 0,
+   "qtyOut": 6,
+   "rate": 2900,
+   "value": 17400,
+   "party": "OT",
+   "department": "OT",
+   "by": "Ramesh Patil",
+   "role": "Storekeeper",
+   "stockStatus": "Available",
+   "remarks": "Against SR/26-27/0003",
+   "balance": 36
+  },
+  {
+   "id": "led-0030",
+   "at": "2026-11-10T10:30:00.000Z",
+   "date": "2026-11-10",
+   "txnType": "Department Issue",
+   "refType": "Stock Issue",
+   "refNo": "IS/26-27/0004",
+   "itemId": "itm-016",
+   "warehouseId": "wh-01",
+   "batchNo": "RL26J02",
+   "expiryDate": "2028-09-14",
+   "qtyIn": 0,
+   "qtyOut": 90,
+   "rate": 26,
+   "value": 2340,
+   "party": "Emergency",
+   "department": "Emergency",
+   "by": "Ramesh Patil",
+   "role": "Storekeeper",
+   "stockStatus": "Available",
+   "remarks": "Against SR/26-27/0004",
+   "balance": 560
+  },
+  {
+   "id": "led-0031",
+   "at": "2026-11-10T10:30:00.000Z",
+   "date": "2026-11-10",
+   "txnType": "Department Issue",
+   "refType": "Stock Issue",
+   "refNo": "IS/26-27/0004",
+   "itemId": "itm-015",
+   "warehouseId": "wh-01",
+   "batchNo": "IS2606",
+   "expiryDate": "2029-05-31",
+   "qtyIn": 0,
+   "qtyOut": 120,
+   "rate": 18,
+   "value": 2160,
+   "party": "Emergency",
+   "department": "Emergency",
+   "by": "Ramesh Patil",
+   "role": "Storekeeper",
+   "stockStatus": "Available",
+   "remarks": "Against SR/26-27/0004",
+   "balance": 290
+  },
+  {
+   "id": "led-0032",
+   "at": "2026-11-10T10:30:00.000Z",
+   "date": "2026-11-10",
+   "txnType": "Department Issue",
+   "refType": "Stock Issue",
+   "refNo": "IS/26-27/0004",
+   "itemId": "itm-006",
+   "warehouseId": "wh-01",
+   "batchNo": "VC2607",
+   "expiryDate": "2029-06-30",
+   "qtyIn": 0,
+   "qtyOut": 60,
+   "rate": 38,
+   "value": 2280,
+   "party": "Emergency",
+   "department": "Emergency",
+   "by": "Ramesh Patil",
+   "role": "Storekeeper",
+   "stockStatus": "Available",
+   "remarks": "Against SR/26-27/0004",
+   "balance": 700
+  },
+  {
+   "id": "led-0033",
+   "at": "2026-11-12T10:30:00.000Z",
+   "date": "2026-11-12",
+   "txnType": "Department Issue",
+   "refType": "Stock Issue",
+   "refNo": "IS/26-27/0005",
+   "itemId": "itm-001",
+   "warehouseId": "wh-01",
+   "batchNo": "DL24091",
+   "expiryDate": "2028-05-31",
+   "qtyIn": 0,
+   "qtyOut": 120,
+   "rate": 28,
+   "value": 3360,
+   "party": "IPD",
+   "department": "IPD",
+   "by": "Ramesh Patil",
+   "role": "Storekeeper",
+   "stockStatus": "Available",
+   "remarks": "Against SR/26-27/0005",
+   "balance": 380
+  },
+  {
+   "id": "led-0034",
+   "at": "2026-11-12T10:30:00.000Z",
+   "date": "2026-11-12",
+   "txnType": "Department Issue",
+   "refType": "Stock Issue",
+   "refNo": "IS/26-27/0005",
+   "itemId": "itm-007",
+   "warehouseId": "wh-01",
+   "batchNo": "UB2605",
+   "expiryDate": "2029-04-30",
+   "qtyIn": 0,
+   "qtyOut": 60,
+   "rate": 35,
+   "value": 2100,
+   "party": "IPD",
+   "department": "IPD",
+   "by": "Ramesh Patil",
+   "role": "Storekeeper",
+   "stockStatus": "Available",
+   "remarks": "Against SR/26-27/0005",
+   "balance": 330
+  },
+  {
+   "id": "led-0035",
+   "at": "2026-11-15T10:30:00.000Z",
+   "date": "2026-11-15",
+   "txnType": "Department Issue",
+   "refType": "Stock Issue",
+   "refNo": "IS/26-27/0006",
+   "itemId": "itm-005",
+   "warehouseId": "wh-01",
+   "batchNo": "SY2609",
+   "expiryDate": "2031-08-31",
+   "qtyIn": 0,
+   "qtyOut": 300,
+   "rate": 4.5,
+   "value": 1350,
+   "party": "OPD",
+   "department": "OPD",
+   "by": "Ramesh Patil",
+   "role": "Storekeeper",
+   "stockStatus": "Available",
+   "remarks": "Against SR/26-27/0006",
+   "balance": 2900
+  },
+  {
+   "id": "led-0036",
+   "at": "2026-11-15T10:30:00.000Z",
+   "date": "2026-11-15",
+   "txnType": "Department Issue",
+   "refType": "Stock Issue",
+   "refNo": "IS/26-27/0006",
+   "itemId": "itm-012",
+   "warehouseId": "wh-01",
+   "batchNo": "",
+   "expiryDate": "",
+   "qtyIn": 0,
+   "qtyOut": 25,
+   "rate": 260,
+   "value": 6500,
+   "party": "OPD",
+   "department": "OPD",
+   "by": "Ramesh Patil",
+   "role": "Storekeeper",
+   "stockStatus": "Available",
+   "remarks": "Against SR/26-27/0006",
+   "balance": 125
+  },
+  {
+   "id": "led-0037",
+   "at": "2026-11-17T10:30:00.000Z",
+   "date": "2026-11-17",
+   "txnType": "Department Issue",
+   "refType": "Stock Issue",
+   "refNo": "IS/26-27/0007",
+   "itemId": "itm-015",
+   "warehouseId": "wh-01",
+   "batchNo": "IS2606",
+   "expiryDate": "2029-05-31",
+   "qtyIn": 0,
+   "qtyOut": 140,
+   "rate": 18,
+   "value": 2520,
+   "party": "ICU",
+   "department": "ICU",
+   "by": "Ramesh Patil",
+   "role": "Storekeeper",
+   "stockStatus": "Available",
+   "remarks": "Against SR/26-27/0007",
+   "balance": 150
+  },
+  {
+   "id": "led-0038",
+   "at": "2026-11-17T10:30:00.000Z",
+   "date": "2026-11-17",
+   "txnType": "Department Issue",
+   "refType": "Stock Issue",
+   "refNo": "IS/26-27/0007",
+   "itemId": "itm-016",
+   "warehouseId": "wh-01",
+   "batchNo": "RL26J02",
+   "expiryDate": "2028-09-14",
+   "qtyIn": 0,
+   "qtyOut": 80,
+   "rate": 26,
+   "value": 2080,
+   "party": "ICU",
+   "department": "ICU",
+   "by": "Ramesh Patil",
+   "role": "Storekeeper",
+   "stockStatus": "Available",
+   "remarks": "Against SR/26-27/0007",
+   "balance": 480
+  },
+  {
+   "id": "led-0039",
+   "at": "2026-11-17T10:30:00.000Z",
+   "date": "2026-11-17",
+   "txnType": "Department Issue",
+   "refType": "Stock Issue",
+   "refNo": "IS/26-27/0007",
+   "itemId": "itm-002",
+   "warehouseId": "wh-01",
+   "batchNo": "TX2608C",
+   "expiryDate": "2028-07-31",
+   "qtyIn": 0,
+   "qtyOut": 30,
+   "rate": 44,
+   "value": 1320,
+   "party": "ICU",
+   "department": "ICU",
+   "by": "Ramesh Patil",
+   "role": "Storekeeper",
+   "stockStatus": "Available",
+   "remarks": "Against SR/26-27/0007",
+   "balance": 220
+  },
+  {
+   "id": "led-0040",
+   "at": "2026-11-19T10:30:00.000Z",
+   "date": "2026-11-19",
+   "txnType": "Department Issue",
+   "refType": "Stock Issue",
+   "refNo": "IS/26-27/0008",
+   "itemId": "itm-014",
+   "warehouseId": "wh-01",
+   "batchNo": "SG2608",
+   "expiryDate": "2031-07-31",
+   "qtyIn": 0,
+   "qtyOut": 160,
+   "rate": 32,
+   "value": 5120,
+   "party": "OT",
+   "department": "OT",
+   "by": "Ramesh Patil",
+   "role": "Storekeeper",
+   "stockStatus": "Available",
+   "remarks": "Against SR/26-27/0008",
+   "balance": 120
+  },
+  {
+   "id": "led-0041",
+   "at": "2026-11-19T10:30:00.000Z",
+   "date": "2026-11-19",
+   "txnType": "Department Issue",
+   "refType": "Stock Issue",
+   "refNo": "IS/26-27/0008",
+   "itemId": "itm-006",
+   "warehouseId": "wh-01",
+   "batchNo": "VC2607",
+   "expiryDate": "2029-06-30",
+   "qtyIn": 0,
+   "qtyOut": 50,
+   "rate": 38,
+   "value": 1900,
+   "party": "OT",
+   "department": "OT",
+   "by": "Ramesh Patil",
+   "role": "Storekeeper",
+   "stockStatus": "Available",
+   "remarks": "Against SR/26-27/0008",
+   "balance": 650
+  },
+  {
+   "id": "led-0042",
+   "at": "2026-11-22T10:30:00.000Z",
+   "date": "2026-11-22",
+   "txnType": "Department Issue",
+   "refType": "Stock Issue",
+   "refNo": "IS/26-27/0009",
+   "itemId": "itm-004",
+   "warehouseId": "wh-01",
+   "batchNo": "NS26K14",
+   "expiryDate": "2028-09-30",
+   "qtyIn": 0,
+   "qtyOut": 140,
+   "rate": 22,
+   "value": 3080,
+   "party": "IPD",
+   "department": "IPD",
+   "by": "Ramesh Patil",
+   "role": "Storekeeper",
+   "stockStatus": "Available",
+   "remarks": "Against SR/26-27/0009",
+   "balance": 710
+  },
+  {
+   "id": "led-0043",
+   "at": "2026-11-22T10:30:00.000Z",
+   "date": "2026-11-22",
+   "txnType": "Department Issue",
+   "refType": "Stock Issue",
+   "refNo": "IS/26-27/0009",
+   "itemId": "itm-003",
+   "warehouseId": "wh-01",
+   "batchNo": "PN2607",
+   "expiryDate": "2028-06-30",
+   "qtyIn": 0,
+   "qtyOut": 45,
+   "rate": 49,
+   "value": 2205,
+   "party": "IPD",
+   "department": "IPD",
+   "by": "Ramesh Patil",
+   "role": "Storekeeper",
+   "stockStatus": "Available",
+   "remarks": "Against SR/26-27/0009",
+   "balance": 225
+  },
+  {
+   "id": "led-0044",
+   "at": "2026-11-22T10:30:00.000Z",
+   "date": "2026-11-22",
+   "txnType": "Department Issue",
+   "refType": "Stock Issue",
+   "refNo": "IS/26-27/0009",
+   "itemId": "itm-005",
+   "warehouseId": "wh-01",
+   "batchNo": "SY2609",
+   "expiryDate": "2031-08-31",
+   "qtyIn": 0,
+   "qtyOut": 500,
+   "rate": 4.5,
+   "value": 2250,
+   "party": "IPD",
+   "department": "IPD",
+   "by": "Ramesh Patil",
+   "role": "Storekeeper",
+   "stockStatus": "Available",
+   "remarks": "Against SR/26-27/0009",
+   "balance": 2400
+  },
+  {
+   "id": "led-0045",
+   "at": "2026-11-24T10:30:00.000Z",
+   "date": "2026-11-24",
+   "txnType": "Department Issue",
+   "refType": "Stock Issue",
+   "refNo": "IS/26-27/0010",
+   "itemId": "itm-012",
+   "warehouseId": "wh-01",
+   "batchNo": "",
+   "expiryDate": "",
+   "qtyIn": 0,
+   "qtyOut": 30,
+   "rate": 260,
+   "value": 7800,
+   "party": "Administration",
+   "department": "Administration",
+   "by": "Ramesh Patil",
+   "role": "Storekeeper",
+   "stockStatus": "Available",
+   "remarks": "Against SR/26-27/0010",
+   "balance": 95
+  },
+  {
+   "id": "led-0046",
+   "at": "2026-11-26T10:30:00.000Z",
+   "date": "2026-11-26",
+   "txnType": "Department Issue",
+   "refType": "Stock Issue",
+   "refNo": "IS/26-27/0011",
+   "itemId": "itm-001",
+   "warehouseId": "wh-01",
+   "batchNo": "DL24091",
+   "expiryDate": "2028-05-31",
+   "qtyIn": 0,
+   "qtyOut": 60,
+   "rate": 28,
+   "value": 1680,
+   "party": "Emergency",
+   "department": "Emergency",
+   "by": "Ramesh Patil",
+   "role": "Storekeeper",
+   "stockStatus": "Available",
+   "remarks": "Against SR/26-27/0011",
+   "balance": 320
+  },
+  {
+   "id": "led-0047",
+   "at": "2026-11-26T10:30:00.000Z",
+   "date": "2026-11-26",
+   "txnType": "Department Issue",
+   "refType": "Stock Issue",
+   "refNo": "IS/26-27/0011",
+   "itemId": "itm-004",
+   "warehouseId": "wh-01",
+   "batchNo": "NS26K14",
+   "expiryDate": "2028-09-30",
+   "qtyIn": 0,
+   "qtyOut": 70,
+   "rate": 22,
+   "value": 1540,
+   "party": "Emergency",
+   "department": "Emergency",
+   "by": "Ramesh Patil",
+   "role": "Storekeeper",
+   "stockStatus": "Available",
+   "remarks": "Against SR/26-27/0011",
+   "balance": 640
+  },
+  {
+   "id": "led-0048",
+   "at": "2026-11-26T10:30:00.000Z",
+   "date": "2026-11-26",
+   "txnType": "Department Issue",
+   "refType": "Stock Issue",
+   "refNo": "IS/26-27/0011",
+   "itemId": "itm-015",
+   "warehouseId": "wh-01",
+   "batchNo": "IS2606",
+   "expiryDate": "2029-05-31",
+   "qtyIn": 0,
+   "qtyOut": 90,
+   "rate": 18,
+   "value": 1620,
+   "party": "Emergency",
+   "department": "Emergency",
+   "by": "Ramesh Patil",
+   "role": "Storekeeper",
+   "stockStatus": "Available",
+   "remarks": "Against SR/26-27/0011",
+   "balance": 60
+  },
+  {
+   "id": "led-0049",
+   "at": "2026-11-28T10:30:00.000Z",
+   "date": "2026-11-28",
+   "txnType": "Department Issue",
+   "refType": "Stock Issue",
+   "refNo": "IS/26-27/0012",
+   "itemId": "itm-007",
+   "warehouseId": "wh-01",
+   "batchNo": "UB2605",
+   "expiryDate": "2029-04-30",
+   "qtyIn": 0,
+   "qtyOut": 70,
+   "rate": 35,
+   "value": 2450,
+   "party": "IPD",
+   "department": "IPD",
+   "by": "Ramesh Patil",
+   "role": "Storekeeper",
+   "stockStatus": "Available",
+   "remarks": "Against SR/26-27/0012",
+   "balance": 260
+  },
+  {
+   "id": "led-0050",
+   "at": "2026-11-28T10:30:00.000Z",
+   "date": "2026-11-28",
+   "txnType": "Department Issue",
+   "refType": "Stock Issue",
+   "refNo": "IS/26-27/0012",
+   "itemId": "itm-009",
+   "warehouseId": "wh-01",
+   "batchNo": "MP2603",
+   "expiryDate": "2029-02-28",
+   "qtyIn": 0,
+   "qtyOut": 30,
+   "rate": 45,
+   "value": 1350,
+   "party": "IPD",
+   "department": "IPD",
+   "by": "Ramesh Patil",
+   "role": "Storekeeper",
+   "stockStatus": "Available",
+   "remarks": "Against SR/26-27/0012",
+   "balance": 180
+  },
+  {
+   "id": "led-0051",
+   "at": "2026-11-28T10:30:00.000Z",
+   "date": "2026-11-28",
+   "txnType": "Department Issue",
+   "refType": "Stock Issue",
+   "refNo": "IS/26-27/0012",
+   "itemId": "itm-016",
+   "warehouseId": "wh-01",
+   "batchNo": "RL26J02",
+   "expiryDate": "2028-09-14",
+   "qtyIn": 0,
+   "qtyOut": 60,
+   "rate": 26,
+   "value": 1560,
+   "party": "IPD",
+   "department": "IPD",
+   "by": "Ramesh Patil",
+   "role": "Storekeeper",
+   "stockStatus": "Available",
+   "remarks": "Against SR/26-27/0012",
+   "balance": 420
+  }
+ ],
+ "requests": [
+  {
+   "id": "req-001",
+   "no": "SR/26-27/0001",
+   "date": "2026-11-03",
+   "department": "IPD",
+   "requestedBy": "Sr. Nurse Kavita",
+   "requiredDate": "2026-11-03",
+   "priority": "Routine",
+   "remarks": "Monthly ward indent",
+   "warehouseId": "wh-01",
+   "status": "Issued",
+   "lines": [
+    {
+     "itemId": "itm-004",
+     "reqQty": 120,
+     "availableAtRequest": 120,
+     "shortageAtRequest": 0,
+     "issuedQty": 120,
+     "remarks": ""
+    },
+    {
+     "itemId": "itm-005",
+     "reqQty": 400,
+     "availableAtRequest": 400,
+     "shortageAtRequest": 0,
+     "issuedQty": 400,
+     "remarks": ""
+    },
+    {
+     "itemId": "itm-006",
+     "reqQty": 80,
+     "availableAtRequest": 80,
+     "shortageAtRequest": 0,
+     "issuedQty": 80,
+     "remarks": ""
+    }
+   ],
+   "createdAt": "2026-11-03T09:00:00.000Z",
+   "createdBy": "Sr. Nurse Kavita",
+   "log": [
+    {
+     "at": "2026-11-03T09:00:00.000Z",
+     "by": "Sr. Nurse Kavita",
+     "role": "Department Requester",
+     "action": "Submitted",
+     "note": ""
+    },
+    {
+     "at": "2026-11-03T10:30:00.000Z",
+     "by": "Ramesh Patil",
+     "role": "Storekeeper",
+     "action": "Issued",
+     "note": "IS/26-27/0001"
+    }
+   ]
+  },
+  {
+   "id": "req-002",
+   "no": "SR/26-27/0002",
+   "date": "2026-11-05",
+   "department": "ICU",
+   "requestedBy": "Dr. Mehta",
+   "requiredDate": "2026-11-05",
+   "priority": "Routine",
+   "remarks": "Monthly ward indent",
+   "warehouseId": "wh-01",
+   "status": "Issued",
+   "lines": [
+    {
+     "itemId": "itm-002",
+     "reqQty": 40,
+     "availableAtRequest": 40,
+     "shortageAtRequest": 0,
+     "issuedQty": 40,
+     "remarks": ""
+    },
+    {
+     "itemId": "itm-003",
+     "reqQty": 30,
+     "availableAtRequest": 30,
+     "shortageAtRequest": 0,
+     "issuedQty": 30,
+     "remarks": ""
+    },
+    {
+     "itemId": "itm-004",
+     "reqQty": 80,
+     "availableAtRequest": 80,
+     "shortageAtRequest": 0,
+     "issuedQty": 80,
+     "remarks": ""
+    }
+   ],
+   "createdAt": "2026-11-05T09:00:00.000Z",
+   "createdBy": "Dr. Mehta",
+   "log": [
+    {
+     "at": "2026-11-05T09:00:00.000Z",
+     "by": "Dr. Mehta",
+     "role": "Department Requester",
+     "action": "Submitted",
+     "note": ""
+    },
+    {
+     "at": "2026-11-05T10:30:00.000Z",
+     "by": "Ramesh Patil",
+     "role": "Storekeeper",
+     "action": "Issued",
+     "note": "IS/26-27/0002"
+    }
+   ]
+  },
+  {
+   "id": "req-003",
+   "no": "SR/26-27/0003",
+   "date": "2026-11-08",
+   "department": "OT",
+   "requestedBy": "OT Incharge Sunita",
+   "requiredDate": "2026-11-08",
+   "priority": "Routine",
+   "remarks": "Monthly ward indent",
+   "warehouseId": "wh-01",
+   "status": "Issued",
+   "lines": [
+    {
+     "itemId": "itm-014",
+     "reqQty": 180,
+     "availableAtRequest": 180,
+     "shortageAtRequest": 0,
+     "issuedQty": 180,
+     "remarks": ""
+    },
+    {
+     "itemId": "itm-009",
+     "reqQty": 40,
+     "availableAtRequest": 40,
+     "shortageAtRequest": 0,
+     "issuedQty": 40,
+     "remarks": ""
+    },
+    {
+     "itemId": "itm-008",
+     "reqQty": 6,
+     "availableAtRequest": 6,
+     "shortageAtRequest": 0,
+     "issuedQty": 6,
+     "remarks": ""
+    }
+   ],
+   "createdAt": "2026-11-08T09:00:00.000Z",
+   "createdBy": "OT Incharge Sunita",
+   "log": [
+    {
+     "at": "2026-11-08T09:00:00.000Z",
+     "by": "OT Incharge Sunita",
+     "role": "Department Requester",
+     "action": "Submitted",
+     "note": ""
+    },
+    {
+     "at": "2026-11-08T10:30:00.000Z",
+     "by": "Ramesh Patil",
+     "role": "Storekeeper",
+     "action": "Issued",
+     "note": "IS/26-27/0003"
+    }
+   ]
+  },
+  {
+   "id": "req-004",
+   "no": "SR/26-27/0004",
+   "date": "2026-11-10",
+   "department": "Emergency",
+   "requestedBy": "Dr. Kulkarni",
+   "requiredDate": "2026-11-10",
+   "priority": "Routine",
+   "remarks": "Monthly ward indent",
+   "warehouseId": "wh-01",
+   "status": "Issued",
+   "lines": [
+    {
+     "itemId": "itm-016",
+     "reqQty": 90,
+     "availableAtRequest": 90,
+     "shortageAtRequest": 0,
+     "issuedQty": 90,
+     "remarks": ""
+    },
+    {
+     "itemId": "itm-015",
+     "reqQty": 120,
+     "availableAtRequest": 120,
+     "shortageAtRequest": 0,
+     "issuedQty": 120,
+     "remarks": ""
+    },
+    {
+     "itemId": "itm-006",
+     "reqQty": 60,
+     "availableAtRequest": 60,
+     "shortageAtRequest": 0,
+     "issuedQty": 60,
+     "remarks": ""
+    }
+   ],
+   "createdAt": "2026-11-10T09:00:00.000Z",
+   "createdBy": "Dr. Kulkarni",
+   "log": [
+    {
+     "at": "2026-11-10T09:00:00.000Z",
+     "by": "Dr. Kulkarni",
+     "role": "Department Requester",
+     "action": "Submitted",
+     "note": ""
+    },
+    {
+     "at": "2026-11-10T10:30:00.000Z",
+     "by": "Ramesh Patil",
+     "role": "Storekeeper",
+     "action": "Issued",
+     "note": "IS/26-27/0004"
+    }
+   ]
+  },
+  {
+   "id": "req-005",
+   "no": "SR/26-27/0005",
+   "date": "2026-11-12",
+   "department": "IPD",
+   "requestedBy": "Sr. Nurse Kavita",
+   "requiredDate": "2026-11-12",
+   "priority": "Routine",
+   "remarks": "Monthly ward indent",
+   "warehouseId": "wh-01",
+   "status": "Issued",
+   "lines": [
+    {
+     "itemId": "itm-001",
+     "reqQty": 120,
+     "availableAtRequest": 120,
+     "shortageAtRequest": 0,
+     "issuedQty": 120,
+     "remarks": ""
+    },
+    {
+     "itemId": "itm-007",
+     "reqQty": 60,
+     "availableAtRequest": 60,
+     "shortageAtRequest": 0,
+     "issuedQty": 60,
+     "remarks": ""
+    }
+   ],
+   "createdAt": "2026-11-12T09:00:00.000Z",
+   "createdBy": "Sr. Nurse Kavita",
+   "log": [
+    {
+     "at": "2026-11-12T09:00:00.000Z",
+     "by": "Sr. Nurse Kavita",
+     "role": "Department Requester",
+     "action": "Submitted",
+     "note": ""
+    },
+    {
+     "at": "2026-11-12T10:30:00.000Z",
+     "by": "Ramesh Patil",
+     "role": "Storekeeper",
+     "action": "Issued",
+     "note": "IS/26-27/0005"
+    }
+   ]
+  },
+  {
+   "id": "req-006",
+   "no": "SR/26-27/0006",
+   "date": "2026-11-15",
+   "department": "OPD",
+   "requestedBy": "OPD Coordinator",
+   "requiredDate": "2026-11-15",
+   "priority": "Routine",
+   "remarks": "Monthly ward indent",
+   "warehouseId": "wh-01",
+   "status": "Issued",
+   "lines": [
+    {
+     "itemId": "itm-005",
+     "reqQty": 300,
+     "availableAtRequest": 300,
+     "shortageAtRequest": 0,
+     "issuedQty": 300,
+     "remarks": ""
+    },
+    {
+     "itemId": "itm-012",
+     "reqQty": 25,
+     "availableAtRequest": 25,
+     "shortageAtRequest": 0,
+     "issuedQty": 25,
+     "remarks": ""
+    }
+   ],
+   "createdAt": "2026-11-15T09:00:00.000Z",
+   "createdBy": "OPD Coordinator",
+   "log": [
+    {
+     "at": "2026-11-15T09:00:00.000Z",
+     "by": "OPD Coordinator",
+     "role": "Department Requester",
+     "action": "Submitted",
+     "note": ""
+    },
+    {
+     "at": "2026-11-15T10:30:00.000Z",
+     "by": "Ramesh Patil",
+     "role": "Storekeeper",
+     "action": "Issued",
+     "note": "IS/26-27/0006"
+    }
+   ]
+  },
+  {
+   "id": "req-007",
+   "no": "SR/26-27/0007",
+   "date": "2026-11-17",
+   "department": "ICU",
+   "requestedBy": "Dr. Mehta",
+   "requiredDate": "2026-11-17",
+   "priority": "Routine",
+   "remarks": "Monthly ward indent",
+   "warehouseId": "wh-01",
+   "status": "Issued",
+   "lines": [
+    {
+     "itemId": "itm-015",
+     "reqQty": 140,
+     "availableAtRequest": 140,
+     "shortageAtRequest": 0,
+     "issuedQty": 140,
+     "remarks": ""
+    },
+    {
+     "itemId": "itm-016",
+     "reqQty": 80,
+     "availableAtRequest": 80,
+     "shortageAtRequest": 0,
+     "issuedQty": 80,
+     "remarks": ""
+    },
+    {
+     "itemId": "itm-002",
+     "reqQty": 30,
+     "availableAtRequest": 30,
+     "shortageAtRequest": 0,
+     "issuedQty": 30,
+     "remarks": ""
+    }
+   ],
+   "createdAt": "2026-11-17T09:00:00.000Z",
+   "createdBy": "Dr. Mehta",
+   "log": [
+    {
+     "at": "2026-11-17T09:00:00.000Z",
+     "by": "Dr. Mehta",
+     "role": "Department Requester",
+     "action": "Submitted",
+     "note": ""
+    },
+    {
+     "at": "2026-11-17T10:30:00.000Z",
+     "by": "Ramesh Patil",
+     "role": "Storekeeper",
+     "action": "Issued",
+     "note": "IS/26-27/0007"
+    }
+   ]
+  },
+  {
+   "id": "req-008",
+   "no": "SR/26-27/0008",
+   "date": "2026-11-19",
+   "department": "OT",
+   "requestedBy": "OT Incharge Sunita",
+   "requiredDate": "2026-11-19",
+   "priority": "Routine",
+   "remarks": "Monthly ward indent",
+   "warehouseId": "wh-01",
+   "status": "Issued",
+   "lines": [
+    {
+     "itemId": "itm-014",
+     "reqQty": 160,
+     "availableAtRequest": 160,
+     "shortageAtRequest": 0,
+     "issuedQty": 160,
+     "remarks": ""
+    },
+    {
+     "itemId": "itm-006",
+     "reqQty": 50,
+     "availableAtRequest": 50,
+     "shortageAtRequest": 0,
+     "issuedQty": 50,
+     "remarks": ""
+    }
+   ],
+   "createdAt": "2026-11-19T09:00:00.000Z",
+   "createdBy": "OT Incharge Sunita",
+   "log": [
+    {
+     "at": "2026-11-19T09:00:00.000Z",
+     "by": "OT Incharge Sunita",
+     "role": "Department Requester",
+     "action": "Submitted",
+     "note": ""
+    },
+    {
+     "at": "2026-11-19T10:30:00.000Z",
+     "by": "Ramesh Patil",
+     "role": "Storekeeper",
+     "action": "Issued",
+     "note": "IS/26-27/0008"
+    }
+   ]
+  },
+  {
+   "id": "req-009",
+   "no": "SR/26-27/0009",
+   "date": "2026-11-22",
+   "department": "IPD",
+   "requestedBy": "Sr. Nurse Kavita",
+   "requiredDate": "2026-11-22",
+   "priority": "Routine",
+   "remarks": "Monthly ward indent",
+   "warehouseId": "wh-01",
+   "status": "Issued",
+   "lines": [
+    {
+     "itemId": "itm-004",
+     "reqQty": 140,
+     "availableAtRequest": 140,
+     "shortageAtRequest": 0,
+     "issuedQty": 140,
+     "remarks": ""
+    },
+    {
+     "itemId": "itm-003",
+     "reqQty": 45,
+     "availableAtRequest": 45,
+     "shortageAtRequest": 0,
+     "issuedQty": 45,
+     "remarks": ""
+    },
+    {
+     "itemId": "itm-005",
+     "reqQty": 500,
+     "availableAtRequest": 500,
+     "shortageAtRequest": 0,
+     "issuedQty": 500,
+     "remarks": ""
+    }
+   ],
+   "createdAt": "2026-11-22T09:00:00.000Z",
+   "createdBy": "Sr. Nurse Kavita",
+   "log": [
+    {
+     "at": "2026-11-22T09:00:00.000Z",
+     "by": "Sr. Nurse Kavita",
+     "role": "Department Requester",
+     "action": "Submitted",
+     "note": ""
+    },
+    {
+     "at": "2026-11-22T10:30:00.000Z",
+     "by": "Ramesh Patil",
+     "role": "Storekeeper",
+     "action": "Issued",
+     "note": "IS/26-27/0009"
+    }
+   ]
+  },
+  {
+   "id": "req-010",
+   "no": "SR/26-27/0010",
+   "date": "2026-11-24",
+   "department": "Administration",
+   "requestedBy": "Admin Office",
+   "requiredDate": "2026-11-24",
+   "priority": "Routine",
+   "remarks": "Monthly ward indent",
+   "warehouseId": "wh-01",
+   "status": "Issued",
+   "lines": [
+    {
+     "itemId": "itm-012",
+     "reqQty": 30,
+     "availableAtRequest": 30,
+     "shortageAtRequest": 0,
+     "issuedQty": 30,
+     "remarks": ""
+    }
+   ],
+   "createdAt": "2026-11-24T09:00:00.000Z",
+   "createdBy": "Admin Office",
+   "log": [
+    {
+     "at": "2026-11-24T09:00:00.000Z",
+     "by": "Admin Office",
+     "role": "Department Requester",
+     "action": "Submitted",
+     "note": ""
+    },
+    {
+     "at": "2026-11-24T10:30:00.000Z",
+     "by": "Ramesh Patil",
+     "role": "Storekeeper",
+     "action": "Issued",
+     "note": "IS/26-27/0010"
+    }
+   ]
+  },
+  {
+   "id": "req-011",
+   "no": "SR/26-27/0011",
+   "date": "2026-11-26",
+   "department": "Emergency",
+   "requestedBy": "Dr. Kulkarni",
+   "requiredDate": "2026-11-26",
+   "priority": "Routine",
+   "remarks": "Monthly ward indent",
+   "warehouseId": "wh-01",
+   "status": "Issued",
+   "lines": [
+    {
+     "itemId": "itm-001",
+     "reqQty": 60,
+     "availableAtRequest": 60,
+     "shortageAtRequest": 0,
+     "issuedQty": 60,
+     "remarks": ""
+    },
+    {
+     "itemId": "itm-004",
+     "reqQty": 70,
+     "availableAtRequest": 70,
+     "shortageAtRequest": 0,
+     "issuedQty": 70,
+     "remarks": ""
+    },
+    {
+     "itemId": "itm-015",
+     "reqQty": 90,
+     "availableAtRequest": 90,
+     "shortageAtRequest": 0,
+     "issuedQty": 90,
+     "remarks": ""
+    }
+   ],
+   "createdAt": "2026-11-26T09:00:00.000Z",
+   "createdBy": "Dr. Kulkarni",
+   "log": [
+    {
+     "at": "2026-11-26T09:00:00.000Z",
+     "by": "Dr. Kulkarni",
+     "role": "Department Requester",
+     "action": "Submitted",
+     "note": ""
+    },
+    {
+     "at": "2026-11-26T10:30:00.000Z",
+     "by": "Ramesh Patil",
+     "role": "Storekeeper",
+     "action": "Issued",
+     "note": "IS/26-27/0011"
+    }
+   ]
+  },
+  {
+   "id": "req-012",
+   "no": "SR/26-27/0012",
+   "date": "2026-11-28",
+   "department": "IPD",
+   "requestedBy": "Sr. Nurse Kavita",
+   "requiredDate": "2026-11-28",
+   "priority": "Routine",
+   "remarks": "Monthly ward indent",
+   "warehouseId": "wh-01",
+   "status": "Issued",
+   "lines": [
+    {
+     "itemId": "itm-007",
+     "reqQty": 70,
+     "availableAtRequest": 70,
+     "shortageAtRequest": 0,
+     "issuedQty": 70,
+     "remarks": ""
+    },
+    {
+     "itemId": "itm-009",
+     "reqQty": 30,
+     "availableAtRequest": 30,
+     "shortageAtRequest": 0,
+     "issuedQty": 30,
+     "remarks": ""
+    },
+    {
+     "itemId": "itm-016",
+     "reqQty": 60,
+     "availableAtRequest": 60,
+     "shortageAtRequest": 0,
+     "issuedQty": 60,
+     "remarks": ""
+    }
+   ],
+   "createdAt": "2026-11-28T09:00:00.000Z",
+   "createdBy": "Sr. Nurse Kavita",
+   "log": [
+    {
+     "at": "2026-11-28T09:00:00.000Z",
+     "by": "Sr. Nurse Kavita",
+     "role": "Department Requester",
+     "action": "Submitted",
+     "note": ""
+    },
+    {
+     "at": "2026-11-28T10:30:00.000Z",
+     "by": "Ramesh Patil",
+     "role": "Storekeeper",
+     "action": "Issued",
+     "note": "IS/26-27/0012"
+    }
+   ]
+  }
+ ],
+ "issues": [
+  {
+   "id": "iss-001",
+   "no": "IS/26-27/0001",
+   "date": "2026-11-03",
+   "requestId": "req-001",
+   "department": "IPD",
+   "warehouseId": "wh-01",
+   "receiverName": "Kavita Pawar",
+   "remarks": "",
+   "lines": [
+    {
+     "lineIdx": 0,
+     "itemId": "itm-004",
+     "batchId": "bat-007",
+     "batchNo": "NS26K14",
+     "expiryDate": "2028-09-30",
+     "qty": 120,
+     "rate": 22
+    },
+    {
+     "lineIdx": 1,
+     "itemId": "itm-005",
+     "batchId": "bat-009",
+     "batchNo": "SY2609",
+     "expiryDate": "2031-08-31",
+     "qty": 400,
+     "rate": 4.5
+    },
+    {
+     "lineIdx": 2,
+     "itemId": "itm-006",
+     "batchId": "bat-010",
+     "batchNo": "VC2607",
+     "expiryDate": "2029-06-30",
+     "qty": 80,
+     "rate": 38
+    }
+   ],
+   "createdAt": "2026-11-03T10:30:00.000Z",
+   "createdBy": "Ramesh Patil",
+   "log": [
+    {
+     "at": "2026-11-03T10:30:00.000Z",
+     "by": "Ramesh Patil",
+     "role": "Storekeeper",
+     "action": "Issued",
+     "note": ""
+    }
+   ]
+  },
+  {
+   "id": "iss-002",
+   "no": "IS/26-27/0002",
+   "date": "2026-11-05",
+   "requestId": "req-002",
+   "department": "ICU",
+   "warehouseId": "wh-01",
+   "receiverName": "Rahul Shinde",
+   "remarks": "",
+   "lines": [
+    {
+     "lineIdx": 0,
+     "itemId": "itm-002",
+     "batchId": "bat-004",
+     "batchNo": "TX2608C",
+     "expiryDate": "2028-07-31",
+     "qty": 40,
+     "rate": 44
+    },
+    {
+     "lineIdx": 1,
+     "itemId": "itm-003",
+     "batchId": "bat-006",
+     "batchNo": "PN2607",
+     "expiryDate": "2028-06-30",
+     "qty": 30,
+     "rate": 49
+    },
+    {
+     "lineIdx": 2,
+     "itemId": "itm-004",
+     "batchId": "bat-007",
+     "batchNo": "NS26K14",
+     "expiryDate": "2028-09-30",
+     "qty": 80,
+     "rate": 22
+    }
+   ],
+   "createdAt": "2026-11-05T10:30:00.000Z",
+   "createdBy": "Ramesh Patil",
+   "log": [
+    {
+     "at": "2026-11-05T10:30:00.000Z",
+     "by": "Ramesh Patil",
+     "role": "Storekeeper",
+     "action": "Issued",
+     "note": ""
+    }
+   ]
+  },
+  {
+   "id": "iss-003",
+   "no": "IS/26-27/0003",
+   "date": "2026-11-08",
+   "requestId": "req-003",
+   "department": "OT",
+   "warehouseId": "wh-01",
+   "receiverName": "Sunita Gaikwad",
+   "remarks": "",
+   "lines": [
+    {
+     "lineIdx": 0,
+     "itemId": "itm-014",
+     "batchId": "bat-018",
+     "batchNo": "SG2608",
+     "expiryDate": "2031-07-31",
+     "qty": 180,
+     "rate": 32
+    },
+    {
+     "lineIdx": 1,
+     "itemId": "itm-009",
+     "batchId": "bat-014",
+     "batchNo": "MP2603",
+     "expiryDate": "2029-02-28",
+     "qty": 40,
+     "rate": 45
+    },
+    {
+     "lineIdx": 2,
+     "itemId": "itm-008",
+     "batchId": "bat-013",
+     "batchNo": "VY26D2",
+     "expiryDate": "2029-03-31",
+     "qty": 6,
+     "rate": 2900
+    }
+   ],
+   "createdAt": "2026-11-08T10:30:00.000Z",
+   "createdBy": "Ramesh Patil",
+   "log": [
+    {
+     "at": "2026-11-08T10:30:00.000Z",
+     "by": "Ramesh Patil",
+     "role": "Storekeeper",
+     "action": "Issued",
+     "note": ""
+    }
+   ]
+  },
+  {
+   "id": "iss-004",
+   "no": "IS/26-27/0004",
+   "date": "2026-11-10",
+   "requestId": "req-004",
+   "department": "Emergency",
+   "warehouseId": "wh-01",
+   "receiverName": "Amit Jadhav",
+   "remarks": "",
+   "lines": [
+    {
+     "lineIdx": 0,
+     "itemId": "itm-016",
+     "batchId": "bat-020",
+     "batchNo": "RL26J02",
+     "expiryDate": "2028-09-14",
+     "qty": 90,
+     "rate": 26
+    },
+    {
+     "lineIdx": 1,
+     "itemId": "itm-015",
+     "batchId": "bat-019",
+     "batchNo": "IS2606",
+     "expiryDate": "2029-05-31",
+     "qty": 120,
+     "rate": 18
+    },
+    {
+     "lineIdx": 2,
+     "itemId": "itm-006",
+     "batchId": "bat-010",
+     "batchNo": "VC2607",
+     "expiryDate": "2029-06-30",
+     "qty": 60,
+     "rate": 38
+    }
+   ],
+   "createdAt": "2026-11-10T10:30:00.000Z",
+   "createdBy": "Ramesh Patil",
+   "log": [
+    {
+     "at": "2026-11-10T10:30:00.000Z",
+     "by": "Ramesh Patil",
+     "role": "Storekeeper",
+     "action": "Issued",
+     "note": ""
+    }
+   ]
+  },
+  {
+   "id": "iss-005",
+   "no": "IS/26-27/0005",
+   "date": "2026-11-12",
+   "requestId": "req-005",
+   "department": "IPD",
+   "warehouseId": "wh-01",
+   "receiverName": "Kavita Pawar",
+   "remarks": "",
+   "lines": [
+    {
+     "lineIdx": 0,
+     "itemId": "itm-001",
+     "batchId": "bat-001",
+     "batchNo": "DL24091",
+     "expiryDate": "2028-05-31",
+     "qty": 120,
+     "rate": 28
+    },
+    {
+     "lineIdx": 1,
+     "itemId": "itm-007",
+     "batchId": "bat-011",
+     "batchNo": "UB2605",
+     "expiryDate": "2029-04-30",
+     "qty": 60,
+     "rate": 35
+    }
+   ],
+   "createdAt": "2026-11-12T10:30:00.000Z",
+   "createdBy": "Ramesh Patil",
+   "log": [
+    {
+     "at": "2026-11-12T10:30:00.000Z",
+     "by": "Ramesh Patil",
+     "role": "Storekeeper",
+     "action": "Issued",
+     "note": ""
+    }
+   ]
+  },
+  {
+   "id": "iss-006",
+   "no": "IS/26-27/0006",
+   "date": "2026-11-15",
+   "requestId": "req-006",
+   "department": "OPD",
+   "warehouseId": "wh-01",
+   "receiverName": "Meena Patil",
+   "remarks": "",
+   "lines": [
+    {
+     "lineIdx": 0,
+     "itemId": "itm-005",
+     "batchId": "bat-009",
+     "batchNo": "SY2609",
+     "expiryDate": "2031-08-31",
+     "qty": 300,
+     "rate": 4.5
+    },
+    {
+     "lineIdx": 1,
+     "itemId": "itm-012",
+     "batchId": "bat-017",
+     "batchNo": "",
+     "expiryDate": "",
+     "qty": 25,
+     "rate": 260
+    }
+   ],
+   "createdAt": "2026-11-15T10:30:00.000Z",
+   "createdBy": "Ramesh Patil",
+   "log": [
+    {
+     "at": "2026-11-15T10:30:00.000Z",
+     "by": "Ramesh Patil",
+     "role": "Storekeeper",
+     "action": "Issued",
+     "note": ""
+    }
+   ]
+  },
+  {
+   "id": "iss-007",
+   "no": "IS/26-27/0007",
+   "date": "2026-11-17",
+   "requestId": "req-007",
+   "department": "ICU",
+   "warehouseId": "wh-01",
+   "receiverName": "Rahul Shinde",
+   "remarks": "",
+   "lines": [
+    {
+     "lineIdx": 0,
+     "itemId": "itm-015",
+     "batchId": "bat-019",
+     "batchNo": "IS2606",
+     "expiryDate": "2029-05-31",
+     "qty": 140,
+     "rate": 18
+    },
+    {
+     "lineIdx": 1,
+     "itemId": "itm-016",
+     "batchId": "bat-020",
+     "batchNo": "RL26J02",
+     "expiryDate": "2028-09-14",
+     "qty": 80,
+     "rate": 26
+    },
+    {
+     "lineIdx": 2,
+     "itemId": "itm-002",
+     "batchId": "bat-004",
+     "batchNo": "TX2608C",
+     "expiryDate": "2028-07-31",
+     "qty": 30,
+     "rate": 44
+    }
+   ],
+   "createdAt": "2026-11-17T10:30:00.000Z",
+   "createdBy": "Ramesh Patil",
+   "log": [
+    {
+     "at": "2026-11-17T10:30:00.000Z",
+     "by": "Ramesh Patil",
+     "role": "Storekeeper",
+     "action": "Issued",
+     "note": ""
+    }
+   ]
+  },
+  {
+   "id": "iss-008",
+   "no": "IS/26-27/0008",
+   "date": "2026-11-19",
+   "requestId": "req-008",
+   "department": "OT",
+   "warehouseId": "wh-01",
+   "receiverName": "Sunita Gaikwad",
+   "remarks": "",
+   "lines": [
+    {
+     "lineIdx": 0,
+     "itemId": "itm-014",
+     "batchId": "bat-018",
+     "batchNo": "SG2608",
+     "expiryDate": "2031-07-31",
+     "qty": 160,
+     "rate": 32
+    },
+    {
+     "lineIdx": 1,
+     "itemId": "itm-006",
+     "batchId": "bat-010",
+     "batchNo": "VC2607",
+     "expiryDate": "2029-06-30",
+     "qty": 50,
+     "rate": 38
+    }
+   ],
+   "createdAt": "2026-11-19T10:30:00.000Z",
+   "createdBy": "Ramesh Patil",
+   "log": [
+    {
+     "at": "2026-11-19T10:30:00.000Z",
+     "by": "Ramesh Patil",
+     "role": "Storekeeper",
+     "action": "Issued",
+     "note": ""
+    }
+   ]
+  },
+  {
+   "id": "iss-009",
+   "no": "IS/26-27/0009",
+   "date": "2026-11-22",
+   "requestId": "req-009",
+   "department": "IPD",
+   "warehouseId": "wh-01",
+   "receiverName": "Kavita Pawar",
+   "remarks": "",
+   "lines": [
+    {
+     "lineIdx": 0,
+     "itemId": "itm-004",
+     "batchId": "bat-007",
+     "batchNo": "NS26K14",
+     "expiryDate": "2028-09-30",
+     "qty": 140,
+     "rate": 22
+    },
+    {
+     "lineIdx": 1,
+     "itemId": "itm-003",
+     "batchId": "bat-006",
+     "batchNo": "PN2607",
+     "expiryDate": "2028-06-30",
+     "qty": 45,
+     "rate": 49
+    },
+    {
+     "lineIdx": 2,
+     "itemId": "itm-005",
+     "batchId": "bat-009",
+     "batchNo": "SY2609",
+     "expiryDate": "2031-08-31",
+     "qty": 500,
+     "rate": 4.5
+    }
+   ],
+   "createdAt": "2026-11-22T10:30:00.000Z",
+   "createdBy": "Ramesh Patil",
+   "log": [
+    {
+     "at": "2026-11-22T10:30:00.000Z",
+     "by": "Ramesh Patil",
+     "role": "Storekeeper",
+     "action": "Issued",
+     "note": ""
+    }
+   ]
+  },
+  {
+   "id": "iss-010",
+   "no": "IS/26-27/0010",
+   "date": "2026-11-24",
+   "requestId": "req-010",
+   "department": "Administration",
+   "warehouseId": "wh-01",
+   "receiverName": "Sachin Rane",
+   "remarks": "",
+   "lines": [
+    {
+     "lineIdx": 0,
+     "itemId": "itm-012",
+     "batchId": "bat-017",
+     "batchNo": "",
+     "expiryDate": "",
+     "qty": 30,
+     "rate": 260
+    }
+   ],
+   "createdAt": "2026-11-24T10:30:00.000Z",
+   "createdBy": "Ramesh Patil",
+   "log": [
+    {
+     "at": "2026-11-24T10:30:00.000Z",
+     "by": "Ramesh Patil",
+     "role": "Storekeeper",
+     "action": "Issued",
+     "note": ""
+    }
+   ]
+  },
+  {
+   "id": "iss-011",
+   "no": "IS/26-27/0011",
+   "date": "2026-11-26",
+   "requestId": "req-011",
+   "department": "Emergency",
+   "warehouseId": "wh-01",
+   "receiverName": "Amit Jadhav",
+   "remarks": "",
+   "lines": [
+    {
+     "lineIdx": 0,
+     "itemId": "itm-001",
+     "batchId": "bat-001",
+     "batchNo": "DL24091",
+     "expiryDate": "2028-05-31",
+     "qty": 60,
+     "rate": 28
+    },
+    {
+     "lineIdx": 1,
+     "itemId": "itm-004",
+     "batchId": "bat-007",
+     "batchNo": "NS26K14",
+     "expiryDate": "2028-09-30",
+     "qty": 70,
+     "rate": 22
+    },
+    {
+     "lineIdx": 2,
+     "itemId": "itm-015",
+     "batchId": "bat-019",
+     "batchNo": "IS2606",
+     "expiryDate": "2029-05-31",
+     "qty": 90,
+     "rate": 18
+    }
+   ],
+   "createdAt": "2026-11-26T10:30:00.000Z",
+   "createdBy": "Ramesh Patil",
+   "log": [
+    {
+     "at": "2026-11-26T10:30:00.000Z",
+     "by": "Ramesh Patil",
+     "role": "Storekeeper",
+     "action": "Issued",
+     "note": ""
+    }
+   ]
+  },
+  {
+   "id": "iss-012",
+   "no": "IS/26-27/0012",
+   "date": "2026-11-28",
+   "requestId": "req-012",
+   "department": "IPD",
+   "warehouseId": "wh-01",
+   "receiverName": "Kavita Pawar",
+   "remarks": "",
+   "lines": [
+    {
+     "lineIdx": 0,
+     "itemId": "itm-007",
+     "batchId": "bat-011",
+     "batchNo": "UB2605",
+     "expiryDate": "2029-04-30",
+     "qty": 70,
+     "rate": 35
+    },
+    {
+     "lineIdx": 1,
+     "itemId": "itm-009",
+     "batchId": "bat-014",
+     "batchNo": "MP2603",
+     "expiryDate": "2029-02-28",
+     "qty": 30,
+     "rate": 45
+    },
+    {
+     "lineIdx": 2,
+     "itemId": "itm-016",
+     "batchId": "bat-020",
+     "batchNo": "RL26J02",
+     "expiryDate": "2028-09-14",
+     "qty": 60,
+     "rate": 26
+    }
+   ],
+   "createdAt": "2026-11-28T10:30:00.000Z",
+   "createdBy": "Ramesh Patil",
+   "log": [
+    {
+     "at": "2026-11-28T10:30:00.000Z",
+     "by": "Ramesh Patil",
+     "role": "Storekeeper",
+     "action": "Issued",
+     "note": ""
+    }
+   ]
+  }
+ ],
+ "assets": [
+  {
+   "id": "ast-001",
+   "tag": "AST/26-27/0001",
+   "itemId": "itm-011",
+   "serialNo": "PHM-IV-7401",
+   "warrantyTill": "2028-10-31",
+   "cost": 185000,
+   "purchaseDate": "2026-10-28",
+   "vendorId": "ven-04",
+   "grnNo": "OPENING",
+   "poNo": "",
+   "warehouseId": "wh-01",
+   "department": "",
+   "status": "In Store",
+   "createdAt": "2026-11-01T08:00:00.000Z",
+   "log": [
+    {
+     "at": "2026-11-01T08:00:00.000Z",
+     "by": "System (opening data)",
+     "role": "",
+     "action": "Registered",
+     "note": "Opening asset"
+    }
+   ]
+  },
+  {
+   "id": "ast-002",
+   "tag": "AST/26-27/0002",
+   "itemId": "itm-011",
+   "serialNo": "PHM-IV-7402",
+   "warrantyTill": "2028-10-31",
+   "cost": 185000,
+   "purchaseDate": "2026-10-28",
+   "vendorId": "ven-04",
+   "grnNo": "OPENING",
+   "poNo": "",
+   "warehouseId": "wh-01",
+   "department": "",
+   "status": "In Store",
+   "createdAt": "2026-11-01T08:00:00.000Z",
+   "log": [
+    {
+     "at": "2026-11-01T08:00:00.000Z",
+     "by": "System (opening data)",
+     "role": "",
+     "action": "Registered",
+     "note": "Opening asset"
+    }
+   ]
+  }
+ ],
+ "counters": {
+  "SR/26-27": 12,
+  "IS/26-27": 12,
+  "AST/26-27": 2
+ },
+ "prs": [],
+ "rfqs": [],
+ "quotations": [],
+ "pos": [],
+ "grns": [],
+ "purchaseReturns": [],
+ "transfers": [],
+ "adjustments": [],
+ "counts": [],
+ "deptReturns": [],
+ "invoices": []
+}
