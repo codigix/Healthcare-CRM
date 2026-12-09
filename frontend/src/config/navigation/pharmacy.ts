@@ -23,6 +23,9 @@ export const pharmacySubmodules = {
   ],
   purchase: [
     { label: "Purchase Management", href: "/pharmacy/purchase" },
+    { label: "Purchase Requests", href: "/pharmacy/purchase/requests" },
+    { label: "Purchase Orders", href: "/pharmacy/purchase/orders" },
+    { label: "Goods Receipts (GRN)", href: "/pharmacy/purchase/receipts" },
     { label: "Supplier Management", href: "/pharmacy/suppliers" },
   ],
 };

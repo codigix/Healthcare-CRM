@@ -12,13 +12,28 @@ import { useAuthStore } from '@/lib/store';
 import { useInv } from '@/data/inventory/store';
 import { useDb } from '@/data/db';
 import { PH_ROLES, type PhPerm, phCan, phWhoCan, setPhRole, usePhRole } from '@/data/pharmacy/roles';
-import { ensureLinks, syncMirror, type PhUser } from '@/data/pharmacy/engine';
-import { Btn, InvStyles } from '@/features/inventory/ui';
+import { autoMovePharmacyGrns, ensureLinks, syncMirror, type PhUser } from '@/data/pharmacy/engine';
+import { Btn, InvStyles, Note as InlineNote, type Msg } from '@/features/inventory/ui';
+import { toast } from '@/lib/toast';
 
 export {
-  ActionDialog, Bar, Btn, Cell, Dialog, Fld, Footer, IconBtn, InfoBox, LogBtn, LogDialog, Note, Pad, PrintBtn, Section, Stat, Table,
+  ActionDialog, Bar, Btn, Cell, Dialog, Fld, Footer, IconBtn, InfoBox, LogBtn, LogDialog, Pad, PrintBtn, Section, Stat, Table,
   dateTime, downloadCsv, errText, fmtDate, match, printDoc, qtyU, rs, type Msg, type AField,
 } from '@/features/inventory/ui';
+
+/**
+ * Result of an action: success is a green toast at the top right (standard for the whole ERP); a failure is also kept as a
+ * red banner on the page so the reason stays in view while the form is corrected.
+ */
+export function Note({ msg, testid }: { msg: Msg; testid: string }) {
+  const last = useRef<Msg>(null);
+  useEffect(() => {
+    if (!msg || last.current === msg) return;
+    last.current = msg;
+    if (msg.bad) toast.error(msg.t); else toast.success(msg.t);
+  }, [msg]);
+  return msg?.bad ? <InlineNote msg={msg} testid={testid} /> : null;
+}
 
 /** The signed-in user, working as the pharmacy role chosen in the page header. The role is part of the name in logs. */
 export function usePhUser(): PhUser {
@@ -38,13 +53,18 @@ export function PhPage({ title, section, testid, info, tabs, tab, onTab, actions
   const linked = useRef(false);
   useEffect(() => { if (!linked.current) { linked.current = true; try { ensureLinks(user); } catch { /* shown on the next action */ } } }, [user]);
   // Goods received or moved by Inventory change the pharmacy stock: keep the medicine list that doctors see in step.
+  // Goods bought on a Pharmacy purchase request but posted (GRN) into another store are moved into the Pharmacy Store.
+  useEffect(() => { try { autoMovePharmacyGrns(user); } catch { /* each GRN can still be moved by hand */ } }, [inv.grns, user.name]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => { try { syncMirror(); } catch { /* storage full: shown on the next save */ } }, [inv, db.medicineStock.length]);
   return (
-    <div className="evs" data-testid={testid}>
+    <div className="evs ph-page" data-testid={testid}>
       <InvStyles />
       <PhStyles />
-      <nav className="ph-crumb" aria-label="Breadcrumb"><Link href="/dashboard/pharmacy">Home</Link><span>›</span><Link href="/dashboard/pharmacy">Pharmacy</Link><span>›</span><span>{section}</span><span>›</span><b>{title}</b></nav>
-      <div className="flex flex-wrap items-center justify-between gap-2"><h1 className="evs-h1" style={{ margin: 0 }}>{title}</h1>{actions && <span className="flex flex-wrap gap-2">{actions}</span>}</div>
+      <h1 className="evs-h1" style={{ margin: 0 }}>{title}</h1>
+      <div className="ph-head">
+        <nav className="ph-crumb" aria-label="Breadcrumb"><Link href="/dashboard/pharmacy">Home</Link><span>›</span><Link href="/dashboard/pharmacy">Pharmacy</Link><span>›</span><span>{section}</span><span>›</span><b>{title}</b></nav>
+        {actions && <span className="ph-actions">{actions}</span>}
+      </div>
       <div className="evs-info" style={{ marginTop: 8 }}>
         <span style={{ marginRight: 'auto', fontWeight: 700, fontSize: 13 }}>Pharmacy Management · {section}</span>
         {info}
@@ -103,6 +123,7 @@ const TONE: Record<string, string> = {
   Pending: 'amber', 'Pending Approval': 'amber', 'Partially dispensed': 'amber', 'Partly Available': 'amber', 'Partial Stock': 'amber', 'Partially Paid': 'amber', Reorder: 'amber', Quarantine: 'amber', 'Short Expiry': 'amber', 'Awaiting Stock': 'amber', 'Pending Dispatch': 'amber', 'Pending QC': 'amber', 'Sent Back': 'amber', 'Partially Received': 'amber', 'Refund Due': 'amber',
   Unpaid: 'red', Rejected: 'red', Cancelled: 'grey', Inactive: 'grey', Expired: 'red', 'Out of Stock': 'red', 'Below Minimum': 'red', 'Not Available': 'red', 'Not in Master': 'red', Unavailable: 'red', Difference: 'red',
   'Posted to IPD Bill': 'purple', 'Over Maximum': 'purple', OPD: 'blue', IPD: 'purple', Draft: 'grey', 'RFQ Created': 'blue', 'PO Created': 'blue', 'Sent to Vendor': 'blue', Inspected: 'blue', Dispatched: 'blue', 'In Transit': 'blue', 'Quotations Received': 'blue', Sent: 'blue',
+  'In Pharmacy': 'green', 'Moved to Pharmacy': 'green', 'To Move': 'amber', 'Not Moved': 'grey',
   Valid: 'green', Expiring: 'amber', Missing: 'red', Routine: 'grey', Urgent: 'amber', Emergency: 'red',
   'Schedule H': 'blue', 'Schedule H1': 'red', 'Schedule X': 'red', NDPS: 'red', 'Schedule G': 'blue', OTC: 'green',
 };
@@ -118,7 +139,15 @@ export function Steps({ steps }: { steps: { k: string; done: boolean; bad?: bool
 }
 
 export const PhStyles = () => (
-  <style>{`.ph-crumb{display:flex;gap:6px;align-items:center;font-size:11.5px;color:#6b7480;margin-bottom:4px;flex-wrap:wrap}.ph-crumb a{color:#1b7fc7}.ph-crumb a:hover{text-decoration:underline}.ph-crumb b{color:#0d3b6e}
+  <style>{`.ph-next{display:inline-flex;align-items:center;gap:5px;white-space:nowrap;padding:5px 10px;font-size:12px;font-weight:600;color:#fff;background:#1e9bea;border:1px solid #1b7fc7;border-radius:3px;text-decoration:none}.ph-next:hover{background:#0d59a0;color:#fff}
+.ph-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+.ph-actions{display:flex;flex-wrap:wrap;gap:8px;margin-left:auto;justify-content:flex-end}
+.ph-page .evs-bar > span:first-child{flex:1 1 auto;min-width:0}
+.ph-page .evs-bar select{width:auto;min-width:140px;max-width:220px;flex:0 1 auto}
+.ph-page .evs-bar input[type=date]{width:150px}
+.ph-page .evs-bar > span:last-child{margin-left:auto}
+@media (max-width:760px){.ph-page .evs-bar input,.ph-page .evs-bar select{width:100%!important;max-width:none}.ph-actions{margin-left:0;width:100%}}
+.ph-crumb{display:flex;gap:6px;align-items:center;font-size:11.5px;color:#6b7480;margin-bottom:4px;flex-wrap:wrap}.ph-crumb a{color:#1b7fc7}.ph-crumb a:hover{text-decoration:underline}.ph-crumb b{color:#0d3b6e}
 .ph-role{border:1px solid #8fb5dc;background:#fff;font-size:12px;padding:2px 4px;color:#0d3b6e;font-weight:600}
 .ph-tabs .evs-tab{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .ph-pager{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding:0 10px 12px;font-size:12px;color:#3d4a5c}
@@ -129,6 +158,7 @@ export const PhStyles = () => (
 .ph-steps li{flex:1 1 140px;display:flex;gap:8px;align-items:flex-start;padding:8px 10px;border-right:1px solid #dfe6ee;font-size:12px;color:#6b7480}
 .ph-steps li:last-child{border-right:0}.ph-steps li b{display:block;color:#3d4a5c;font-size:12px}.ph-steps li em{display:block;font-style:normal;font-size:11px}
 .ph-steps .n{flex:none;width:20px;height:20px;border-radius:50%;background:#d5dbe3;color:#fff;font-size:11px;font-weight:700;display:inline-flex;align-items:center;justify-content:center}
+.ph-stages li{padding:0}.ph-stages li button{display:flex;gap:8px;align-items:flex-start;width:100%;height:100%;padding:8px 10px;text-align:left;background:none;border:0;cursor:pointer;color:inherit}.ph-stages li:hover{background:#eef5fc}.ph-stages li.on{background:#e3f1fc;box-shadow:inset 0 -3px 0 #1e9bea}.ph-stages li.on b{color:#0d59a0}.ph-stage-n{display:inline-block;min-width:20px;padding:0 6px;margin-left:4px;border-radius:10px;background:#1e9bea;color:#fff;font-size:11px;text-align:center}
 .ph-steps li.done .n{background:#1d7a43}.ph-steps li.done b{color:#1d7a43}.ph-steps li.bad .n{background:#c62828}.ph-steps li.bad b{color:#c62828}
 .ph-banner{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:4px 16px;background:#f5f8fc;border:1px solid #cfd8e3;border-left:4px solid #1e9bea;padding:8px 12px;margin-bottom:10px;font-size:12px}
 .ph-banner span{color:#6b7480;display:block;font-size:10.5px}.ph-banner b{color:#0d3b6e}

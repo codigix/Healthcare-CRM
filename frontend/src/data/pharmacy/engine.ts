@@ -11,12 +11,13 @@
  *   inventory: commit + stockIn / stockOutBatch, savePR, saveAdjustment ...
  */
 import { create as dbCreate, getDb, remove as dbRemove, transaction, update as dbUpdate, DbError, type Db, type Row } from '../db';
-import { dispense as rxDispense, markUnavailable as rxMarkUnavailable, stockFor, patientLabel } from '../consultation';
+import { dispense as rxDispense, markUnavailable as rxMarkUnavailable, stockFor, patientLabel, calcQuantity, ROUTES, FOOD } from '../consultation';
+import { FREQUENCIES } from '../clinical';
 import { type Actor, type InvDb, type Rec, InvError, actorName, addDays, blank, byId, commit, daysBetween, getInv, logTo, nextCode, norm, nowIso, round2, today } from '../inventory/store';
 import { heldQty, isExpired, itemOf, onHand, stockIn, stockOutBatch } from '../inventory/stock';
 import { GST_RATES } from '../inventory/items';
 import { savePR, poPending } from '../inventory/procurement';
-import { saveAdjustment } from '../inventory/operations';
+import { dispatchTransfer, receiveTransfer, saveAdjustment } from '../inventory/operations';
 import { type PRec, type PhDb, PhError, getPh, phCommit, phNo, phUid } from './store';
 import { phCan } from './roles';
 
@@ -90,7 +91,8 @@ export function ensureLinks(user: Actor) {
   const todo = db.medicineStock.filter((m) => !ph.links[m.id] || !byId(inv.items, ph.links[m.id]));
   const linked = new Set(Object.values(ph.links));
   // Medicines bought through Inventory into the Pharmacy Store that the Medicine Master does not list yet.
-  const orphans = inv.items.filter((i) => i.itemType === 'Medicine' && !linked.has(i.id) && !db.medicineStock.some((m) => norm(m.name) === norm(i.name))
+  const bought = new Set(Object.values(ph.grnMoves || {}).flatMap((m) => m.itemIds || []));
+  const orphans = inv.items.filter((i) => (i.itemType === 'Medicine' || bought.has(i.id)) && !linked.has(i.id) && !db.medicineStock.some((m) => norm(m.name) === norm(i.name))
     && inv.batches.some((b) => b.itemId === i.id && b.warehouseId === wh));
   if (!todo.length && !orphans.length) return;
 
@@ -151,6 +153,58 @@ export function syncMirror() {
     if (Object.keys(patch).length) changes.push([m.id, patch]);
   }
   if (changes.length) transaction((tx) => { for (const [id, p] of changes) tx.update('medicineStock', id, p); });
+}
+
+// ================================================================ GRN received into another store -> Pharmacy Store
+const pharmacyPrIds = (inv: InvDb) => new Set(inv.prs.filter((p) => p.department === 'Pharmacy').map((p) => p.id));
+/** True when the GRN's purchase order was raised for a Pharmacy purchase request. */
+export function isPharmacyGrn(inv: InvDb, g: Rec) {
+  const po = byId(inv.pos, g.poId); const ids = pharmacyPrIds(inv);
+  return !!po && (po.prIds || []).some((id: string) => ids.has(id));
+}
+/** Batches created by this GRN that are still sitting, usable, in the store the GRN was posted to. */
+export function grnBatchesToMove(inv: InvDb, g: Rec) {
+  if (g.status !== 'GRN Generated' || !g.grnNo) return [];
+  const wh = pharmacyStore(inv)?.id; if (!wh || g.warehouseId === wh) return [];
+  return inv.batches.filter((b) => b.source === g.grnNo && b.warehouseId === g.warehouseId && b.status === 'Available' && b.qty > 0 && !isExpired(b));
+}
+/** Pharmacy-side state of a GRN for the Goods Receipts list. */
+export function grnPharmacyState(inv: InvDb, ph: PhDb, g: Rec): 'In Pharmacy' | 'Moved to Pharmacy' | 'To Move' | 'Not Moved' | '' {
+  if (g.status !== 'GRN Generated') return '';
+  if (g.warehouseId === pharmacyStore(inv)?.id) return 'In Pharmacy';
+  if (ph.grnMoves?.[g.id]) return 'Moved to Pharmacy';
+  return grnBatchesToMove(inv, g).length ? 'To Move' : 'Not Moved';
+}
+/**
+ * Moves the accepted goods of a GRN from the store it was posted to (e.g. Central Warehouse) into the Pharmacy Store,
+ * as a Stock Transfer dispatched and received at once (both legs go to the stock ledger).
+ */
+export function moveGrnToPharmacy(grnId: string, user: Actor) {
+  const inv = getInv(); const g = byId(inv.grns, grnId); if (!g) throw new PhError('This goods receipt no longer exists');
+  if (getPh().grnMoves?.[grnId]) throw new PhError(`${g.grnNo} was already moved to the Pharmacy Store`);
+  const wh = pharmacyStoreId(inv);
+  const bs = grnBatchesToMove(inv, g);
+  if (!bs.length) throw new PhError(`Nothing from ${g.grnNo || g.receiptNo} is left in ${byId(inv.warehouses, g.warehouseId)?.name || 'that store'} to move`);
+  const t = dispatchTransfer({ date: today(), fromWarehouseId: g.warehouseId, toWarehouseId: wh, remarks: `Goods of ${g.grnNo} (PO ${byId(inv.pos, g.poId)?.no || '-'}) bought for the Pharmacy`, lines: bs.map((b) => ({ itemId: b.itemId, batchId: b.id, qty: b.qty })) }, user) as Rec;
+  receiveTransfer(t.id, user, actorName(user));
+  const qty = bs.reduce((a, b) => a + b.qty, 0);
+  phCommit((d) => {
+    d.grnMoves = d.grnMoves || {};
+    d.grnMoves[grnId] = { transferNo: t.no, at: nowIso(), by: actorName(user), itemIds: Array.from(new Set(bs.map((b) => b.itemId))), qty };
+    audit(d, user, 'Purchase', 'GRN stock moved to Pharmacy Store', g.grnNo, `${qty} unit(s) by transfer ${t.no}`);
+  });
+  ensureLinks(user); syncMirror();
+  return { transferNo: t.no, qty };
+}
+/** Goods bought on a Pharmacy purchase request belong in the Pharmacy Store: move any such GRN that landed elsewhere. */
+export function autoMovePharmacyGrns(user: Actor): string[] {
+  const inv = getInv(); const ph = getPh(); const done: string[] = [];
+  if (!pharmacyStore(inv)) return done;
+  for (const g of inv.grns) {
+    if (ph.grnMoves?.[g.id] || !isPharmacyGrn(inv, g) || !grnBatchesToMove(inv, g).length) continue;
+    try { const r = moveGrnToPharmacy(g.id, user); done.push(`${g.grnNo}: ${r.qty} moved by ${r.transferNo}`); } catch { /* shown on the GRN row; can be moved by hand */ }
+  }
+  return done;
 }
 
 // ================================================================ Medicine Master
@@ -443,33 +497,35 @@ export function stockRows(db: Db, inv: InvDb, ph: PhDb): StockRow[] {
 }
 
 /** The procurement chain of one pharmacy purchase request, stage by stage, with where to do the next step. */
-export function prChain(inv: InvDb, pr: Rec) {
+export function prChain(inv: InvDb, pr: Rec, ph: PhDb = getPh()) {
   const wh = pharmacyStore(inv)?.id || '';
   const rfq = inv.rfqs.find((r) => r.prIds.includes(pr.id) && r.status !== 'Cancelled');
   const quotes = rfq ? inv.quotations.filter((q) => q.rfqId === rfq.id) : [];
   const po = inv.pos.find((o) => (o.prIds || []).includes(pr.id) && o.status !== 'Cancelled');
   const grns = po ? inv.grns.filter((g) => g.poId === po.id && g.status !== 'Cancelled') : [];
   const grnDone = grns.some((g) => g.status === 'GRN Generated');
-  const toPharmacy = !po || po.warehouseId === wh;
+  const posted = grns.filter((g) => g.status === 'GRN Generated');
+  const toPharmacy = !po || po.warehouseId === wh || (posted.length > 0 && posted.every((g) => g.warehouseId === wh || ph.grnMoves?.[g.id]));
   const stages = [
     { k: 'Purchase Request', done: pr.status !== 'Draft', bad: pr.status === 'Cancelled', note: pr.no },
     { k: 'Procurement Review', done: ['Approved', 'RFQ Created', 'PO Created', 'Closed'].includes(pr.status), bad: pr.status === 'Rejected', note: pr.decidedBy ? `${pr.status === 'Rejected' ? 'Rejected' : 'Approved'} by ${pr.decidedBy}` : pr.status },
     { k: 'Vendor Quotations', done: !!po || quotes.length > 0, bad: false, note: rfq ? `${rfq.no} · ${quotes.length} quote(s)` : po && !po.rfqId ? 'Direct PO (rate contract)' : '-' },
     { k: 'PO Approval', done: !!po && po.status !== 'Draft', bad: false, note: po ? `${po.no} · ${po.status}` : '-' },
     { k: 'Goods Receipt & QC', done: grnDone, bad: false, note: grns.length ? grns.map((g) => `${g.receiptNo} ${g.status}`).join(', ') : '-' },
-    { k: 'GRN & Stock Update', done: grnDone && toPharmacy, bad: false, note: grnDone ? (toPharmacy ? grns.filter((g) => g.grnNo).map((g) => g.grnNo).join(', ') : 'Received in another store: transfer to Pharmacy') : '-' },
+    { k: 'GRN & Stock Update', done: grnDone && toPharmacy, bad: false, note: grnDone ? (toPharmacy ? posted.map((g) => (ph.grnMoves?.[g.id] ? ` → Pharmacy ()` : g.grnNo)).join(', ') : 'Received in another store: move to Pharmacy') : '-' },
   ];
   let next: { label: string; href: string } | null = null;
   if (pr.status === 'Draft' || pr.status === 'Sent Back') next = { label: 'Edit & submit PR', href: '/inventory/procurement/requisition' };
   else if (pr.status === 'Pending Approval') next = { label: 'Procurement review', href: '/inventory/procurement/approval' };
   else if (pr.status === 'Approved') next = { label: 'Create RFQ', href: '/inventory/procurement/rfq' };
-  else if (rfq && !po) next = rfq.status === 'Quotations Received' ? { label: 'Compare & select vendor', href: '/inventory/procurement/comparison' } : rfq.status === 'Draft' ? { label: 'Send RFQ', href: '/inventory/procurement/rfq' } : { label: 'Enter quotations', href: '/inventory/procurement/quotations' };
+  // The link carries the record, so the real page opens with this request's RFQ / PO / receipt already selected.
+  else if (rfq && !po) next = rfq.status === 'Quotations Received' ? { label: 'Compare & select vendor', href: `/inventory/procurement/comparison?rfq=${rfq.id}` } : rfq.status === 'Draft' ? { label: 'Send RFQ', href: '/inventory/procurement/rfq' } : { label: 'Enter quotations', href: `/inventory/procurement/quotations?rfq=${rfq.id}` };
   else if (po && po.status === 'Draft') next = { label: 'Approve PO', href: '/inventory/procurement/orders' };
   else if (po && po.status === 'Approved') next = { label: 'Send PO to vendor', href: '/inventory/procurement/orders' };
-  else if (po && ['Sent to Vendor', 'Partially Received'].includes(po.status) && !grns.some((g) => ['Pending QC', 'Inspected'].includes(g.status))) next = { label: 'Receive goods', href: '/inventory/receiving/receipt' };
-  else if (grns.some((g) => g.status === 'Pending QC')) next = { label: 'Quality inspection', href: '/inventory/receiving/inspection' };
+  else if (po && ['Sent to Vendor', 'Partially Received'].includes(po.status) && !grns.some((g) => ['Pending QC', 'Inspected'].includes(g.status))) next = { label: 'Receive goods', href: `/inventory/receiving/receipt?po=${po.id}` };
+  else if (grns.some((g) => g.status === 'Pending QC')) next = { label: 'Quality inspection', href: `/inventory/receiving/inspection?grn=${grns.find((g) => g.status === 'Pending QC')!.id}` };
   else if (grns.some((g) => g.status === 'Inspected')) next = { label: 'Generate GRN', href: '/inventory/receiving/grn' };
-  else if (grnDone && !toPharmacy) next = { label: 'Transfer to Pharmacy', href: '/pharmacy/stock?tab=transfer' };
+  else if (grnDone && !toPharmacy) next = { label: 'Move GRN to Pharmacy', href: '/pharmacy/purchase/receipts' };
   return { rfq, quotes, po, grns, stages, next, done: stages.every((s) => s.done) };
 }
 
@@ -653,3 +709,71 @@ export function verifyControlled(f: { medId: string; physical: string | number; 
 export const daysTo = (date: string) => (date ? daysBetween(today(), date) : Infinity);
 export const patientName = (db: Db, id: string) => patientLabel(db, id) || '-';
 export { DbError };
+
+// ================================================================ Prescription entered in the pharmacy (manual)
+/**
+ * A prescription the doctor gave on paper or verbally, entered by the pharmacy. It is stored exactly like a doctor's
+ * prescription (a prescription record plus its pharmacy order, in the same JSON database), so it shows in the Prescription
+ * Queue, is dispensed, billed and logged by the same steps, and appears on the patient's record. It is marked "entered in
+ * the pharmacy" with who entered it.
+ */
+export { FREQUENCIES as RX_FREQUENCIES, ROUTES as RX_ROUTES, FOOD as RX_FOOD };
+export type ManualRxLine = { medId: string; dosage: string; frequency: string; duration: string; route: string; food: string; quantity: string; notes: string };
+export type ManualRxForm = { patientId: string; doctorId: string; diagnosis: string; rxDate: string; notes: string; lines: ManualRxLine[] };
+export const emptyManualLine = (): ManualRxLine => ({ medId: '', dosage: '', frequency: '', duration: '', route: 'Oral', food: '', quantity: '', notes: '' });
+export const emptyManualRx = (): ManualRxForm => ({ patientId: '', doctorId: '', diagnosis: '', rxDate: today(), notes: '', lines: [emptyManualLine()] });
+/** Quantity worked out from dose, times a day and days (same rule as the doctor's prescription); '' when it cannot be worked out. */
+export const suggestRxQty = (l: Pick<ManualRxLine, 'dosage' | 'frequency' | 'duration'>) => { const q = calcQuantity({ dosage: l.dosage, frequency: l.frequency, duration: l.duration }); return q ? String(q) : ''; };
+
+const rxLineUsed = (l: ManualRxLine) => !!(l.medId || l.dosage || l.frequency || l.duration || l.quantity);
+/** Field errors keyed by field ('patientId', 'doctorId', 'diagnosis', 'rxDate', 'lines', or 'line0.dosage' ...). Empty when the form is valid. */
+export function validateManualRx(db: Db, f: ManualRxForm): Record<string, string> {
+  const e: Record<string, string> = {};
+  if (!f.patientId) e.patientId = 'Select the patient'; else if (!db.patients.some((x) => x.id === f.patientId)) e.patientId = 'This patient no longer exists';
+  if (!f.doctorId) e.doctorId = 'Select the prescribing doctor'; else if (!db.staff.some((s) => s.id === f.doctorId)) e.doctorId = 'This doctor no longer exists';
+  if (blank(f.diagnosis)) e.diagnosis = 'Diagnosis is required';
+  if (!f.rxDate) e.rxDate = 'Enter the date on the prescription'; else if (f.rxDate > today()) e.rxDate = 'The prescription date cannot be in the future';
+  if (!f.lines.some(rxLineUsed)) e.lines = 'Add at least one medicine';
+  const seen = new Set<string>();
+  f.lines.forEach((l, i) => {
+    if (!rxLineUsed(l)) return; // an untouched blank row is ignored
+    const m = db.medicineStock.find((x) => x.id === l.medId);
+    if (!l.medId) e[`line${i}.medId`] = 'Select the medicine';
+    else if (!m) e[`line${i}.medId`] = 'This medicine is not in the Medicine Master';
+    else if (m.status === 'Inactive') e[`line${i}.medId`] = `${m.name} is inactive in the Medicine Master`;
+    else if (seen.has(l.medId)) e[`line${i}.medId`] = `${m.name} is listed twice`;
+    seen.add(l.medId);
+    if (blank(l.dosage)) e[`line${i}.dosage`] = 'Enter the dosage';
+    if (blank(l.frequency)) e[`line${i}.frequency`] = 'Choose how often';
+    if (blank(l.duration)) e[`line${i}.duration`] = 'Enter the days'; else if (!whole(l.duration) || Number(l.duration) < 1 || Number(l.duration) > 365) e[`line${i}.duration`] = 'Days: 1 to 365';
+    if (blank(l.quantity)) e[`line${i}.quantity`] = 'Enter the quantity'; else if (!whole(l.quantity) || Number(l.quantity) < 1) e[`line${i}.quantity`] = 'Whole number above 0';
+  });
+  return e;
+}
+
+/** Next number for a prescription entered in the pharmacy: MRX-2026-0001 (separate from the doctors' RX numbers). */
+const nextManualRxNo = (rows: Row[]) => {
+  const y = new Date().getFullYear(); const re = new RegExp(`^MRX-${y}-(\\d+)$`); let max = 0;
+  for (const r of rows) { const m = String(r.rxNo || '').match(re); if (m) max = Math.max(max, Number(m[1])); }
+  return `MRX-${y}-${String(max + 1).padStart(4, '0')}`;
+};
+
+export function createManualPrescription(f: ManualRxForm, user: PhUser) {
+  if (!phCan(user.role, 'queue.manage')) throw new PhError('Your role cannot add a prescription');
+  const db = getDb();
+  fail(validateManualRx(db, f));
+  const doc = db.staff.find((s) => s.id === f.doctorId)!;
+  const items = f.lines.filter(rxLineUsed).map((l) => { const m = db.medicineStock.find((x) => x.id === l.medId)!; return { medicine: m.name, generic: m.generic || '', strength: m.strength || '', dosage: l.dosage.trim(), route: l.route || 'Oral', frequency: l.frequency, duration: String(l.duration), quantity: Number(l.quantity), food: l.food || '', notes: String(l.notes || '').trim(), refills: '0' }; });
+  let rx: Row | undefined; let order: Row | undefined;
+  phCommit((d) => {
+    transaction((tx) => {
+      const rxNo = nextManualRxNo(getDb().prescriptions); const at = nowIso();
+      rx = tx.create('prescriptions', { patientId: f.patientId, doctorId: doc.id, encounterId: '', appointmentId: '', status: 'Generated', rxNo, diagnosis: f.diagnosis.trim(), items, notes: String(f.notes || '').trim(), writtenOn: f.rxDate,
+        approvedAt: at, issuedAt: at, pdfGeneratedAt: at, signedBy: doc.name, registrationNo: doc.registrationNo || '', pdfData: '', manual: true, enteredBy: actorName(user), enteredByRole: user.role, source: 'Entered in the pharmacy' });
+      order = tx.create('pharmacyOrders', { prescriptionId: rx.id, rxNo, encounterId: '', patientId: f.patientId, doctorId: doc.id, status: 'Pending', closed: false, sentAt: at, billNo: '', billAmount: 0, dispensedAt: '', manual: true, enteredBy: actorName(user), writtenOn: f.rxDate,
+        lines: items.map((m) => ({ medicine: m.medicine, generic: m.generic, strength: m.strength, dosage: m.dosage, frequency: m.frequency, duration: m.duration, route: m.route, food: m.food, notes: m.notes, prescribedQty: Number(m.quantity), dispensedQty: 0, unitPrice: 0, amount: 0, status: 'Pending', note: '' })) });
+    });
+    audit(d, user, 'Prescription', 'Prescription entered in the pharmacy', String(rx!.rxNo), `${patientLabel(db, f.patientId)} · ${doc.name} · ${items.length} medicine(s)`);
+  });
+  return { rx: rx!, order: order! };
+}

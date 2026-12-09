@@ -1,8 +1,9 @@
 "use client";
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { Ban, CheckCircle2, Download, Eye, GitBranch, Pencil, Plus, Printer, RotateCcw, Save, ShoppingCart, XCircle } from 'lucide-react';
+import { usePathname, useRouter, useSearchParams } from 'next/navigation';
+import { ArrowRight, Ban, CheckCircle2, Download, Eye, GitBranch, Pencil, Plus, Printer, RotateCcw, Save, ShoppingCart, XCircle } from 'lucide-react';
 import { useMounted } from '@/features/admin/ui';
 import { useDb } from '@/data/db';
 import { useInv, byId, today, addDays, type Rec } from '@/data/inventory/store';
@@ -11,7 +12,7 @@ import { INDIAN_STATES, PAYMENT_TERMS, VENDOR_TYPES, decideVendor, emptyVendor, 
 import { grnValue } from '@/data/inventory/receiving';
 import { receivedFor } from '@/data/inventory/procurement';
 import { usePh } from '@/data/pharmacy/store';
-import { pharmacyStore, prChain, stockRows, type PurchaseLine } from '@/data/pharmacy/engine';
+import { grnPharmacyState, moveGrnToPharmacy, pharmacyStore, prChain, stockRows, type PurchaseLine } from '@/data/pharmacy/engine';
 import { POView, PRView, printPO, printPR } from '@/features/inventory/ProcurementPages';
 import {
   ActionDialog, Bar, Btn, Cell, Dialog, Fld, Footer, IconBtn, InfoBox, Loading, LogBtn, LogDialog, Note, PPBtn, PhPage, PhPill, Section, Stat, Steps, Table,
@@ -19,13 +20,42 @@ import {
 } from './ui';
 import { PurchaseRequestDialog } from './PurchaseRequestDialog';
 
+const IN_PH = 'In Pharmacy Stock';
+type Stage = { k: string; st: string; n: number; note: string; done?: boolean };
+/** The process of one purchase document as clickable stages: click a stage to list only the documents in it. */
+function ProcessStrip({ stages, active, onPick, testid }: { stages: Stage[]; active: string; onPick: (st: string) => void; testid: string }) {
+  return (
+    <ol className="ph-steps ph-stages" data-testid={testid}>
+      {stages.map((s, i) => <li key={s.k} className={`${active === s.st ? 'on' : ''} ${s.done ? 'done' : ''}`}>
+        <button type="button" onClick={() => onPick(active === s.st ? '' : s.st)} title={active === s.st ? 'Show all' : `Show only: ${s.k}`} data-testid={`${testid}-${i}`}>
+          <span className="n">{s.done ? '✓' : i + 1}</span><span><b>{s.k} <span className="ph-stage-n">{s.n}</span></b><em>{s.note}</em></span>
+        </button></li>)}
+    </ol>
+  );
+}
 const prItems = (inv: any, p: Rec) => p.lines.map((l: Rec) => `${itemOf(inv, l.itemId)?.name || '-'} × ${l.qty}`).join(', ');
 
 // ================================================================ Purchase Management
-export function PurchaseManagementPage() {
-  const db = useDb(); const inv = useInv(); const ph = usePh(); const mounted = useMounted();
-  const [tab, setTab] = useState(() => (typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('tab') || 'reorder' : 'reorder')); const [q, setQ] = useState(''); const [st, setSt] = useState(''); const [msg, setMsg] = useState<Msg>(null);
+/** Each purchase stage is its own page (own menu entry); the tab strip moves between them. */
+export const PURCHASE_ROUTES: Record<string, string> = { reorder: '/pharmacy/purchase', prs: '/pharmacy/purchase/requests', pos: '/pharmacy/purchase/orders', grn: '/pharmacy/purchase/receipts' };
+const PURCHASE_NOTES: Record<string, string> = {
+  reorder: 'Select the medicines to buy and raise a purchase request. It then goes through procurement review, quotations, PO, goods receipt, quality check and GRN in Inventory & Procurement; follow each document in Purchase Requests, Purchase Orders and Goods Receipts.',
+  prs: 'A purchase request is reviewed and approved by Procurement, then quotations are taken (RFQ) or a direct PO is made. Click a stage to list only the requests in it; Next Step opens the page where that step is done.',
+  pos: 'A purchase order is approved, sent to the supplier and then received against it (partly or fully). Approval and sending are done in Inventory > Purchase Orders, receiving in Inventory > Goods Receipt. Click a stage to list only those orders.',
+  grn: 'Goods received are quality-checked, then a GRN posts the accepted quantity to stock. Goods bought for the Pharmacy but received into another store are moved into the Pharmacy Store automatically. Click a stage to list only those receipts.',
+};
+const PURCHASE_TITLES: Record<string, string> = { reorder: 'Purchase Management', prs: 'Purchase Requests', pos: 'Purchase Orders', grn: 'Goods Receipts' };
+
+export function PurchaseManagementPage({ tab: page }: { tab?: string } = {}) {
+  const db = useDb(); const inv = useInv(); const ph = usePh(); const mounted = useMounted(); const router = useRouter(); const params = useSearchParams(); const pathname = usePathname();
+  // Older links (/pharmacy/purchase?tab=prs) still open the right stage.
+  const [tab, setTabState] = useState(() => page || params.get('tab') || 'reorder');
+  const setTab = (k: string) => { setTabState(k); if (PURCHASE_ROUTES[k]) router.push(PURCHASE_ROUTES[k]); }; const [q, setQ] = useState(''); const [st, setSt] = useState('');
+  const [msg, setMsg] = useState<Msg>(() => { const c = params.get('created'); return c ? { t: `Purchase request ${c} submitted for procurement review.` } : null; });
+  // The submitted-request message came in the address; drop it so a refresh does not show it again.
+  useEffect(() => { if (params.get('created') && typeof window !== 'undefined') window.history.replaceState(null, '', pathname); }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [sel, setSel] = useState<Record<string, boolean>>({}); const [qty, setQty] = useState<Record<string, string>>({});
+  const user = usePhUser(); const can = usePhCan();
   const [pr, setPr] = useState<PurchaseLine[] | null>(null); const [track, setTrack] = useState<Rec | null>(null); const [prv, setPrv] = useState<Rec | null>(null); const [pov, setPov] = useState<Rec | null>(null);
   const wh = pharmacyStore(inv)?.id || '';
   const rows = useMemo(() => stockRows(db, inv, ph).filter((r) => r.med.status !== 'Inactive' && (r.suggest > 0 || r.pendingRx > r.avail)), [db, inv, ph]);
@@ -36,26 +66,48 @@ export function PurchaseManagementPage() {
   const grns = inv.grns.filter((g) => g.warehouseId === wh || poIds.has(g.poId)).sort((a, b) => String(b.receiptNo).localeCompare(String(a.receiptNo)));
   const fPr = prs.filter((p) => (!st || p.status === st) && match(q, p.no, prItems(inv, p), p.justification, p.createdBy));
   const fPo = pos.filter((o) => (!st || o.status === st) && match(q, o.no, byId(inv.vendors, o.vendorId)?.name, prItems(inv, o)));
-  const fGr = grns.filter((g) => (!st || g.status === st) && match(q, g.receiptNo, g.grnNo, g.invoiceNo, byId(inv.vendors, g.vendorId)?.name));
+  const fGr = grns.filter((g) => (!st || (st === IN_PH ? ['In Pharmacy', 'Moved to Pharmacy'].includes(grnPharmacyState(inv, ph, g)) : g.status === st)) && match(q, g.receiptNo, g.grnNo, g.invoiceNo, byId(inv.vendors, g.vendorId)?.name));
   const p1 = usePager(fPr); const p2 = usePager(fPo); const p3 = usePager(fGr);
   if (!mounted) return <Loading />;
   const chains = prs.map((p) => prChain(inv, p));
   const stage = (k: number) => chains.filter((c) => c.stages.slice(0, k).every((s) => s.done) && !c.stages[k]?.done && !c.stages.some((s) => s.bad)).length;
   const picked = rows.filter((r) => sel[r.med.id]);
-  const statuses = tab === 'prs' ? ['Draft', 'Pending Approval', 'Sent Back', 'Approved', 'RFQ Created', 'PO Created', 'Closed', 'Rejected', 'Cancelled'] : tab === 'pos' ? ['Draft', 'Approved', 'Sent to Vendor', 'Partially Received', 'Fully Received', 'Closed', 'Cancelled'] : ['Pending QC', 'Inspected', 'GRN Generated', 'Cancelled'];
+  const statuses = tab === 'prs' ? ['Draft', 'Pending Approval', 'Sent Back', 'Approved', 'RFQ Created', 'PO Created', 'Closed', 'Rejected', 'Cancelled'] : tab === 'pos' ? ['Draft', 'Approved', 'Sent to Vendor', 'Partially Received', 'Fully Received', 'Closed', 'Cancelled'] : ['Pending QC', 'Inspected', 'GRN Generated', IN_PH, 'Cancelled'];
   return (
-    <PhPage title="Purchase Management" section="Purchase" testid="pm" tabs={[['reorder', `REORDER & SHORTAGES (${rows.length})`], ['prs', `PURCHASE REQUESTS (${prs.length})`], ['pos', `PURCHASE ORDERS (${pos.length})`], ['grn', `GOODS RECEIPTS (${grns.length})`]]} tab={tab} onTab={(k) => { setTab(k); setSt(''); setQ(''); }}
+    <PhPage title={PURCHASE_TITLES[tab] || 'Purchase Management'} section={tab === 'reorder' ? 'Purchase' : 'Purchase Management'} testid="pm" tabs={tab !== 'reorder' ? undefined : [['reorder', `REORDER & SHORTAGES (${rows.length})`], ['prs', `PURCHASE REQUESTS (${prs.length})`], ['pos', `PURCHASE ORDERS (${pos.length})`], ['grn', `GOODS RECEIPTS (${grns.length})`]]} tab={tab} onTab={(k) => { setTab(k); setSt(''); setQ(''); }}
       info={<><Stat label="Open requests" value={prs.filter((p) => !['Closed', 'Rejected', 'Cancelled'].includes(p.status)).length} color="#1e9bea" /><Stat label="Open POs" value={pos.filter((o) => ['Approved', 'Sent to Vendor', 'Partially Received'].includes(o.status)).length} color="#d98a3a" /></>}>
       <Note msg={msg} testid="pm" />
       <div style={{ padding: '8px 10px 0' }}>
-        <Steps steps={[
+        {tab === 'reorder' && <Steps steps={[
           { k: 'Purchase Request', done: false, note: `${prs.filter((p) => ['Draft', 'Sent Back'].includes(p.status)).length} draft` },
           { k: 'Procurement Review', done: false, note: `${prs.filter((p) => p.status === 'Pending Approval').length} waiting` },
           { k: 'Vendor Quotations', done: false, note: `${stage(2)} waiting` },
           { k: 'PO Approval', done: false, note: `${pos.filter((o) => o.status === 'Draft').length} waiting` },
           { k: 'Goods Receipt & QC', done: false, note: `${pos.filter((o) => ['Sent to Vendor', 'Partially Received'].includes(o.status)).length} to receive` },
           { k: 'GRN & Stock Update', done: false, note: `${grns.filter((g) => g.status === 'GRN Generated').length} GRN(s)` },
-        ]} />
+        ]} />}
+        {tab === 'prs' && <ProcessStrip active={st} onPick={setSt} testid="pm-prs-stage" stages={[
+          { k: 'Draft / Sent Back', st: 'Draft', n: prs.filter((p) => ['Draft', 'Sent Back'].includes(p.status)).length, note: 'to submit' },
+          { k: 'Procurement Review', st: 'Pending Approval', n: prs.filter((p) => p.status === 'Pending Approval').length, note: 'waiting for approval' },
+          { k: 'Approved', st: 'Approved', n: prs.filter((p) => p.status === 'Approved').length, note: 'RFQ / PO to create' },
+          { k: 'Quotations (RFQ)', st: 'RFQ Created', n: prs.filter((p) => p.status === 'RFQ Created').length, note: 'quotes awaited' },
+          { k: 'PO Created', st: 'PO Created', n: prs.filter((p) => p.status === 'PO Created').length, note: 'goods awaited' },
+          { k: 'Closed', st: 'Closed', n: prs.filter((p) => p.status === 'Closed').length, note: 'completed', done: true },
+        ]} />}
+        {tab === 'pos' && <ProcessStrip active={st} onPick={setSt} testid="pm-pos-stage" stages={[
+          { k: 'PO Approval', st: 'Draft', n: pos.filter((o) => o.status === 'Draft').length, note: 'draft, to approve' },
+          { k: 'Approved', st: 'Approved', n: pos.filter((o) => o.status === 'Approved').length, note: 'to send to supplier' },
+          { k: 'Sent to Supplier', st: 'Sent to Vendor', n: pos.filter((o) => o.status === 'Sent to Vendor').length, note: 'delivery awaited' },
+          { k: 'Partially Received', st: 'Partially Received', n: pos.filter((o) => o.status === 'Partially Received').length, note: 'balance awaited' },
+          { k: 'Fully Received', st: 'Fully Received', n: pos.filter((o) => o.status === 'Fully Received').length, note: 'all goods in', done: true },
+          { k: 'Closed', st: 'Closed', n: pos.filter((o) => o.status === 'Closed').length, note: 'completed', done: true },
+        ]} />}
+        {tab === 'grn' && <ProcessStrip active={st} onPick={setSt} testid="pm-grn-stage" stages={[
+          { k: 'Goods Received', st: 'Pending QC', n: grns.filter((g) => g.status === 'Pending QC').length, note: 'quality check pending' },
+          { k: 'Quality Checked', st: 'Inspected', n: grns.filter((g) => g.status === 'Inspected').length, note: 'GRN to generate' },
+          { k: 'GRN Generated', st: 'GRN Generated', n: grns.filter((g) => g.status === 'GRN Generated').length, note: 'posted to stock' },
+          { k: 'In Pharmacy Stock', st: IN_PH, n: grns.filter((g) => ['In Pharmacy', 'Moved to Pharmacy'].includes(grnPharmacyState(inv, ph, g))).length, note: 'ready to dispense', done: true },
+        ]} />}
       </div>
       {tab === 'reorder' && <>
         <div className="evs-bar"><span className="evs-sub">Medicines at or below the reorder level (after pending prescriptions and stock already on order), and medicines that open prescriptions need more of than is in stock.</span>
@@ -77,7 +129,7 @@ export function PurchaseManagementPage() {
             <tr key={p.id}><td>{p1.offset + i + 1}</td><td><b>{p.no}</b><div className="evs-sub">{p.createdBy}</div></td><td>{fmtDate(p.date)}<div className="evs-sub">Need by {fmtDate(p.requiredDate)}</div></td><td>{prItems(inv, p)}</td><td className="num">{rs(p.estimate)}</td>
               <td><PhPill status={p.priority} /></td><td><PhPill status={p.status} /></td>
               <td>{c.stages.some((s) => s.bad) ? <b style={{ color: '#c62828' }}>Stopped</b> : c.done ? <b style={{ color: '#1d7a43' }}>Stock updated</b> : <>{cur?.k}<div className="evs-sub">{c.stages.filter((s) => s.done).length} of {c.stages.length} done</div></>}</td>
-              <td>{c.next ? <Link href={c.next.href} className="evs-link" style={{ fontSize: 12 }}>{c.next.label} →</Link> : '-'}</td>
+              <td>{c.next ? <Link href={c.next.href} className="ph-next" title={`Open the page where this step is done: ${c.next.label}`} data-testid={`pm-next-${i}`}>{c.next.label}<ArrowRight size={13} /></Link> : '-'}</td>
               <td><span className="inline-flex gap-1.5"><IconBtn title="Track workflow" color="#0d59a0" onClick={() => setTrack(p)} testid={`pm-track-${i}`}><GitBranch size={14} /></IconBtn><IconBtn title="View" color="#1b7fc7" onClick={() => setPrv(p)}><Eye size={15} /></IconBtn><IconBtn title="Print" color="#3d4a5c" onClick={() => printPR(inv, p)}><Printer size={14} /></IconBtn></span></td></tr>); })}
         </Table>{p1.pager}
       </>}
@@ -85,23 +137,24 @@ export function PurchaseManagementPage() {
         <Table testid="pm-pos" head={['SN', 'PO No.', 'Date', 'Supplier', 'Medicines', 'Total', 'Deliver To', 'Received', 'Status', 'Action']} empty={!fPo.length && 'No purchase order for the pharmacy yet.'}>
           {p2.rows.map((o, i) => { const tot = o.lines.reduce((a: number, l: Rec) => a + l.qty, 0); const rec = o.lines.reduce((a: number, _: Rec, j: number) => a + Math.min(o.lines[j].qty, receivedFor(inv, o.id, j)), 0); return (
             <tr key={o.id}><td>{p2.offset + i + 1}</td><td><b>{o.no}</b>{o.revision ? <div className="evs-sub">rev. {o.revision}</div> : null}</td><td>{fmtDate(o.date)}</td><td>{byId(inv.vendors, o.vendorId)?.name}</td><td>{prItems(inv, o)}</td><td className="num">{rs(o.total)}</td>
-              <td>{byId(inv.warehouses, o.warehouseId)?.name}{o.warehouseId !== wh && <div className="evs-sub" style={{ color: '#9a5a17' }}>Transfer to pharmacy needed</div>}</td><td>{rec} / {tot}</td><td><PhPill status={o.status} /></td>
+              <td>{byId(inv.warehouses, o.warehouseId)?.name}{o.warehouseId !== wh && ((o.prIds || []).some((id: string) => prIds.has(id)) ? <div className="evs-sub" style={{ color: '#1d7a43' }}>Moves to Pharmacy Store after GRN</div> : <div className="evs-sub" style={{ color: '#9a5a17' }}>Transfer to pharmacy needed</div>)}</td><td>{rec} / {tot}</td><td><PhPill status={o.status} /></td>
               <td><span className="inline-flex gap-1.5"><IconBtn title="View" color="#1b7fc7" onClick={() => setPov(o)}><Eye size={15} /></IconBtn><IconBtn title="Print" color="#3d4a5c" onClick={() => printPO(inv, o)}><Printer size={14} /></IconBtn>
-                {o.status === 'Draft' && <Link href="/inventory/procurement/orders" className="evs-link" style={{ fontSize: 11 }}>Approve →</Link>}{['Sent to Vendor', 'Partially Received'].includes(o.status) && <Link href="/inventory/receiving/receipt" className="evs-link" style={{ fontSize: 11 }}>Receive →</Link>}</span></td></tr>); })}
+                {o.status === 'Draft' && <Link href="/inventory/procurement/orders" className="ph-next">Approve PO<ArrowRight size={13} /></Link>}{['Sent to Vendor', 'Partially Received'].includes(o.status) && <Link href={`/inventory/receiving/receipt?po=${o.id}`} className="ph-next">Receive Goods<ArrowRight size={13} /></Link>}</span></td></tr>); })}
         </Table>{p2.pager}
       </>}
       {tab === 'grn' && <>
-        <Table testid="pm-grn" head={['SN', 'Receipt No.', 'GRN No.', 'Date', 'Supplier', 'PO', 'Invoice', 'Accepted / Rejected', 'Value', 'Store', 'Status', 'Action']} empty={!fGr.length && 'No goods received for the pharmacy yet.'}>
+        <Table testid="pm-grn" head={['SN', 'Receipt No.', 'GRN No.', 'Date', 'Supplier', 'PO', 'Invoice', 'Accepted / Rejected', 'Value', 'Received Into', 'Status', 'Pharmacy Stock', 'Action']} empty={!fGr.length && 'No goods received for the pharmacy yet.'}>
           {p3.rows.map((g, i) => <tr key={g.id}><td>{p3.offset + i + 1}</td><td><b>{g.receiptNo}</b></td><td>{g.grnNo || '-'}</td><td>{fmtDate(g.date)}</td><td>{byId(inv.vendors, g.vendorId)?.name}</td><td>{byId(inv.pos, g.poId)?.no}</td><td>{g.invoiceNo || '-'}</td>
             <td>{g.lines.reduce((a: number, l: Rec) => a + (l.acceptedQty || 0), 0)} / {g.lines.reduce((a: number, l: Rec) => a + (l.rejectedQty || 0), 0)}</td><td className="num">{rs(grnValue(g))}</td><td>{byId(inv.warehouses, g.warehouseId)?.name}</td><td><PhPill status={g.status} /></td>
-            <td>{g.status === 'Pending QC' ? <Link href="/inventory/receiving/inspection" className="evs-link" style={{ fontSize: 11 }}>Inspect →</Link> : g.status === 'Inspected' ? <Link href="/inventory/receiving/grn" className="evs-link" style={{ fontSize: 11 }}>Generate GRN →</Link> : g.status === 'GRN Generated' && g.warehouseId !== wh ? <Link href="/pharmacy/stock?tab=transfer" className="evs-link" style={{ fontSize: 11 }}>Transfer →</Link> : '-'}</td></tr>)}
+            <td>{(() => { const ps = grnPharmacyState(inv, ph, g); const mv = ph.grnMoves?.[g.id]; return ps ? <><PhPill status={ps} />{mv && <div className="evs-sub">{mv.qty} unit(s) · {mv.transferNo}</div>}</> : '-'; })()}</td>
+            <td>{g.status === 'Pending QC' ? <Link href={`/inventory/receiving/inspection?grn=${g.id}`} className="ph-next">Quality Check<ArrowRight size={13} /></Link> : g.status === 'Inspected' ? <Link href="/inventory/receiving/grn" className="ph-next">Generate GRN<ArrowRight size={13} /></Link> : grnPharmacyState(inv, ph, g) === 'To Move' ? <PPBtn perm="stock.transfer" small onClick={() => { try { const r = moveGrnToPharmacy(g.id, user); setMsg({ t: ` unit(s) of ${g.grnNo} moved into the Pharmacy Store (transfer ${r.transferNo}). Stock is updated.` }); } catch (e) { setMsg({ t: errText(e), bad: true }); } }} testid={`pm-move-${i}`}><span>Move to Pharmacy</span></PPBtn> : '-'}</td></tr>)}
         </Table>{p3.pager}
       </>}
-      {pr && <PurchaseRequestDialog lines={pr} reason={pr.length ? 'Pharmacy stock at or below the reorder level / short for prescriptions' : ''} onClose={() => setPr(null)} onDone={(p) => { setPr(null); setSel({}); setTab('prs'); setMsg({ t: `Purchase request ${p.no} submitted for procurement review.` }); }} />}
+      {pr && <PurchaseRequestDialog lines={pr} reason={pr.length ? 'Pharmacy stock at or below the reorder level / short for prescriptions' : ''} onClose={() => setPr(null)} onDone={(p) => { setPr(null); setSel({}); if (tab === 'prs') setMsg({ t: `Purchase request ${p.no} submitted for procurement review.` }); else router.push(`/pharmacy/purchase/requests?created=${encodeURIComponent(p.no)}`); }} />}
       {track && <TrackDialog pr={byId(inv.prs, track.id) || track} onClose={() => setTrack(null)} />}
       {prv && <PRView p={byId(inv.prs, prv.id) || prv} onClose={() => setPrv(null)} />}
       {pov && <POView po={byId(inv.pos, pov.id) || pov} onClose={() => setPov(null)} />}
-      <p className="evs-sub" style={{ padding: '0 12px 12px' }}>Procurement review, quotations, PO approval, receipt, quality check and GRN are done by the Procurement and Stores teams in Inventory &amp; Procurement; each step links there. A GRN into the Main Pharmacy Store adds the stock here at once.</p>
+      <p className="evs-sub" style={{ padding: '0 12px 12px' }}>{PURCHASE_NOTES[tab]}</p>
     </PhPage>
   );
 }
@@ -120,7 +173,7 @@ function TrackDialog({ pr, onClose }: { pr: Rec; onClose: () => void }) {
           <tr><td>Purchase Order</td><td>{c.po?.no || '-'}</td><td>{c.po ? <PhPill status={c.po.status} /> : '-'}</td><td>{c.po ? `${byId(inv.vendors, c.po.vendorId)?.name} · ${rs(c.po.total)} · deliver to ${byId(inv.warehouses, c.po.warehouseId)?.name}${c.po.approvedBy ? ` · approved by ${c.po.approvedBy}` : ''}` : '-'}</td></tr>
           {c.grns.map((g) => <tr key={g.id}><td>Receipt / GRN</td><td>{g.receiptNo}{g.grnNo ? ` · ${g.grnNo}` : ''}</td><td><PhPill status={g.status} /></td><td>Invoice {g.invoiceNo || '-'} · accepted {g.lines.reduce((a: number, l: Rec) => a + (l.acceptedQty || 0), 0)}, rejected {g.lines.reduce((a: number, l: Rec) => a + (l.rejectedQty || 0), 0)}</td></tr>)}
         </tbody></table>
-      <Footer left="">{c.next && <Link href={c.next.href} className="ecl-ibtn evs-save" data-testid="pm-trk-next"><span>{c.next.label} →</span></Link>}<Btn color="#6b7480" onClick={onClose}><span>Close</span></Btn></Footer>
+      <Footer left="">{c.next && <Link href={c.next.href} className="ecl-ibtn evs-save" data-testid="pm-trk-next"><span>{c.next.label}</span><ArrowRight size={14} /></Link>}<Btn color="#6b7480" onClick={onClose}><span>Close</span></Btn></Footer>
       {log && <LogDialog title={log.no} log={log.log || []} onClose={() => setLog(null)} />}
     </Dialog>
   );

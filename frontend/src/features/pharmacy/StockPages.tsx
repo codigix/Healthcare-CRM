@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { CheckCircle2, Download, Eye, History, MapPin, Plus, ShieldAlert, ShieldCheck, ShoppingCart, Trash2, Truck, Undo2, XCircle } from 'lucide-react';
 import { useMounted } from '@/features/admin/ui';
 import { useDb } from '@/data/db';
@@ -128,7 +129,9 @@ export function ExpiryManagementPage() {
 // ================================================================ Stock Management
 export function StockManagementPage() {
   const db = useDb(); const inv = useInv(); const ph = usePh(); const mounted = useMounted(); const user = usePhUser(); const can = usePhCan();
-  const [tab, setTab] = useState(() => (typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('tab') || 'summary' : 'summary'));
+  const urlTab = useSearchParams().get('tab') || ''; // read with Next's hook: window.location is not updated yet on an in-app click
+  const [tab, setTab] = useState(urlTab || 'summary');
+  useEffect(() => { if (urlTab) setTab(urlTab); }, [urlTab]);
   const [q, setQ] = useState(''); const [lvl, setLvl] = useState(''); const [cat, setCat] = useState(''); const [sch, setSch] = useState(''); const [msg, setMsg] = useState<Msg>(null);
   const [item, setItem] = useState(''); const [type, setType] = useState(''); const [from, setFrom] = useState(''); const [to, setTo] = useState('');
   const [pr, setPr] = useState<PurchaseLine[] | null>(null); const [tf, setTf] = useState<{ itemId: string } | null>(null); const [recv, setRecv] = useState<Rec | null>(null); const [hist, setHist] = useState<Rec | null>(null);
@@ -162,11 +165,11 @@ export function StockManagementPage() {
         {spg.pager}
       </>}
       {tab === 'ledger' && <>
-        <Bar q="" setQ={() => {}} placeholder="" testid="sml" right={<Btn small onClick={() => downloadCsv('pharmacy-stock-ledger', ['Date', 'Transaction', 'Reference', 'Medicine', 'Batch', 'Expiry', 'In', 'Out', 'Balance', 'Party', 'By'], led.map((l) => [l.date, l.txnType, l.refNo, medName(inv, l.itemId), l.batchNo, l.expiryDate, l.qtyIn, l.qtyOut, l.balance, l.party, l.by]))}><Download size={13} /><span>CSV</span></Btn>}>
+        <div className="evs-bar" style={{ flexWrap: 'wrap', gap: 8 }} data-testid="sml-bar"><span className="flex flex-wrap items-center gap-2">
           <ItemPicker d={inv} value={item} onChange={setItem} onlyIds={Array.from(itemSet)} width={240} testid="sml-item" />{item && <IconBtn title="Clear" color="#c62828" onClick={() => setItem('')}><XCircle size={14} /></IconBtn>}
           <select value={type} onChange={(e) => setType(e.target.value)} data-testid="sml-type"><option value="">All transactions</option>{types.map((t) => <option key={t}>{t}</option>)}</select>
-          <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} title="From" /><input type="date" value={to} onChange={(e) => setTo(e.target.value)} title="To" />
-        </Bar>
+          <label className="inline-flex items-center gap-1 text-xs">From <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} title="From" /></label><label className="inline-flex items-center gap-1 text-xs">To<input type="date" value={to} onChange={(e) => setTo(e.target.value)} title="To" /></label>
+        </span><span className="flex items-center gap-2"><Btn small onClick={() => downloadCsv('pharmacy-stock-ledger', ['Date', 'Transaction', 'Reference', 'Medicine', 'Batch', 'Expiry', 'In', 'Out', 'Balance', 'Party', 'By'], led.map((l) => [l.date, l.txnType, l.refNo, medName(inv, l.itemId), l.batchNo, l.expiryDate, l.qtyIn, l.qtyOut, l.balance, l.party, l.by]))}><Download size={13} /><span>CSV</span></Btn></span></div>
         <Table testid="sml-table" head={['Date', 'Transaction', 'Reference', 'Medicine', 'Batch / Expiry', 'In', 'Out', 'Balance', 'Party', 'By']} empty={!led.length && 'No stock movement for this filter.'}>
           {lpg.rows.map((l) => <tr key={l.id}><td style={{ whiteSpace: 'nowrap' }}>{dateTime(l.at)}</td><td>{l.txnType}</td><td><b>{l.refNo}</b><div className="evs-sub">{l.refType}</div></td><td>{medName(inv, l.itemId)}</td><td>{l.batchNo || '-'}<div className="evs-sub">{fmtDate(l.expiryDate)}</div></td>
             <td style={{ color: '#1d7a43', fontWeight: 700 }}>{l.qtyIn || ''}</td><td style={{ color: '#c62828', fontWeight: 700 }}>{l.qtyOut || ''}</td><td><b>{l.balance}</b></td><td>{l.party || '-'}</td><td>{l.by}<div className="evs-sub">{l.role}</div></td></tr>)}

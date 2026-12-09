@@ -81,7 +81,7 @@ export default function PharmacyDashboard() {
             <tbody>{exp.slice(0, 8).map((b) => <tr key={b.id}><td>{itemOf(inv, b.itemId)?.name}</td><td>{b.batchNo}</td><td>{fmtDate(b.expiryDate)}</td><td>{b.qty}</td><td>{isExpired(b) ? <PhPill status="Expired" /> : <span style={{ color: '#d98a3a', fontWeight: 700 }}>{daysLeft(b)} d</span>}</td></tr>)}
               {!exp.length && <tr><td colSpan={5} className="evs-none">Nothing expires in the next 90 days.</td></tr>}</tbody></table>
         </Section>
-        <Section title={`Purchase Pipeline (${prs.length} open)`} right={<Link href="/pharmacy/purchase?tab=prs" className="evs-link" style={{ fontSize: 12 }}>Purchase management</Link>}>
+        <Section title={`Purchase Pipeline (${prs.length} open)`} right={<Link href="/pharmacy/purchase/requests" className="evs-link" style={{ fontSize: 12 }}>Purchase management</Link>}>
           <table className="evs-table"><thead><tr>{['PR No.', 'Date', 'Estimate', 'Status'].map((h) => <th key={h}>{h}</th>)}</tr></thead>
             <tbody>{prs.slice(-8).reverse().map((p) => <tr key={p.id}><td>{p.no}</td><td>{fmtDate(p.date)}</td><td>{rs(p.estimate)}</td><td><PhPill status={p.status} /></td></tr>)}
               {!prs.length && <tr><td colSpan={4} className="evs-none">No open purchase request.</td></tr>}</tbody></table>

@@ -23,6 +23,8 @@ export type PhDb = Record<PhCollection, PRec[]> & {
   links: Record<string, string>;
   meta: Record<string, Record<string, any>>;
   counters: Record<string, number>;
+  /** GRNs received into another store whose goods were moved into the Pharmacy Store: grnId -> transfer details. */
+  grnMoves: Record<string, { transferNo: string; at: string; by: string; itemIds: string[]; qty: number }>;
 };
 
 export class PhError extends Error {
@@ -30,7 +32,7 @@ export class PhError extends Error {
 }
 
 const STORAGE_KEY = 'medixpro.pharmacy.v1';
-const fresh = (): PhDb => ({ dispenses: [], bills: [], returns: [], cdChecks: [], awaiting: [], audit: [], links: {}, meta: {}, counters: {} });
+const fresh = (): PhDb => ({ dispenses: [], bills: [], returns: [], cdChecks: [], awaiting: [], audit: [], links: {}, meta: {}, counters: {}, grnMoves: {} });
 const SERVER_DB: PhDb = fresh();
 
 let state: PhDb | null = null;

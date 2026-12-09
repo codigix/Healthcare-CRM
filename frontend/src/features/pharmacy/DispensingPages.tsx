@@ -1,9 +1,9 @@
 "use client";
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { useRouter } from 'next/navigation';
-import { AlertTriangle, Eye, FileText, PackageCheck, Pill, Printer, ShoppingCart, XCircle } from 'lucide-react';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { AlertTriangle, Eye, FileText, PackageCheck, Pill, Plus, Printer, ShoppingCart, XCircle } from 'lucide-react';
 import { useMounted } from '@/features/admin/ui';
 import { useDb, type Db, type Row } from '@/data/db';
 import { useInv, byId, daysBetween, today } from '@/data/inventory/store';
@@ -19,7 +19,8 @@ import {
   dateTime, errText, fmtDate, match, rs, usePager, usePhCan, usePhUser, type Msg,
 } from './ui';
 import { PurchaseRequestDialog } from './PurchaseRequestDialog';
-import { printBill, printDispense } from './print';
+import { printBill, printDispense, printPrescription } from './print';
+import { ManualPrescriptionDialog } from './ManualPrescriptionDialog';
 
 const patientOf = (db: Db, id: string) => db.patients.find((p) => p.id === id);
 const ageOf = (dob?: string) => { if (!dob) return ''; const y = Math.floor(daysBetween(String(dob).slice(0, 10), today()) / 365.25); return Number.isFinite(y) ? `${y} y` : ''; };
@@ -49,7 +50,7 @@ function RxBanner({ o }: { o: Row }) {
 export function PrescriptionQueuePage() {
   const db = useDb(); const inv = useInv(); const ph = usePh(); const mounted = useMounted(); const router = useRouter();
   const [tab, setTab] = useState('open'); const [q, setQ] = useState(''); const [avail, setAvail] = useState(''); const [doc, setDoc] = useState(''); const [type, setType] = useState(''); const [from, setFrom] = useState(''); const [to, setTo] = useState('');
-  const [msg, setMsg] = useState<Msg>(null); const [view, setView] = useState<Row | null>(null); const [pr, setPr] = useState<{ lines: PurchaseLine[]; reason: string } | null>(null);
+  const [msg, setMsg] = useState<Msg>(null); const [view, setView] = useState<Row | null>(null); const [pr, setPr] = useState<{ lines: PurchaseLine[]; reason: string } | null>(null); const [adding, setAdding] = useState(false);
   const rows = useMemo(() => db.pharmacyOrders.map((o) => ({ o, av: orderAvailability(db, inv, ph, o), ipd: isIpd(db, o.patientId), waitingStock: ph.awaiting.filter((w) => w.orderId === o.id).length }))
     .sort((a, b) => String(b.o.sentAt || b.o.createdAt).localeCompare(String(a.o.sentAt || a.o.createdAt))), [db, inv, ph]);
   const open = rows.filter((r) => !r.o.closed && r.o.status !== 'Cancelled');
@@ -60,9 +61,9 @@ export function PrescriptionQueuePage() {
   const pg = usePager(list);
   if (!mounted) return <Loading />;
   const doctors = Array.from(new Set(db.pharmacyOrders.map((o) => o.doctorId))).map((id) => ({ id, name: doctorName(db, id) }));
-  const openPdf = (o: Row) => { const rx = db.prescriptions.find((r) => r.id === o.prescriptionId); if (rx?.pdfData) viewPdf(rx.pdfData); else setMsg({ t: 'The prescription PDF is not available.', bad: true }); };
+  const openPdf = (o: Row) => { const rx = db.prescriptions.find((r) => r.id === o.prescriptionId); if (rx?.pdfData) viewPdf(rx.pdfData); else if (rx?.manual) printPrescription(db, rx); else setMsg({ t: 'The prescription PDF is not available.', bad: true }); };
   return (
-    <PhPage title="Prescription Queue" section="Prescriptions" testid="pq" tabs={[['open', `PENDING (${open.length})`], ['done', 'COMPLETED'], ['cancel', 'CANCELLED'], ['all', `ALL (${rows.length})`]]} tab={tab} onTab={setTab}
+    <PhPage title="Prescription Queue" section="Prescriptions" testid="pq" actions={<PPBtn perm="queue.manage" onClick={() => setAdding(true)} testid="pq-add"><Plus size={14} /><span>Add Prescription</span></PPBtn>} tabs={[['open', `PENDING (${open.length})`], ['done', 'COMPLETED'], ['cancel', 'CANCELLED'], ['all', `ALL (${rows.length})`]]} tab={tab} onTab={setTab}
       info={<><Stat label="Waiting" value={open.length} color="#1e9bea" /><Stat label="Ready to dispense" value={open.filter((r) => r.av === 'All Available').length} color="#1d7a43" /><Stat label="Short of stock" value={open.filter((r) => ['Partly Available', 'Not Available'].includes(r.av)).length} color="#c62828" /><Stat label="Awaiting purchase" value={open.filter((r) => r.waitingStock).length} color="#d98a3a" /></>}>
       <Note msg={msg} testid="pq" />
       <Bar q={q} setQ={setQ} placeholder="Rx no., patient, UHID, doctor, medicine" testid="pq">
@@ -73,7 +74,7 @@ export function PrescriptionQueuePage() {
       </Bar>
       <Table testid="pq-table" head={['SN', 'Rx No.', 'Patient', 'Doctor', 'Medicines', 'Availability', 'Status', 'Waiting', 'Action']} empty={!list.length && (db.pharmacyOrders.length ? 'No prescription matches the filter.' : 'No prescription has been sent to the pharmacy yet. Prescriptions appear here when a doctor approves and generates them.')}>
         {pg.rows.map((r, i) => { const p = patientOf(db, r.o.patientId); return (
-          <tr key={r.o.id}><td>{pg.offset + i + 1}</td><td><b>{r.o.rxNo}</b><div className="evs-sub">{dateTime(r.o.sentAt || r.o.createdAt)}</div></td>
+          <tr key={r.o.id}><td>{pg.offset + i + 1}</td><td><b>{r.o.rxNo}</b><div className="evs-sub">{dateTime(r.o.sentAt || r.o.createdAt)}</div>{r.o.manual && <div className="evs-sub" style={{ color: '#5b4fc7', fontWeight: 600 }} title={`Entered in the pharmacy by ${r.o.enteredBy || ''}`}>Entered in pharmacy</div>}</td>
             <td><b>{p ? fullName(p) : '-'}</b><div className="evs-sub">{p?.uhid} · <PhPill status={r.ipd ? 'IPD' : 'OPD'} /></div></td><td>{doctorName(db, r.o.doctorId)}</td>
             <td>{(r.o.lines || []).length} item(s)<div className="evs-sub">{(r.o.lines || []).slice(0, 3).map((l: Row) => l.medicine).join(', ')}{(r.o.lines || []).length > 3 ? ' …' : ''}</div></td>
             <td><PhPill status={r.av} />{r.waitingStock > 0 && <div style={{ marginTop: 2 }}><PhPill status="Awaiting Stock" /></div>}</td><td><PhPill status={r.o.status} /></td><td>{r.o.closed ? '-' : waited(r.o.sentAt || r.o.createdAt)}</td>
@@ -82,6 +83,10 @@ export function PrescriptionQueuePage() {
               {!r.o.closed && r.o.status !== 'Cancelled' && <PPBtn perm="dispense" small color="#1d7a43" onClick={() => router.push(`/pharmacy/dispensing?order=${r.o.id}`)} testid={`pq-dispense-${i}`}><Pill size={12} /><span>Dispense</span></PPBtn>}</span></td></tr>); })}
       </Table>
       {pg.pager}
+      {adding && <ManualPrescriptionDialog onClose={() => setAdding(false)} onDone={({ rx, order }, dispenseNow) => {
+        setAdding(false); setTab('open'); setMsg({ t: `Prescription ${rx.rxNo} added to the queue for ${patientName(db, order.patientId)}.` });
+        if (dispenseNow) router.push(`/pharmacy/dispensing?order=${order.id}`);
+      }} />}
       {view && <QueueView o={db.pharmacyOrders.find((x) => x.id === view.id) || view} onClose={() => setView(null)} onMsg={setMsg} onPr={(lines) => setPr({ lines, reason: `Stock short for prescription ${view.rxNo}` })} />}
       {pr && <PurchaseRequestDialog lines={pr.lines} reason={pr.reason} onClose={() => setPr(null)} onDone={(p) => { setPr(null); setMsg({ t: `Purchase request ${p.no} submitted for procurement review. The prescription is marked "Awaiting Stock" until the goods arrive.` }); }} />}
     </PhPage>
@@ -138,7 +143,10 @@ type Entry = { qty: string; batchId: string };
 export function DispensingPage() {
   const db = useDb(); const inv = useInv(); const ph = usePh(); const mounted = useMounted(); const user = usePhUser();
   const [tab, setTab] = useState('dispense');
-  const [orderId, setOrderId] = useState(() => (typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('order') || '' : ''));
+  // The prescription comes from the address (?order=...), e.g. the Dispense button in the Prescription Queue. It is read with
+  // Next's own hook, not window.location: on a click inside the app the address is not updated yet when this page first renders.
+  const urlOrder = useSearchParams().get('order') || '';
+  const [orderId, setOrderId] = useState(urlOrder);
   const [entries, setEntries] = useState<Record<number, Entry>>({}); const [cd, setCd] = useState<Record<number, CdCheck>>({}); const [counsel, setCounsel] = useState(''); const [allergyOk, setAllergyOk] = useState(false);
   const [msg, setMsg] = useState<Msg>(null); const [done, setDone] = useState<{ bill: PRec; disp: PRec } | null>(null); const [pr, setPr] = useState<PurchaseLine[] | null>(null); const [view, setView] = useState<PRec | null>(null);
   const [hq, setHq] = useState('');
@@ -147,6 +155,11 @@ export function DispensingPage() {
   const avs = useMemo(() => (o ? (o.lines || []).map((l: Row) => lineAvailability(db, inv, ph, l)) : []), [o, db, inv, ph]);
   const hist = useMemo(() => [...ph.dispenses].reverse().filter((d) => match(hq, d.no, d.rxNo, d.billNo, patientName(db, d.patientId), d.by, d.lines.map((l: PRec) => l.medicine).join(' '))), [ph.dispenses, hq, db]);
   const hpg = usePager(hist);
+  // Opening the page with another ?order= (or arriving from the queue) loads that prescription fresh.
+  useEffect(() => {
+    if (!urlOrder || urlOrder === orderId) return;
+    setOrderId(urlOrder); setEntries({}); setCd({}); setCounsel(''); setAllergyOk(false); setDone(null); setMsg(null); setTab('dispense');
+  }, [urlOrder]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!mounted) return <Loading />;
   const choose = (id: string) => { setOrderId(id); setEntries({}); setCd({}); setCounsel(''); setAllergyOk(false); setDone(null); setMsg(null); if (typeof window !== 'undefined') window.history.replaceState(null, '', id ? `/pharmacy/dispensing?order=${id}` : '/pharmacy/dispensing'); };
   const entry = (i: number, av: LineAvail): Entry => entries[i] ?? { qty: av.state === 'Dispensed' || av.state === 'Unavailable' || !av.item ? '' : String(Math.min(av.remaining, av.usableQty) || ''), batchId: '' };

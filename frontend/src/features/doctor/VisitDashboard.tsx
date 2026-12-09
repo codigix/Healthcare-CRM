@@ -6,14 +6,15 @@ import { useRouter } from 'next/navigation';
 import { Eraser, Search } from 'lucide-react';
 import { useAuthStore } from '@/lib/store';
 import { useDb, DbError, type Row } from '@/data/db';
-import { ageOf, careStatus, deptName, doctorsOf, fullName, patientOf, staffName } from '@/data/receptionActions';
+import { ageOf, careStatus, checkIn, deptName, doctorsOf, fullName, patientOf, staffName } from '@/data/receptionActions';
 import { acknowledgeVisit, isNurseUser, encounterForAppointment, isActive, startConsultation } from '@/data/consultation';
 import { todayStr } from '@/data/slots';
 import { useMounted } from '@/features/admin/ui';
 import { myDoctorId } from '@/features/doctor/DoctorAppointments';
 
-type Stage = 'New Patient' | 'Nurse Seen' | 'Doctor Seen' | 'Visit Complete';
-const STAGES: Stage[] = ['New Patient', 'Nurse Seen', 'Doctor Seen', 'Visit Complete'];
+type Stage = 'Booked' | 'New Patient' | 'Nurse Seen' | 'Doctor Seen' | 'Visit Complete';
+// Booked = appointment made, patient not checked in yet; it moves to New Patient once the patient arrives.
+const STAGES: Stage[] = ['Booked', 'New Patient', 'Nurse Seen', 'Doctor Seen', 'Visit Complete'];
 const dmy = (d?: string) => (d ? String(d).slice(0, 10).split('-').reverse().join('/') : '');
 const hm = (iso?: string) => (iso ? new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : '');
 
@@ -23,10 +24,10 @@ export default function VisitDashboard() {
   const isNurse = isNurseUser(user); const mine = isNurse ? '' : myDoctorId(db, user);
   const [by, setBy] = useState('reg'); const [q, setQ] = useState(''); const [doctor, setDoctor] = useState(''); const [ptype, setPtype] = useState('Out Patient'); const [date, setDate] = useState(todayStr()); const [stage, setStage] = useState<Stage | ''>(''); const [err, setErr] = useState('');
 
-  const rows = useMemo(() => db.appointments.filter((a) => a.date === date && !['Cancelled', 'No-show'].includes(a.status) && a.status !== 'Booked' && (mine ? a.doctorId === mine : !doctor || a.doctorId === doctor)).map((a) => {
+  const rows = useMemo(() => db.appointments.filter((a) => a.date === date && !['Cancelled', 'No-show'].includes(a.status) && (mine ? a.doctorId === mine : !doctor || a.doctorId === doctor)).map((a) => {
     const enc = encounterForAppointment(db, a.id); const p = patientOf(db, a.patientId);
     const nurse = db.vitals.some((v) => v.appointmentId === a.id) || !!a.nurseAckAt;
-    const st: Stage = enc && !isActive(enc) ? 'Visit Complete' : a.status === 'Completed' ? 'Visit Complete' : enc || a.status === 'In consultation' ? 'Doctor Seen' : nurse ? 'Nurse Seen' : 'New Patient';
+    const st: Stage = a.status === 'Booked' && !enc ? 'Booked' : enc && !isActive(enc) ? 'Visit Complete' : a.status === 'Completed' ? 'Visit Complete' : enc || a.status === 'In consultation' ? 'Doctor Seen' : nurse ? 'Nurse Seen' : 'New Patient';
     return { a, enc, p, st };
   }).filter((r) => r.p).sort((x, y) => `${y.a.date}${y.a.checkedInAt || y.a.bookedAt || ''}`.localeCompare(`${x.a.date}${x.a.checkedInAt || x.a.bookedAt || ''}`)), [db, date, mine, doctor]);
 
@@ -43,6 +44,8 @@ export default function VisitDashboard() {
     try { if (isNurse) { acknowledgeVisit(r.a.id, user?.name || 'Nurse'); router.push(`/nurse/visit/${r.a.id}`); return; }
       const enc = r.enc || startConsultation(r.a.id); router.push(`/doctor/consultation/workspace/${enc.id}`); } catch (e) { setErr(e instanceof DbError ? e.message : 'The visit could not be opened.'); }
   };
+  // Same check-in as reception: the booked patient joins the OPD queue as a New Patient.
+  const arrived = (id: string) => { setErr(''); try { checkIn(id); } catch (e) { setErr(e instanceof DbError ? e.message : 'Could not check the patient in.'); } };
   const clear = () => { setBy('reg'); setQ(''); setDoctor(''); setPtype('Out Patient'); setStage(''); setDate(todayStr()); setErr(''); };
   const doctorName = mine ? staffName(db, mine) : '';
 
@@ -73,9 +76,9 @@ export default function VisitDashboard() {
                 <td>{i + 1}</td><td className={r.st !== 'Visit Complete' ? 'evd-vno' : ''}>{r.a.visitNo || String(r.a.id).slice(-4).toUpperCase()}</td>
                 <td>{dmy(r.a.date)} {hm(r.a.checkedInAt) || r.a.time}</td><td>{deptName(db, r.a.departmentId).toUpperCase()}</td><td>{String(r.p!.uhid).replace(/^UHID-0*/, '')}</td>
                 <td><Link href={`/front-office/profile/${r.p!.id}`} className="evd-link">{fullName(r.p!)}</Link></td><td>{ageOf(r.p!.dob)}/{String(r.p!.gender || '?')[0]}</td><td>{staffName(db, r.a.doctorId)}</td>
-                <td>{r.st === 'Doctor Seen' ? 'Doctor Seen' : r.st === 'Nurse Seen' ? 'Nurse Seen' : r.st === 'Visit Complete' ? 'Visit Complete' : 'New Patient'}</td>
+                <td>{r.st === 'Booked' ? <span className="evd-booked" style={{ color: '#b26a00', fontWeight: 600 }} data-testid={`vd-booked-${r.a.id}`}>Booked · not arrived</span> : r.st === 'Doctor Seen' ? 'Doctor Seen' : r.st === 'Nurse Seen' ? 'Nurse Seen' : r.st === 'Visit Complete' ? 'Visit Complete' : 'New Patient'}</td>
                 <td>{r.enc?.completedAt ? `${dmy(r.enc.completedAt)} ${hm(r.enc.completedAt)}` : ''}</td><td>{r.a.reason || ''}</td>
-                <td>{isNurse && <span style={{ marginRight: 8 }} data-testid={`ackstate-${r.a.id}`}>{r.a.nurseAckAt ? 'Acknowledged' : 'Unacknowledged'}</span>}{!isNurse && !r.enc && r.st === 'Visit Complete' ? <Link href={`/front-office/profile/${r.p!.id}`} className="evd-ack" data-testid={`ack-${r.a.id}`}>View</Link> : <button type="button" className="evd-ack" onClick={() => open(r)} data-testid={`ack-${r.a.id}`}>{isNurse ? (r.a.nurseAckAt ? 'Open' : 'Acknowledge') : r.enc ? (r.st === 'Visit Complete' ? 'View' : 'Open') : 'Acknowledge'}</button>}</td>
+                <td>{r.st === 'Booked' ? (r.a.date === todayStr() ? <button type="button" className="evd-ack" onClick={() => arrived(r.a.id)} title="The patient is here: check in and move to New Patient" data-testid={`arrive-${r.a.id}`}>Mark Arrived</button> : <span style={{ color: '#6b7480' }}>Appointment</span>) : <>{isNurse && <span style={{ marginRight: 8 }} data-testid={`ackstate-${r.a.id}`}>{r.a.nurseAckAt ? 'Acknowledged' : 'Unacknowledged'}</span>}{!isNurse && !r.enc && r.st === 'Visit Complete' ? <Link href={`/front-office/profile/${r.p!.id}`} className="evd-ack" data-testid={`ack-${r.a.id}`}>View</Link> : <button type="button" className="evd-ack" onClick={() => open(r)} data-testid={`ack-${r.a.id}`}>{isNurse ? (r.a.nurseAckAt ? 'Open' : 'Acknowledge') : r.enc ? (r.st === 'Visit Complete' ? 'View' : 'Open') : 'Acknowledge'}</button>}</>}</td>
               </tr>))}
             {!shown.length && <tr><td colSpan={12} className="evs-none">{mine || doctor ? 'No visit for this day. Reception adds a visit from Registration, Out-Patient Visit.' : 'No visit for this day.'}</td></tr>}
           </tbody>

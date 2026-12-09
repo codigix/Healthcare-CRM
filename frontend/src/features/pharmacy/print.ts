@@ -47,3 +47,17 @@ export function printDispense(db: Db, d: PRec) {
     signs: ['Dispensed by', 'Checked by', 'Received by'],
   });
 }
+
+/** Copy of a prescription entered in the pharmacy (no doctor-signed PDF exists for it). */
+export function printPrescription(db: Db, rx: Record<string, any>) {
+  const p = db.patients.find((x) => x.id === rx.patientId);
+  const age = p?.dob ? `${Math.max(0, new Date().getFullYear() - new Date(p.dob).getFullYear())} y` : '-';
+  printPh({
+    title: 'PRESCRIPTION', no: rx.rxNo, status: 'Entered in the pharmacy',
+    meta: [['Patient', patientName(db, rx.patientId)], ['Age / Gender', `${age} / ${p?.gender || '-'}`], ['Prescription Date', day(rx.writtenOn || rx.issuedAt)], ['Prescribed by', `${doctorName(db, rx.doctorId)}${rx.registrationNo ? ` · Reg. ${rx.registrationNo}` : ''}`], ['Diagnosis', rx.diagnosis || '-'], ['Entered by', rx.enteredBy || '-']],
+    columns: ['#', 'Medicine', 'Dosage', 'Frequency', 'Days', 'Route', 'Qty', 'Instructions'],
+    rows: (rx.items || []).map((m: Record<string, any>, i: number) => [i + 1, `${m.medicine}${m.strength ? ` ${m.strength}` : ''}`, m.dosage, m.frequency, m.duration, m.route, m.quantity, [m.food, m.notes].filter(Boolean).join('. ') || '-']),
+    notes: rx.notes ? `Notes: ${rx.notes}` : '',
+    signs: ['Prescriber', 'Pharmacist'],
+  });
+}

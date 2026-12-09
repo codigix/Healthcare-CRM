@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import { BadgePercent, BedDouble, CheckCircle2, ClipboardCheck, Download, Eye, IndianRupee, Plus, Printer, Send, Undo2 } from 'lucide-react';
 import { useMounted } from '@/features/admin/ui';
 import { useDb, type Db } from '@/data/db';
@@ -26,7 +27,9 @@ const admitted = (db: Db, patientId: string) => db.admissions.some((a) => a.pati
 export function PharmacyBillingPage() {
   const db = useDb(); const ph = usePh(); const mounted = useMounted();
   const [q, setQ] = useState(''); const [st, setSt] = useState(''); const [type, setType] = useState(''); const [from, setFrom] = useState(''); const [to, setTo] = useState(''); const [msg, setMsg] = useState<Msg>(null);
-  const [view, setView] = useState<string>(() => (typeof window !== 'undefined' ? new URLSearchParams(window.location.search).get('bill') || '' : ''));
+  const urlBill = useSearchParams().get('bill') || ''; // read with Next's hook: window.location is not updated yet on an in-app click
+  const [view, setView] = useState<string>(urlBill);
+  useEffect(() => { if (urlBill) setView(urlBill); }, [urlBill]);
   const list = useMemo(() => [...ph.bills].reverse().filter((b) => (!st || b.status === st) && (!type || b.patientType === type) && (!from || b.date >= from) && (!to || b.date <= to)
     && match(q, b.no, b.rxNo, b.dispenseNo, patientName(db, b.patientId), b.lines.map((l: PRec) => l.medicine).join(' '))), [ph.bills, st, type, from, to, q, db]);
   const pg = usePager(list);
