@@ -1,155 +1,75 @@
-import { Banknote, BookOpen, Calendar, CalendarDays, Clock, FileText, LayoutDashboard, Shield, Target, UserCheck, UserPlus, Users } from "lucide-react";
+import { BarChart3, Briefcase, CalendarClock, IndianRupee, LayoutDashboard, Settings2, UserCheck, Users } from "lucide-react";
 import type { NavItem } from "./types";
 
-// Workflow menu: only the sections this department uses, in the order the work flows.
+// Workflow menu of the Human Resources module, in the order the work flows:
+// manpower requirement -> recruitment -> interview -> selection -> registration -> documents -> onboarding -> department assignment
+// -> shift scheduling -> attendance -> leave -> payroll (India statutory) -> performance -> exit.
 export const hrMenu: NavItem[] = [
-    {
-      icon: LayoutDashboard,
-      label: "Dashboard",
-      href: "/dashboard",
-    },
-    {
-      icon: Users,
-      label: "Employee Management",
-      href: "/hr/employees",
-      subItems: [
-        { label: "Employees", href: "/hr/employees/list" },
-        { label: "Employee Profile", href: "/hr/employees/profile" },
-        { label: "Employee Documents", href: "/hr/employees/documents" },
-        { label: "Employee ID Cards", href: "/hr/employees/id-cards" },
-        { label: "Employee Transfer", href: "/hr/employees/transfer" },
-        { label: "Employee Exit", href: "/hr/employees/exit" },
-      ],
-    },
-    {
-      icon: UserPlus,
-      label: "Recruitment",
-      href: "/hr/recruitment",
-      subItems: [
-        { label: "Job Openings", href: "/hr/recruitment/openings" },
-        { label: "Candidates", href: "/hr/recruitment/candidates" },
-        { label: "Interview Schedule", href: "/hr/recruitment/schedule" },
-        { label: "Interview Feedback", href: "/hr/recruitment/feedback" },
-        { label: "Offer Letters", href: "/hr/recruitment/offers" },
-        { label: "Joining Process", href: "/hr/recruitment/joining" },
-      ],
-    },
-    {
-      icon: UserCheck,
-      label: "Onboarding",
-      href: "/hr/onboarding",
-      subItems: [
-        { label: "Employee Onboarding", href: "/hr/onboarding/process" },
-        { label: "Department Allocation", href: "/hr/onboarding/department" },
-        { label: "Role Assignment", href: "/hr/onboarding/role" },
-        { label: "System Access", href: "/hr/onboarding/access" },
-        { label: "Orientation Checklist", href: "/hr/onboarding/orientation" },
-        { label: "Probation Management", href: "/hr/onboarding/probation" },
-      ],
-    },
-    {
-      icon: Clock,
-      label: "Attendance",
-      href: "/hr/attendance",
-      subItems: [
-        { label: "Daily Attendance", href: "/hr/attendance/daily" },
-        { label: "Biometric Attendance", href: "/hr/attendance/biometric" },
-        { label: "Attendance Corrections", href: "/hr/attendance/corrections" },
-        { label: "Attendance Regularization", href: "/hr/attendance/regularization" },
-        { label: "Shift Attendance", href: "/hr/attendance/shift" },
-      ],
-    },
-    {
-      icon: Calendar,
-      label: "Shift Management",
-      href: "/hr/shift",
-      subItems: [
-        { label: "Shift Master", href: "/hr/shift/master" },
-        { label: "Duty Roster", href: "/hr/shift/roster" },
-        { label: "Shift Allocation", href: "/hr/shift/allocation" },
-        { label: "Shift Swap", href: "/hr/shift/swap" },
-        { label: "Overtime Management", href: "/hr/shift/overtime" },
-        { label: "Night Shift", href: "/hr/shift/night" },
-      ],
-    },
-    {
-      icon: CalendarDays,
-      label: "Leave Management",
-      href: "/hr/leave",
-      subItems: [
-        { label: "Leave Requests", href: "/hr/leave/requests" },
-        { label: "Leave Approval", href: "/hr/leave/approval" },
-        { label: "Leave Calendar", href: "/hr/leave/calendar" },
-        { label: "Leave Balance", href: "/hr/leave/balance" },
-        { label: "Holiday Calendar", href: "/hr/leave/holidays" },
-      ],
-    },
-    {
-      icon: Banknote,
-      label: "Payroll",
-      href: "/hr/payroll",
-      subItems: [
-        { label: "Salary Structure", href: "/hr/payroll/structure" },
-        { label: "Payroll Processing", href: "/hr/payroll/processing" },
-        { label: "Salary Slips", href: "/hr/payroll/slips" },
-        { label: "Bonus", href: "/hr/payroll/bonus" },
-        { label: "Incentives", href: "/hr/payroll/incentives" },
-        { label: "Deductions", href: "/hr/payroll/deductions" },
-        { label: "Reimbursements", href: "/hr/payroll/reimbursements" },
-        { label: "Full & Final Settlement", href: "/hr/payroll/fnf" },
-      ],
-    },
-    {
-      icon: Target,
-      label: "Performance Management",
-      href: "/hr/performance",
-      subItems: [
-        { label: "KPI Management", href: "/hr/performance/kpi" },
-        { label: "Performance Review", href: "/hr/performance/review" },
-        { label: "Appraisals", href: "/hr/performance/appraisals" },
-        { label: "Promotions", href: "/hr/performance/promotions" },
-        { label: "Increment History", href: "/hr/performance/increment" },
-      ],
-    },
-    {
-      icon: BookOpen,
-      label: "Training & Development",
-      href: "/hr/training",
-      subItems: [
-        { label: "Training Calendar", href: "/hr/training/calendar" },
-        { label: "Training Programs", href: "/hr/training/programs" },
-        { label: "Certifications", href: "/hr/training/certifications" },
-        { label: "CME Programs", href: "/hr/training/cme" },
-        { label: "Skill Assessment", href: "/hr/training/assessment" },
-      ],
-    },
-    {
-      icon: Shield,
-      label: "Compliance",
-      href: "/hr/compliance",
-      subItems: [
-        { label: "Employee Documents", href: "/hr/compliance/documents" },
-        { label: "License Verification", href: "/hr/compliance/license" },
-        { label: "Medical Registration", href: "/hr/compliance/registration" },
-        { label: "NABH Compliance", href: "/hr/compliance/nabh" },
-        { label: "Vaccination Records", href: "/hr/compliance/vaccination" },
-        { label: "Mandatory Trainings", href: "/hr/compliance/training" },
-      ],
-    },
-    {
-      icon: FileText,
-      label: "Reports",
-      href: "/hr/reports",
-      subItems: [
-        { label: "Employee Report", href: "/hr/reports/employee" },
-        { label: "Attendance Report", href: "/hr/reports/attendance" },
-        { label: "Leave Report", href: "/hr/reports/leave" },
-        { label: "Payroll Report", href: "/hr/reports/payroll" },
-        { label: "Recruitment Report", href: "/hr/reports/recruitment" },
-        { label: "Training Report", href: "/hr/reports/training" },
-        { label: "Performance Report", href: "/hr/reports/performance" },
-        { label: "Compliance Report", href: "/hr/reports/compliance" },
-        { label: "Attrition Report", href: "/hr/reports/attrition" },
-      ],
-    },
+  { icon: LayoutDashboard, label: "Dashboard", href: "/hr/dashboard" },
+  {
+    icon: Settings2, label: "Setup", href: "/hr/setup",
+    subItems: [
+      { label: "Departments", href: "/hr/setup/departments" },
+      { label: "Designations", href: "/hr/setup/designations" },
+      { label: "Shifts", href: "/hr/setup/shifts" },
+      { label: "Leave Types", href: "/hr/setup/leave-types" },
+      { label: "Holidays", href: "/hr/setup/holidays" },
+      { label: "Salary Components", href: "/hr/setup/salary-components" },
+    ],
+  },
+  {
+    icon: Briefcase, label: "Recruitment", href: "/hr/recruitment",
+    subItems: [
+      { label: "1. Manpower Requisition", href: "/hr/recruitment/requisitions" },
+      { label: "2. Candidates", href: "/hr/recruitment/candidates" },
+      { label: "3. Interviews", href: "/hr/recruitment/interviews" },
+      { label: "4. Selection & Offer", href: "/hr/recruitment/selection" },
+    ],
+  },
+  {
+    icon: Users, label: "Employees", href: "/hr/employees",
+    subItems: [
+      { label: "5. Employee Master", href: "/hr/employees" },
+      { label: "6. Document Verification", href: "/hr/employees/documents" },
+      { label: "7. Onboarding", href: "/hr/employees/onboarding" },
+      { label: "8. Department & Designation", href: "/hr/employees/assignment" },
+      { label: "Doctor Credentials", href: "/hr/employees/credentials" },
+    ],
+  },
+  {
+    icon: CalendarClock, label: "Shift, Attendance & Leave", href: "/hr/time",
+    subItems: [
+      { label: "9. Shift Roster", href: "/hr/time/roster" },
+      { label: "10. Attendance", href: "/hr/time/attendance" },
+      { label: "11. Leave Application", href: "/hr/time/leave-apply" },
+      { label: "Leave Approval", href: "/hr/time/leave-approval" },
+      { label: "Leave Balances", href: "/hr/time/leave-balance" },
+    ],
+  },
+  {
+    icon: IndianRupee, label: "Payroll (India)", href: "/hr/payroll",
+    subItems: [
+      { label: "1. Payroll Settings", href: "/hr/payroll/settings" },
+      { label: "2. Salary Structures", href: "/hr/payroll/structures" },
+      { label: "2. Salary Assignment", href: "/hr/payroll/assignment" },
+      { label: "3. Tax Declaration", href: "/hr/payroll/declaration" },
+      { label: "4. Salary Calculation (Run)", href: "/hr/payroll/run" },
+      { label: "5. EPF / VPF", href: "/hr/payroll/epf" },
+      { label: "6. ESI", href: "/hr/payroll/esi" },
+      { label: "7. Professional Tax", href: "/hr/payroll/pt" },
+      { label: "8. Labour Welfare Fund", href: "/hr/payroll/lwf" },
+      { label: "9. Income Tax (TDS)", href: "/hr/payroll/tds" },
+      { label: "10. Salary Slips", href: "/hr/payroll/slips" },
+      { label: "11. Statutory Reports", href: "/hr/payroll/reports" },
+    ],
+  },
+  {
+    icon: UserCheck, label: "Performance & Exit", href: "/hr/people",
+    subItems: [
+      { label: "Performance Review", href: "/hr/people/performance" },
+      { label: "Employee Compliance", href: "/hr/people/compliance" },
+      { label: "Resignation & Exit", href: "/hr/people/exit" },
+    ],
+  },
+  { icon: BarChart3, label: "HR Reports", href: "/hr/reports" },
 ];

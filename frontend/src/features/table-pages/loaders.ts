@@ -5,7 +5,6 @@ export const registryLoaders: Record<string, () => Promise<{ default: TablePageR
   "clinical-services": () => import('./registry/clinical-services'),
   "diagnostics": () => import('./registry/diagnostics'),
   "facilities-support": () => import('./registry/facilities-support'),
-  "human-resources": () => import('./registry/human-resources'),
   "it-system": () => import('./registry/it-system'),
   "medical-records-quality": () => import('./registry/medical-records-quality'),
   "nursing-patient-care": () => import('./registry/nursing-patient-care'),
