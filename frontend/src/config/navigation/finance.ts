@@ -1,151 +1,49 @@
-import { Banknote, Calculator, FileText, Landmark, LayoutDashboard, Percent, Receipt, Shield, Users, Wallet } from "lucide-react";
+import { BarChart3, Calculator, LayoutDashboard, Receipt, Shield, Wallet } from "lucide-react";
 import type { NavItem } from "./types";
 import { ipdClearanceItem } from "./ipd";
 
-// Workflow menu: only the sections this department uses, in the order the work flows.
+// Billing & Financial Management, in the order the work flows:
+// Service / Consultation -> Charge Generation -> Bill Creation -> Advance / Payment -> Discount Approval (if required)
+// -> Final Invoice -> Payment Settlement -> Receipt -> Financial Reports.
+// Roles: Billing Executive, Cashier, Accountant, Finance Manager, Accounts Manager, Finance Controller.
+export const financeSubmodules = {
+  billing: [
+    { label: "OPD Billing", href: "/finance/billing/opd" },
+    { label: "IPD Billing", href: "/finance/billing/ipd" },
+    { label: "Package Management", href: "/finance/packages" },
+  ],
+  payments: [
+    { label: "Advance Payments", href: "/finance/advances" },
+    { label: "Payment Collection", href: "/finance/payments" },
+    { label: "Refund Management", href: "/finance/refunds" },
+    { label: "Discount Approvals", href: "/finance/discounts" },
+  ],
+  insurance: [
+    { label: "Insurance Billing", href: "/finance/insurance" },
+    { label: "TPA Claims", href: "/finance/claims" },
+  ],
+  accounts: [
+    { label: "Receivables & Payables", href: "/finance/receivables-payables" },
+    { label: "Accounting & GST", href: "/finance/accounting" },
+    { label: "Expense Management", href: "/finance/expenses" },
+    { label: "Cash & Bank Management", href: "/finance/cash-bank" },
+  ],
+  reports: [
+    { label: "Financial Reports", href: "/finance/reports" },
+  ],
+};
+
 export const financeMenu: NavItem[] = [
-    {
-      icon: LayoutDashboard,
-      label: "Dashboard",
-      href: "/dashboard",
-    },
-    {
-      icon: Receipt,
-      label: "Patient Billing",
-      href: "/finance/billing",
-      subItems: [
-        { label: "OPD Billing", href: "/finance/billing/opd" },
-        { label: "IPD Billing", href: "/finance/billing/ipd" },
-        { label: "Emergency Billing", href: "/finance/billing/emergency" },
-        { label: "Pharmacy Billing", href: "/finance/billing/pharmacy" },
-        { label: "Laboratory Billing", href: "/finance/billing/laboratory" },
-        { label: "Radiology Billing", href: "/finance/billing/radiology" },
-        { label: "Procedure Billing", href: "/finance/billing/procedure" },
-        { label: "Package Billing", href: "/finance/billing/package" },
-        { label: "Corporate Billing", href: "/finance/billing/corporate" },
-      ],
-    },
-    {
-      icon: Wallet,
-      label: "Cash & Receipts",
-      href: "/finance/cash",
-      subItems: [
-        { label: "Cash Collection", href: "/finance/cash/collection" },
-        { label: "Receipt Entry", href: "/finance/cash/receipt" },
-        { label: "Advance Collection", href: "/finance/cash/advance" },
-        { label: "Refund Management", href: "/finance/cash/refund" },
-        { label: "Deposit Management", href: "/finance/cash/deposit" },
-        { label: "Shift Closing", href: "/finance/cash/shift" },
-        { label: "Cash Book", href: "/finance/cash/book" },
-      ],
-    },
-    {
-      icon: Shield,
-      label: "Insurance & TPA",
-      href: "/finance/insurance",
-      subItems: [
-        { label: "Insurance Verification", href: "/finance/insurance/verification" },
-        { label: "Pre-Authorization", href: "/finance/insurance/preauth" },
-        { label: "Cashless Approval", href: "/finance/insurance/approval" },
-        { label: "Claim Submission", href: "/finance/insurance/submission" },
-        { label: "Claim Tracking", href: "/finance/insurance/tracking" },
-        { label: "Claim Settlement", href: "/finance/insurance/settlement" },
-        { label: "Claim Rejection", href: "/finance/insurance/rejection" },
-        { label: "TPA Management", href: "/finance/insurance/tpa" },
-      ],
-    },
-    {
-      icon: Banknote,
-      label: "Accounts Receivable (AR)",
-      href: "/finance/ar",
-      subItems: [
-        { label: "Patient Receivables", href: "/finance/ar/patient" },
-        { label: "Insurance Receivables", href: "/finance/ar/insurance" },
-        { label: "Corporate Receivables", href: "/finance/ar/corporate" },
-        { label: "Aging Analysis", href: "/finance/ar/aging" },
-        { label: "Collection Follow-up", href: "/finance/ar/collection" },
-      ],
-    },
-    {
-      icon: Calculator,
-      label: "Accounts Payable (AP)",
-      href: "/finance/ap",
-      subItems: [
-        { label: "Vendor Bills", href: "/finance/ap/bills" },
-        { label: "Purchase Invoices", href: "/finance/ap/invoices" },
-        { label: "Payment Approval", href: "/finance/ap/approval" },
-        { label: "Vendor Payments", href: "/finance/ap/payments" },
-        { label: "Outstanding Payables", href: "/finance/ap/outstanding" },
-      ],
-    },
-    {
-      icon: FileText,
-      label: "Accounting",
-      href: "/finance/accounting",
-      subItems: [
-        { label: "Journal Entries", href: "/finance/accounting/journal" },
-        { label: "General Ledger", href: "/finance/accounting/ledger" },
-        { label: "Chart of Accounts", href: "/finance/accounting/coa" },
-        { label: "Cost Centers", href: "/finance/accounting/cost-centers" },
-        { label: "Trial Balance", href: "/finance/accounting/trial-balance" },
-        { label: "Opening Balances", href: "/finance/accounting/opening" },
-      ],
-    },
-    {
-      icon: Landmark,
-      label: "Banking",
-      href: "/finance/banking",
-      subItems: [
-        { label: "Bank Accounts", href: "/finance/banking/accounts" },
-        { label: "Bank Deposits", href: "/finance/banking/deposits" },
-        { label: "Bank Payments", href: "/finance/banking/payments" },
-        { label: "Bank Transfers", href: "/finance/banking/transfers" },
-        { label: "Bank Reconciliation", href: "/finance/banking/reconciliation" },
-      ],
-    },
-    {
-      icon: Percent,
-      label: "Taxation",
-      href: "/finance/taxation",
-      subItems: [
-        { label: "GST", href: "/finance/taxation/gst" },
-        { label: "TDS", href: "/finance/taxation/tds" },
-        { label: "Tax Invoices", href: "/finance/taxation/invoices" },
-        { label: "Credit Notes", href: "/finance/taxation/credit" },
-        { label: "Debit Notes", href: "/finance/taxation/debit" },
-        { label: "Tax Reports", href: "/finance/taxation/reports" },
-      ],
-    },
-    {
-      icon: Users,
-      label: "Payroll Finance",
-      href: "/finance/payroll",
-      subItems: [
-        { label: "Salary Posting", href: "/finance/payroll/salary" },
-        { label: "Payroll Journal", href: "/finance/payroll/journal" },
-        { label: "Statutory Deductions", href: "/finance/payroll/deductions" },
-        { label: "PF / ESI Posting", href: "/finance/payroll/pf-esi" },
-      ],
-    },
-    {
-      icon: FileText,
-      label: "Financial Reports",
-      href: "/finance/reports",
-      subItems: [
-        { label: "Daily Collection", href: "/finance/reports/collection" },
-        { label: "Revenue Report", href: "/finance/reports/revenue" },
-        { label: "Income Statement (P&L)", href: "/finance/reports/pl" },
-        { label: "Balance Sheet", href: "/finance/reports/balance-sheet" },
-        { label: "Cash Flow", href: "/finance/reports/cash-flow" },
-        { label: "Trial Balance", href: "/finance/reports/trial-balance" },
-        { label: "General Ledger Report", href: "/finance/reports/gl" },
-        { label: "GST Report", href: "/finance/reports/gst" },
-        { label: "Insurance Report", href: "/finance/reports/insurance" },
-        { label: "Government Scheme Report", href: "/finance/reports/scheme" },
-        { label: "Outstanding Report", href: "/finance/reports/outstanding" },
-        { label: "Refund Report", href: "/finance/reports/refund" },
-        { label: "Department Revenue Report", href: "/finance/reports/department" },
-      ],
-    },
+  { icon: LayoutDashboard, label: "Dashboard", href: "/dashboard" },
+  { icon: Receipt, label: "Patient Billing", href: "/finance/billing/opd", subItems: financeSubmodules.billing },
+  { icon: Wallet, label: "Payments & Collections", href: "/finance/payments", subItems: financeSubmodules.payments },
+  { icon: Shield, label: "Insurance & Claims", href: "/finance/insurance", subItems: financeSubmodules.insurance },
+  { icon: Calculator, label: "Accounts & Compliance", href: "/finance/receivables-payables", subItems: financeSubmodules.accounts },
+  { icon: BarChart3, label: "Reports", href: "/finance/reports", subItems: financeSubmodules.reports },
   ipdClearanceItem,
+];
+
+/** One flat list of every Finance page, for menus that show the module as a single entry. */
+export const financeAllPages = [
+  ...financeSubmodules.billing, ...financeSubmodules.payments, ...financeSubmodules.insurance, ...financeSubmodules.accounts, ...financeSubmodules.reports,
 ];
