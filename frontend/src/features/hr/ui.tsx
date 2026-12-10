@@ -1,5 +1,6 @@
 "use client";
 
+import { SearchSelect } from '@/features/reception/parts';
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { useAuthStore } from '@/lib/store';
@@ -25,10 +26,9 @@ export function useAct() {
   return { msg, setMsg, act };
 }
 
-/** The 14 steps of the HR workflow, shown at the top of every workflow page. */
+/** The 9 steps of the HR workflow, shown at the top of every workflow page. */
 export const STEPS: [string, string][] = [
-  ['Manpower Requirement', '/hr/recruitment/requisitions'], ['Recruitment', '/hr/recruitment/candidates'], ['Interview', '/hr/recruitment/interviews'], ['Selection', '/hr/recruitment/selection'],
-  ['Employee Registration', '/hr/employees'], ['Document Verification', '/hr/employees/documents'], ['Onboarding', '/hr/employees/onboarding'], ['Department Assignment', '/hr/employees/assignment'],
+  ['Employee Registration', '/hr/employees'], ['Document Verification', '/hr/employees/documents'], ['Department Assignment', '/hr/employees/assignment'],
   ['Shift Scheduling', '/hr/time/roster'], ['Attendance', '/hr/time/attendance'], ['Leave', '/hr/time/leave-apply'], ['Payroll', '/hr/payroll/run'], ['Performance Review', '/hr/people/performance'], ['Exit Management', '/hr/people/exit'],
 ];
 function Stepper({ step }: { step: number }) {
@@ -79,7 +79,7 @@ const PILL: Record<string, [string, string, string]> = {
   red: ['#b3261e', '#fdeceb', '#f3b8b4'], grey: ['#5d6673', '#f1f3f6', '#d5dbe3'], purple: ['#5b4fc7', '#f0eefc', '#cfc9f2'],
 };
 const TONE: Record<string, string> = {
-  Active: 'green', Approved: 'green', Verified: 'green', Paid: 'green', Accepted: 'green', Selected: 'green', Completed: 'green', Passed: 'green', Joined: 'green', Cleared: 'green', Valid: 'green', Locked: 'green', Present: 'green', Leave: 'blue',
+  Active: 'green', Approved: 'green', Verified: 'green', Paid: 'green', Accepted: 'green', Selected: 'green', Completed: 'green', Passed: 'green', Joined: 'green', Cleared: 'green', Valid: 'green', Locked: 'green', Published: 'green', Present: 'green', Leave: 'blue',
   Draft: 'grey', Inactive: 'grey', Cancelled: 'grey', Closed: 'grey', Withdrawn: 'grey', Superseded: 'grey', Open: 'blue', 'Weekly Off': 'grey', Holiday: 'purple', 'Not employed': 'grey', Onboarding: 'blue',
   Submitted: 'blue', Applied: 'blue', Shortlisted: 'blue', Interview: 'blue', Scheduled: 'blue', Offered: 'blue', Sent: 'blue', Calculated: 'blue', 'In Progress': 'blue', 'Notice Period': 'amber', 'On Notice': 'amber', 'Pending Self': 'amber', 'Pending Manager': 'blue',
   'Pending Approval': 'amber', Pending: 'amber', 'On Hold': 'amber', 'Half Day': 'amber', LWP: 'amber', Late: 'amber', 'Due soon': 'amber', 'Expiring soon': 'amber', Unmarked: 'amber',
@@ -125,7 +125,7 @@ export function Bar({ q, setQ, placeholder, children, right, testid }: { q: stri
     </div>
   );
 }
-export type FF = { key: string; label: string; type?: 'text' | 'number' | 'date' | 'time' | 'select' | 'textarea' | 'check' | 'multi'; req?: boolean; options?: { v: string; l: string }[]; hint?: React.ReactNode; wide?: boolean; placeholder?: string; step?: string; disabled?: boolean; show?: (v: Record<string, any>) => boolean; upper?: boolean; dependsOn?: string; optionsFor?: (v: Record<string, any>) => { v: string; l: string }[] };
+export type FF = { key: string; label: string; type?: 'text' | 'number' | 'date' | 'time' | 'select' | 'textarea' | 'check' | 'multi' | 'file' | 'search'; req?: boolean; options?: { v: string; l: string }[]; hint?: React.ReactNode; wide?: boolean; placeholder?: string; step?: string; disabled?: boolean; show?: (v: Record<string, any>) => boolean; upper?: boolean; dependsOn?: string; optionsFor?: (v: Record<string, any>) => { v: string; l: string }[] };
 /** A form in a dialog. `validate` returns errors per field (shown in red once Save was tried); `onSubmit` may throw a message. */
 export function FormDialog({ title, intro, fields, initial, confirm = 'Save', perm, onClose, onSubmit, validate, testid = 'hr-form', width = 760, cols = 2, extra }: {
   title: string; intro?: React.ReactNode; fields: FF[]; initial: Record<string, any>; confirm?: string; perm?: Perm; onClose: () => void; onSubmit: (v: Record<string, any>) => void;
@@ -151,6 +151,8 @@ export function FormDialog({ title, intro, fields, initial, confirm = 'Save', pe
               : f.type === 'textarea' ? <textarea rows={3} value={v[f.key] ?? ''} placeholder={f.placeholder} disabled={f.disabled} onChange={(e) => set({ [f.key]: e.target.value })} data-testid={`${testid}-${f.key}`} />
                 : f.type === 'select' ? <select value={v[f.key] ?? ''} disabled={f.disabled || (!!f.dependsOn && !v[f.dependsOn])} onChange={(e) => set({ [f.key]: e.target.value })} data-testid={`${testid}-${f.key}`}><option value="">{f.dependsOn && !v[f.dependsOn] ? 'Choose the department first' : 'Select'}</option>{(f.optionsFor ? f.optionsFor(v) : f.options || []).map((o) => <option key={o.v} value={o.v}>{o.l}</option>)}</select>
                   : f.type === 'multi' ? <div style={{ maxHeight: 120, overflow: 'auto', border: '1px solid #b9c4d1', padding: 4, background: '#fff' }}>{(f.options || []).map((o) => <label key={o.v} style={{ display: 'block', fontSize: 12 }}><input type="checkbox" checked={(v[f.key] || []).includes(o.v)} onChange={(e) => set({ [f.key]: e.target.checked ? [...(v[f.key] || []), o.v] : (v[f.key] || []).filter((x: string) => x !== o.v) })} data-testid={`${testid}-${f.key}-${o.v}`} /> {o.l}</label>)}</div>
+                    : f.type === 'search' ? <SearchSelect value={v[f.key] ?? ''} onChange={(val: string) => set({ [f.key]: val })} placeholder={f.placeholder || 'Type to search'} testId={`${testid}-${f.key}`} options={(f.optionsFor ? f.optionsFor(v) : f.options || []).map((o) => ({ value: o.v, label: o.l }))} />
+                    : f.type === 'file' ? <div><input type="file" accept=".pdf,.jpg,.jpeg,.png,application/pdf,image/jpeg,image/png" onChange={(e) => set({ [f.key]: e.target.files?.[0]?.name || '' })} data-testid={`${testid}-${f.key}`} />{v[f.key] && <div style={{ fontSize: 11.5, marginTop: 3 }}>Selected: <b>{v[f.key]}</b></div>}</div>
                     : <input type={f.type || 'text'} step={f.step} value={v[f.key] ?? ''} placeholder={f.placeholder} disabled={f.disabled} onChange={(e) => set({ [f.key]: f.upper ? e.target.value.toUpperCase() : e.target.value })} data-testid={`${testid}-${f.key}`} />}
           </Fld>
         ))}

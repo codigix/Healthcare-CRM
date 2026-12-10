@@ -1,8 +1,8 @@
-import { BarChart3, Briefcase, CalendarClock, IndianRupee, LayoutDashboard, Settings2, UserCheck, Users } from "lucide-react";
+import { BarChart3, CalendarClock, IndianRupee, LayoutDashboard, Settings2, UserCheck, Users } from "lucide-react";
 import type { NavItem } from "./types";
 
 // Workflow menu of the Human Resources module, in the order the work flows:
-// manpower requirement -> recruitment -> interview -> selection -> registration -> documents -> onboarding -> department assignment
+// registration -> documents -> department assignment
 // -> shift scheduling -> attendance -> leave -> payroll (India statutory) -> performance -> exit.
 export const hrMenu: NavItem[] = [
   { icon: LayoutDashboard, label: "Dashboard", href: "/hr/dashboard" },
@@ -18,30 +18,20 @@ export const hrMenu: NavItem[] = [
     ],
   },
   {
-    icon: Briefcase, label: "Recruitment", href: "/hr/recruitment",
-    subItems: [
-      { label: "1. Manpower Requisition", href: "/hr/recruitment/requisitions" },
-      { label: "2. Candidates", href: "/hr/recruitment/candidates" },
-      { label: "3. Interviews", href: "/hr/recruitment/interviews" },
-      { label: "4. Selection & Offer", href: "/hr/recruitment/selection" },
-    ],
-  },
-  {
     icon: Users, label: "Employees", href: "/hr/employees",
     subItems: [
-      { label: "5. Employee Master", href: "/hr/employees" },
-      { label: "6. Document Verification", href: "/hr/employees/documents" },
-      { label: "7. Onboarding", href: "/hr/employees/onboarding" },
-      { label: "8. Department & Designation", href: "/hr/employees/assignment" },
+      { label: "1. Employee Registration", href: "/hr/employees" },
+      { label: "2. Document Verification", href: "/hr/employees/documents" },
+      { label: "3. Department & Designation", href: "/hr/employees/assignment" },
       { label: "Doctor Credentials", href: "/hr/employees/credentials" },
     ],
   },
   {
     icon: CalendarClock, label: "Shift, Attendance & Leave", href: "/hr/time",
     subItems: [
-      { label: "9. Shift Roster", href: "/hr/time/roster" },
-      { label: "10. Attendance", href: "/hr/time/attendance" },
-      { label: "11. Leave Application", href: "/hr/time/leave-apply" },
+      { label: "4. Shift Roster", href: "/hr/time/roster" },
+      { label: "5. Attendance", href: "/hr/time/attendance" },
+      { label: "6. Leave Application", href: "/hr/time/leave-apply" },
       { label: "Leave Approval", href: "/hr/time/leave-approval" },
       { label: "Leave Balances", href: "/hr/time/leave-balance" },
     ],

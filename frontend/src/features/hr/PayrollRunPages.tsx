@@ -3,9 +3,9 @@
 import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useMounted } from '@/features/admin/ui';
-import { type HrDb, type Rec, byId, empLabel, fullName, monthOf, today, useHr } from '@/data/hr/store';
-import { activeInMonth, lockOf } from '@/data/hr/time';
-import { REPORTS, RUN_FLOW, adjustLine, approveRun, calculateRun, cancelRun, createRun, fmtMonth, payRun, payslipFor, sendBack, verifyRun } from '@/data/hr/payroll';
+import { type HrDb, type Rec, byId, empLabel, fullName, monthOf, nameOf, today, useHr } from '@/data/hr/store';
+import { activeInMonth, lockOf, monthSummary } from '@/data/hr/time';
+import { REPORTS, RUN_FLOW, adjustLine, approveRun, assignmentFor, calculateRun, cancelRun, createRun, fmtMonth, payRun, payslipFor, sendBack, verifyRun } from '@/data/hr/payroll';
 import { ActionDialog, Bar, Btn, Cell, Dialog, FormDialog, HrPage, InfoBox, LogBtn, LogDialog, Note, PBtn, PrintBtn, Section, Stat, StatusPill, Table, downloadCsv, fmtDate, inr, printDoc, useAct, useHrUser } from './ui';
 
 const Loading = () => <div className="evs"><p className="evs-hint">Loading...</p></div>;
@@ -44,10 +44,12 @@ export function PayrollRunPage() {
   const [month, setMonth] = useState(''); const [dlg, setDlg] = useState<{ kind: string } | null>(null); const [adj, setAdj] = useState<Rec | null>(null); const [slip, setSlip] = useState<Rec | null>(null); const [log, setLog] = useState(false); const [q, setQ] = useState('');
   if (!mounted) return <Loading />;
   const ym = month || lastActive(d); const run = liveRun(d, ym); const locked = lockOf(d, ym); const months = monthChoices(d);
-  const lines = (run?.lines || []).filter((l: Rec) => !q || `${l.code} ${l.name}`.toLowerCase().includes(q.toLowerCase())); const t = run?.totals;
+  const qq = q.trim().toLowerCase(); const deptOf = (empId: string) => nameOf(d.departments, byId(d.employees, empId)?.departmentId);
+  const lines = (run?.lines || []).filter((l: Rec) => !qq || `${l.code} ${l.name} ${deptOf(l.employeeId)}`.toLowerCase().includes(qq)); const t = run?.totals;
+  const preview = run && !run.lines.length ? activeInMonth(d, ym).filter((e) => !qq || `${e.code} ${fullName(e)} ${nameOf(d.departments, e.departmentId)} ${nameOf(d.designations, e.designationId)}`.toLowerCase().includes(qq)).sort((a, b) => a.code.localeCompare(b.code)).map((e) => ({ e, s: monthSummary(d, e, ym), a: assignmentFor(d, e.id, ym) })) : [];
   const idx = run ? RUN_FLOW.indexOf(run.status) : -1; const nxt: Record<string, [string, string]> = { Draft: ['payroll.run', 'Calculate salary'], Calculated: ['payroll.verify', 'Verify'], Verified: ['payroll.approve', 'Approve'], Approved: ['payroll.pay', 'Mark as paid'] };
   return (
-    <HrPage title="Salary Calculation & Payroll Run" section="4. Payroll" step={12} testid="hr-run" info={<Stat label="Step" value="4 of 11" color="#0d3b6e" />}>
+    <HrPage title="Salary Calculation & Payroll Run" section="4. Payroll" step={7} testid="hr-run" info={<Stat label="Step" value="4 of 11" color="#0d3b6e" />}>
       <Note msg={msg} testid="hr-run" />
       <Bar q={q} setQ={setQ} placeholder="Search employee in this payroll" testid="hr-run" right={!run && <PBtn perm="payroll.run" onClick={() => act(() => createRun(ym, user), (r) => `Payroll ${r.no} created. Calculate the salary next.`)} disabled={!locked} title={!locked ? 'Lock the attendance of this month first' : undefined} testid="hr-run-new"><span>Create payroll for {fmtMonth(ym)}</span></PBtn>}>
         <label className="evs-sub">Payroll month <select value={ym} onChange={(e) => setMonth(e.target.value)} data-testid="hr-run-month">{months.map((m) => <option key={m} value={m}>{fmtMonth(m)}</option>)}</select></label>
@@ -73,7 +75,12 @@ export function PayrollRunPage() {
               <td style={{ whiteSpace: 'nowrap' }}><Btn small color="#0d59a0" onClick={() => setSlip(l)} testid={`hr-run-slip-${l.code}`}><span>Slip</span></Btn>{['Draft', 'Calculated'].includes(run.status) && <> <PBtn small perm="payroll.run" color="#3d4a5c" onClick={() => setAdj(l)}><span>Adjust</span></PBtn></>}</td></tr>)}
         </Table>}
       </>}
-      {run && !run.lines.length && run.status === 'Draft' && <p className="evs-none">Not calculated yet. Press "Calculate salary".</p>}
+      {run && !run.lines.length && run.status === 'Draft' && <>
+        <p className="evs-note" style={{ margin: '10px 14px 0' }}>Not calculated yet. Press <b>Calculate salary</b>. Employees who will be included are listed below with their attendance for the month.</p>
+        <Table testid="hr-run-preview" head={['Employee', 'Department', 'Monthly gross', 'Present', 'Leave', 'LOP days', 'Paid days (so far)', 'Check']} empty={!preview.length && 'No employee matches your search.'}>
+          {preview.map(({ e, s, a }) => <tr key={e.id}><td><b>{e.code}</b> {fullName(e)}{sub(nameOf(d.designations, e.designationId))}</td><td>{nameOf(d.departments, e.departmentId)}</td><td>{a ? inr(a.monthlyGross) : '-'}</td><td>{s.present + s.half}</td><td>{s.leave + s.lwp}</td><td>{s.lopDays || 0}</td><td><b>{Math.min(s.monthDays, s.paidDays)}</b> / {s.monthDays}</td>
+            <td>{!a ? <span style={{ color: '#c62828' }}>No salary assigned</span> : s.unmarked ? <span style={{ color: '#c62828' }}>{s.unmarked} day(s) unmarked</span> : <span style={{ color: '#1d7a43' }}>Ready</span>}</td></tr>)}
+        </Table></>}
       {dlg && run && (() => {
         const k = dlg.kind; const title = { Draft: 'Calculate', Calculated: 'Verify payroll', Verified: 'Approve payroll', Approved: 'Mark payroll as paid', back: 'Send back for correction', cancel: 'Cancel payroll' }[k] || '';
         if (k === 'Approved') return <FormDialog title={`${title} · ${run.no}`} testid="hr-run-pay" perm="payroll.pay" confirm="Mark as paid" width={560} cols={1} onClose={() => setDlg(null)} initial={{ date: today(), reference: '' }} intro={<span className="evs-sub">Net pay {inr(run.totals.net)} to {run.totals.employees} employees. Use the Bank Mandate report for the transfer file.</span>}

@@ -230,7 +230,7 @@ export function payslipFor(d: HrDb, empId: string, ym: string, adj: Adjust = {},
     const m = addMonths(`${startYear}-04`, i);
     const prev = d.runs.find((r) => r.month === m && r.id !== excludeRunId && ['Approved', 'Paid'].includes(r.status));
     const line = prev?.lines.find((l: Rec) => l.employeeId === empId && !l.skipped);
-    if (line) { ytdGross += line.grossEarned; ytdTds += line.tds; }
+    if (line) { ytdGross += line.grossEarned; ytdTds += Number(line.tax?.tds) || 0; }
     else if (emp.doj && emp.doj <= `${m}-31`) { const pa = assignmentFor(d, empId, m) || a; ytdGross += pa.monthlyGross; } // month before payroll started in the system: assume full gross
   }
   const basicFull = full.find((x) => x.code === 'BASIC')?.amount || 0; const hraFull = full.find((x) => x.code === 'HRA')?.amount || 0;

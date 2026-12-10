@@ -10,7 +10,7 @@ import seed from './seed.json';
 export type Rec = { id?: any; [key: string]: any };
 export const MASTER_COLLECTIONS = ['departments', 'designations', 'shifts', 'leaveTypes', 'holidays', 'salaryComponents', 'salaryStructures'] as const;
 export const DOC_COLLECTIONS = [
-  'requisitions', 'candidates', 'interviews', 'employees', 'documents', 'credentials', 'onboarding', 'assignments', 'rosters', 'attendance', 'locks',
+  'requisitions', 'candidates', 'interviews', 'employees', 'documents', 'credentials', 'onboarding', 'assignments', 'rosters', 'weekRosters', 'attendance', 'locks',
   'leaves', 'declarations', 'payAssign', 'runs', 'cycles', 'reviews', 'compliance', 'exits', 'history',
 ] as const;
 export type HrCollection = (typeof MASTER_COLLECTIONS)[number] | (typeof DOC_COLLECTIONS)[number];
@@ -19,7 +19,9 @@ export type HrDb = Record<HrCollection, Rec[]> & { counters: Record<string, numb
 export class HrError extends Error { constructor(message: string) { super(message); this.name = 'HrError'; } }
 
 const STORAGE_KEY = 'medixpro.hr.v1';
-const fresh = (): HrDb => JSON.parse(JSON.stringify(seed)) as HrDb;
+/** Recruitment and onboarding are no longer part of the workflow: an employee is Active as soon as registered. */
+const retire = (db: any) => { db.weekRosters ||= []; for (const e of db.employees || []) if (e.status === 'Onboarding') e.status = 'Active'; return db as HrDb; };
+const fresh = (): HrDb => retire(JSON.parse(JSON.stringify(seed)));
 const SERVER_DB: HrDb = fresh();
 let state: HrDb | null = null;
 const listeners = new Set<() => void>();
@@ -29,14 +31,29 @@ function persist() {
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
   catch { throw new HrError('The browser storage is full, so this change could not be saved.'); }
 }
+/** Adds the starter employee Aarav Deshmukh (joined 05-11-2026, with his salary, documents and November attendance) to already saved data, without touching anything else. */
+function addDemoEmployee(out: any, s: HrDb) {
+  // his salary is left for you to assign by hand: take back the one an earlier version added automatically
+  out.payAssign = (out.payAssign || []).filter((p: Rec) => !String(p.id).startsWith('pas_aarav_'));
+  const src: Rec | undefined = s.employees.find((e: Rec) => e.firstName === 'Aarav' && e.lastName === 'Deshmukh');
+  if (!src || out.employees.some((e: Rec) => e.firstName === 'Aarav' && e.lastName === 'Deshmukh')) return;
+  const id = 'emp_aarav'; const own = (r: Rec) => r.employeeId === src.id;
+  const clone = (rows: Rec[], tag: string) => rows.filter(own).map((r, i) => ({ ...JSON.parse(JSON.stringify(r)), id: `${tag}_aarav_${i + 1}`, employeeId: id }));
+  out.employees = [...out.employees, { ...JSON.parse(JSON.stringify(src)), id, code: nextCode(out.employees, 'code', 'EMP') }];
+  out.documents = [...(out.documents || []), ...clone(s.documents, 'doc')];
+  out.assignments = [...(out.assignments || []), ...clone(s.assignments, 'asg')];
+  const have = new Set((out.attendance || []).filter((a: Rec) => a.employeeId === id).map((a: Rec) => a.date));
+  out.attendance = [...(out.attendance || []), ...clone(s.attendance, 'att').filter((a: Rec) => !have.has(a.date))];
+}
 /** Data saved by an older version: keep every saved record, add starter masters it does not have yet, and new collections. */
 function upgrade(saved: any): HrDb {
   const s = fresh(); const out: any = { ...s, ...saved };
   for (const c of MASTER_COLLECTIONS) { const have = new Set((saved[c] || []).map((r: Rec) => r.id)); out[c] = [...(saved[c] || []), ...s[c].filter((r) => !have.has(r.id))]; }
-  for (const c of DOC_COLLECTIONS) if (!Array.isArray(saved[c])) out[c] = s[c];
+  for (const c of DOC_COLLECTIONS) if (!Array.isArray(saved[c])) out[c] = s[c] || [];
   if (!saved.counters) out.counters = s.counters;
   out.settings = { ...s.settings, ...(saved.settings || {}) };
-  return out as HrDb;
+  addDemoEmployee(out, s);
+  return retire(out);
 }
 function load(): HrDb {
   if (state) return state;

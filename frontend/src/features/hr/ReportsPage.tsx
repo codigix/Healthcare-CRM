@@ -12,7 +12,7 @@ export function HrReportsPage() {
   const d = useHr(); const mounted = useMounted(); const [tab, setTab] = useState('headcount'); const [ym, setYm] = useState('');
   if (!mounted) return <div className="evs"><p className="evs-hint">Loading...</p></div>;
   const months = Array.from(new Set([...d.locks.map((l) => l.month), ...d.runs.map((r) => r.month), monthOf(today())])).sort().reverse(); const m = ym || months[0]; const fy = fyOf();
-  const live = d.employees.filter((e) => ['Active', 'On Notice', 'Onboarding'].includes(e.status));
+  const live = d.employees.filter((e) => ['Active', 'On Notice'].includes(e.status));
   const build = (): R => {
     if (tab === 'headcount') return { head: ['Department', 'Doctors', 'Clinical', 'Non-clinical', 'Men', 'Women', 'Total'], rows: d.departments.map((x) => { const es = live.filter((e) => e.departmentId === x.id); return [x.name, es.filter((e) => e.type === 'Doctor').length, es.filter((e) => e.type === 'Clinical').length, es.filter((e) => e.type === 'Non-Clinical').length, es.filter((e) => e.gender === 'Male').length, es.filter((e) => e.gender === 'Female').length, es.length]; }).filter((r) => r[6]) };
     if (tab === 'attrition') { const left = d.exits.filter((x) => x.status === 'Completed' && fyOf(x.lastWorkingDay) === fy); const joined = d.employees.filter((e) => fyOf(e.doj) === fy); const avg = Math.max(1, live.length + left.length / 2);

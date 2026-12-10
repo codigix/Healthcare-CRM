@@ -1,12 +1,11 @@
-/** Employee master, document verification, doctor credentials, department & designation assignment and onboarding. */
+/** Employee master, document verification, doctor credentials and department & designation assignment. */
 import { type Actor, type HrDb, type Rec, HrError, actorName, addDays, audit, blank, byId, commit, fullName, logTo, nextCode, norm, nowIso, today, uid } from './store';
 
-export const EMP_STATUS = ['Onboarding', 'Active', 'On Notice', 'Relieved', 'Terminated'];
+export const EMP_STATUS = ['Active', 'On Notice', 'Relieved', 'Terminated'];
 export const EMP_TYPES = ['Doctor', 'Clinical', 'Non-Clinical'];
 export const EMPLOYMENT = ['Permanent', 'Contract', 'Consultant', 'Probation', 'Part-time'];
 export const BLOOD = ['A+', 'A-', 'B+', 'B-', 'O+', 'O-', 'AB+', 'AB-'];
 export const COMMON_DOCS = ['Aadhaar Card', 'PAN Card', 'Educational Certificates', 'Experience Letters', 'Photograph', 'Bank Proof'];
-export const ONBOARD_ITEMS = ['Employee ID card issued', 'ERP / email login created', 'Uniform and locker issued', 'Induction and orientation completed', 'Department introduction done', 'Bank and payroll details received', 'Policies acknowledged (code of conduct, POSH, safety)'];
 export const CRED_KINDS = ['Medical Council Registration', 'Nursing Council Registration', 'Pharmacy Council Registration', 'Degree / Specialisation', 'Basic Life Support (BLS)', 'Advanced Cardiac Life Support (ACLS)', 'Fellowship', 'Other licence'];
 
 const isClinicalDesig = (d: HrDb, id: string) => !!byId(d.designations, id)?.clinical;
@@ -46,18 +45,14 @@ export function validateEmployee(d: HrDb, f: EmpForm, id?: string) {
 const FIELDS = ['firstName', 'lastName', 'gender', 'dob', 'doj', 'departmentId', 'designationId', 'shiftId', 'type', 'employmentType', 'phone', 'email', 'address', 'qualification', 'bloodGroup', 'emergencyName', 'emergencyPhone', 'reportingToId'];
 const clean = (f: Rec) => { const o: Rec = {}; for (const k of FIELDS) o[k] = String(f[k] ?? '').trim(); return o; };
 
-/** Employee Registration (step 5). Creates the employee in Onboarding status with the document checklist and the onboarding checklist. */
-export function registerEmployee(f: EmpForm, user: Actor, candidateId?: string) {
+/** Employee Registration (step 1). Creates the employee as Active, with the document checklist and the joining posting. */
+export function registerEmployee(f: EmpForm, user: Actor) {
   return commit((d) => {
     const errs = validateEmployee(d, f); const k = Object.keys(errs); if (k.length) throw new HrError(k.length === 1 ? errs[k[0]] : `Please correct the ${k.length} fields marked in red`);
-    let cand: Rec | undefined;
-    if (candidateId) { cand = byId(d.candidates, candidateId); if (!cand) throw new HrError('Candidate no longer exists'); if (cand.offerStatus !== 'Accepted') throw new HrError('Register only candidates whose offer is accepted'); if (cand.employeeId) throw new HrError('This candidate is already registered as an employee'); }
-    const e: Rec = { id: uid('emp'), code: nextCode(d.employees, 'code', 'EMP'), ...clean(f), weeklyOff: [0], status: 'Onboarding', candidateId: candidateId || '', createdAt: nowIso(), createdBy: actorName(user), log: [] };
+    const e: Rec = { id: uid('emp'), code: nextCode(d.employees, 'code', 'EMP'), ...clean(f), weeklyOff: [0], status: 'Active', createdAt: nowIso(), createdBy: actorName(user), log: [] };
     logTo(e, user, 'Registered', `${e.code}`); d.employees.push(e);
     for (const t of requiredDocs(d, e)) d.documents.push({ id: uid('doc'), employeeId: e.id, type: t, number: '', fileName: '', status: 'Pending', remarks: '', uploadedAt: '' });
-    d.onboarding.push({ id: uid('onb'), employeeId: e.id, status: 'In Progress', items: ONBOARD_ITEMS.map((label, i) => ({ key: `i${i}`, label, done: false, doneBy: '', doneAt: '' })), log: [] });
     d.assignments.push({ id: uid('asg'), employeeId: e.id, effectiveFrom: e.doj, departmentId: e.departmentId, designationId: e.designationId, reportingToId: e.reportingToId, reason: 'Joining', createdAt: nowIso(), createdBy: actorName(user) });
-    if (cand) { cand.employeeId = e.id; cand.status = 'Joined'; logTo(cand, user, 'Registered as employee', e.code); const rq = byId(d.requisitions, cand.requisitionId); if (rq) { rq.filled = (rq.filled || 0) + 1; if (rq.filled >= rq.positions && rq.status === 'Approved') { rq.status = 'Closed'; logTo(rq, user, 'Closed', 'All positions filled'); } } }
     audit(d, 'employee', e.id, 'Registered', user, `${e.code} ${fullName(e)}`); return e;
   });
 }
@@ -142,24 +137,4 @@ export function assignPost(f: { employeeId: string; departmentId: string; design
 /** Applies assignments whose effective date has arrived (future-dated transfers). */
 export function applyDueAssignments(d: HrDb) {
   return d.employees.filter((e) => { const a = [...d.assignments].filter((x) => x.employeeId === e.id && x.effectiveFrom <= today()).sort((p, q) => String(q.effectiveFrom).localeCompare(String(p.effectiveFrom)))[0]; return a && (a.departmentId !== e.departmentId || a.designationId !== e.designationId); });
-}
-
-// ---------------------------------------------------------------- onboarding
-export function toggleOnboard(id: string, key: string, done: boolean, user: Actor) {
-  return commit((d) => {
-    const o = byId(d.onboarding, id); if (!o) throw new HrError('Onboarding record no longer exists'); if (o.status === 'Completed') throw new HrError('Onboarding is already completed');
-    const it = o.items.find((x: Rec) => x.key === key); if (!it) throw new HrError('Checklist item not found');
-    if (key === 'i5' && done) { const has = d.payAssign.some((a) => a.employeeId === o.employeeId && a.status === 'Active'); if (!has) throw new HrError('Add the salary and bank details first (Payroll -> Salary Assignment)'); }
-    it.done = done; it.doneBy = done ? actorName(user) : ''; it.doneAt = done ? nowIso() : ''; return o;
-  });
-}
-export function completeOnboarding(id: string, user: Actor) {
-  return commit((d) => {
-    const o = byId(d.onboarding, id); if (!o) throw new HrError('Onboarding record no longer exists'); if (o.status === 'Completed') throw new HrError('Already completed');
-    const e = byId(d.employees, o.employeeId); if (!e) throw new HrError('Employee no longer exists');
-    const open = o.items.filter((x: Rec) => !x.done); if (open.length) throw new HrError(`${open.length} checklist item(s) are still open: ${open[0].label}`);
-    const p = docProgress(d, e.id); if (p.verified < p.total) throw new HrError(`${p.total - p.verified} document(s) are not verified yet (Document Verification)`);
-    if (e.type === 'Doctor' || /council/i.test(requiredDocs(d, e).join())) { const need = /council registration/i.test(requiredDocs(d, e).join()) ? d.credentials.some((c) => c.employeeId === e.id && /council registration/i.test(c.kind) && c.verified && credState(c) !== 'Expired') : true; if (!need) throw new HrError('Record and verify the council registration (Doctor Credentials) before completing onboarding'); }
-    o.status = 'Completed'; o.completedAt = nowIso(); logTo(o, user, 'Onboarding completed'); e.status = 'Active'; logTo(e, user, 'Activated', 'Onboarding complete'); audit(d, 'employee', e.id, 'Activated', user, e.code); return o;
-  });
 }

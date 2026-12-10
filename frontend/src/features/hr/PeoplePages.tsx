@@ -20,7 +20,7 @@ export function PerformancePage() {
   const all = cycle ? d.reviews.filter((r) => r.cycleId === cycle.id) : []; const done = all.filter((r) => r.status === 'Completed');
   const avg = done.length ? (done.reduce((a, r) => a + Number(r.managerRating), 0) / done.length).toFixed(1) : '-';
   return (
-    <HrPage title="Performance Review" section="5. People" step={13} testid="hr-perf" info={<><Stat label="Completed" value={`${done.length}/${all.length}`} color="#1d7a43" /><Stat label="Average rating" value={avg} color="#5b4fc7" /></>}>
+    <HrPage title="Performance Review" section="5. People" step={8} testid="hr-perf" info={<><Stat label="Completed" value={`${done.length}/${all.length}`} color="#1d7a43" /><Stat label="Average rating" value={avg} color="#5b4fc7" /></>}>
       <Note msg={msg} testid="hr-perf" />
       <Bar q={q} setQ={setQ} placeholder="Search employee" testid="hr-perf" right={<>
         {cycle?.status === 'Open' && <PBtn perm="perf.manage" color="#3d4a5c" onClick={() => act(() => startReviews(cycle.id, user), (n) => `${n} review(s) created. Employees fill the self review next.`)} testid="hr-perf-start"><span>Add eligible employees</span></PBtn>}
@@ -86,7 +86,7 @@ export function ExitPage() {
     blocks: [{ heading: 'Dues', columns: ['Item', 'Amount'], rows: [['Salary for the last month (days worked)', inr(s.salary)], [`Earned leave encashment (${s.elDays} days)`, inr(s.encash)], ['Gratuity (5+ years of service)', inr(s.gratuity)], ['Bonus / other dues', inr(s.bonus)]] }, { heading: 'Recoveries', columns: ['Item', 'Amount'], rows: [['Notice period shortfall', inr(s.shortfall)], ['Other recoveries (advance, assets)', inr(s.recovery)]] }],
     totals: [['Total dues', inr(s.earnings)], ['Total recoveries', inr(s.deductions)], ['Net payable', inr(s.net)]], notes: 'Statutory deductions and TDS on the settlement are applied by Accounts at the time of payment. PF withdrawal or transfer is done by the employee on the EPFO portal using the UAN.', signs: ['HR', 'Accounts', 'Employee'] }); };
   return (
-    <HrPage title="Resignation & Exit" section="5. People" step={14} testid="hr-exit" info={<Stat label="Open cases" value={d.exits.filter((x) => ['Pending Approval', 'Notice Period'].includes(x.status)).length} color="#d98a3a" />}>
+    <HrPage title="Resignation & Exit" section="5. People" step={9} testid="hr-exit" info={<Stat label="Open cases" value={d.exits.filter((x) => ['Pending Approval', 'Notice Period'].includes(x.status)).length} color="#d98a3a" />}>
       <Note msg={msg} testid="hr-exit" />
       <div className="evs-bar"><span className="flex gap-2"><select value={st} onChange={(e) => setSt(e.target.value)}><option value="">All statuses</option>{['Pending Approval', 'Notice Period', 'Completed', 'Withdrawn', 'Rejected'].map((s) => <option key={s}>{s}</option>)}</select></span><PBtn perm="exit.manage" onClick={() => setForm(true)} testid="hr-exit-new"><span>+ Record resignation / exit</span></PBtn></div>
       <p className="evs-note" style={{ margin: '8px 10px 0' }}>Steps: resignation recorded → accepted by management (employee goes on notice) → every department clears (HR last) → on the last working day the full & final settlement is completed and the employee is relieved.</p>
