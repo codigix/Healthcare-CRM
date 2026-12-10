@@ -4,7 +4,7 @@ import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { useMounted } from '@/features/admin/ui';
 import { type Rec, addDays, byId, empLabel, fullName, monthOf, nameOf, today, useHr } from '@/data/hr/store';
-import { ATT_STATUS, DAYS, applyLeave, activeInMonth, cancelLeave, dayInfo, decideLeave, dow, fillUnmarked, isActive, leaveBalance, leaveDays, lockAttendance, lockOf, markAttendance, monthDays, monthSummary, rosterOn, saveRoster, unlockAttendance, validateLeave } from '@/data/hr/time';
+import { ATT_STATUS, DAYS, applyLeave, activeInMonth, cancelLeave, attOn, dayInfo, decideLeave, dow, fillUnmarked, isActive, leaveBalance, leaveDays, lockAttendance, lockOf, markAttendance, monthDays, monthSummary, rosterOn, saveRoster, unlockAttendance, validateLeave } from '@/data/hr/time';
 import { activeOf } from '@/data/hr/masters';
 import { fmtMonth } from '@/data/hr/payroll';
 import { ActionDialog, Bar, Btn, FormDialog, HrPage, LogBtn, LogDialog, Note, PBtn, Stat, StatusPill, Table, downloadCsv, fmtDate, match, opts, printDoc, useAct, useHrUser } from './ui';
@@ -44,30 +44,35 @@ export function RosterPage() {
 // ================================================================ 10. Attendance
 export function AttendancePage() {
   const d = useHr(); const mounted = useMounted(); const user = useHrUser(); const { msg, act } = useAct();
-  const [tab, setTab] = useState<'day' | 'month'>('day'); const [date, setDate] = useState(today()); const [ym, setYm] = useState(monthOf(today())); const [dept, setDept] = useState(''); const [edits, setEdits] = useState<Record<string, string>>({}); const [unl, setUnl] = useState(false);
+  const [tab, setTab] = useState<'day' | 'month'>('day'); const [date, setDate] = useState(today()); const [ym, setYm] = useState(monthOf(today())); const [dept, setDept] = useState(''); const [q, setQ] = useState(''); const [edits, setEdits] = useState<Record<string, { status?: string; inTime?: string; outTime?: string }>>({}); const [unl, setUnl] = useState(false);
+  const setRow = (id: string, p: { status?: string; inTime?: string; outTime?: string }) => setEdits((x) => ({ ...x, [id]: { ...x[id], ...p } }));
   if (!mounted) return <Loading />;
   const locked = lockOf(d, tab === 'day' ? monthOf(date) : ym);
-  const emps = (tab === 'day' ? d.employees.filter((e) => e.doj <= date && (!e.lastWorkingDay || e.lastWorkingDay >= date) && isActive(e)) : activeInMonth(d, ym)).filter((e) => !dept || e.departmentId === dept).sort((a, b) => a.code.localeCompare(b.code));
+  const emps = (tab === 'day' ? d.employees.filter((e) => e.doj <= date && (!e.lastWorkingDay || e.lastWorkingDay >= date) && isActive(e)) : activeInMonth(d, ym)).filter((e) => (!dept || e.departmentId === dept) && match(q, e.code, fullName(e), nameOf(d.departments, e.departmentId))).sort((a, b) => a.code.localeCompare(b.code));
   const sheet = tab === 'month' ? emps.map((e) => ({ e, s: monthSummary(d, e, ym) })) : [];
   const totalUnmarked = sheet.reduce((a, x) => a + x.s.unmarked, 0);
-  const saveDay = () => act(() => markAttendance(date, Object.entries(edits).map(([employeeId, status]) => ({ employeeId, status })), user), (n) => `Attendance saved for ${n} employee(s).`) && setEdits({});
+  const shiftTimes = (id: string) => { const e = d.employees.find((x) => x.id === id); const sh = e ? byId(d.shifts, rosterOn(d, e.id, date).shiftId) : null; return { inTime: sh?.start || '', outTime: sh && sh.end > sh.start ? sh.end : '' }; };
+  const saveDay = () => act(() => markAttendance(date, Object.entries(edits).map(([employeeId, v]) => { const m = attOn(d, employeeId, date); return { employeeId, status: v.status ?? m?.status ?? '', inTime: v.inTime ?? m?.inTime ?? '', outTime: v.outTime ?? m?.outTime ?? '' }; }), user), (n) => `Attendance saved for ${n} employee(s).`) && setEdits({});
   const years = Array.from(new Set([...d.locks.map((l) => l.month), monthOf(today()), monthOf(addDays(today(), -31))])).sort().reverse();
   return (
     <HrPage title="Attendance" section="3. Shift & Attendance" step={10} testid="hr-att" tabs={[['day', 'Daily attendance'], ['month', 'Monthly sheet and lock']]} tab={tab} onTab={(k) => setTab(k as any)} info={locked ? <Stat label={`${tab === 'day' ? monthOf(date) : ym}`} value="Locked" color="#1d7a43" /> : <Stat label="Month" value="Open" color="#d98a3a" />}>
       <Note msg={msg} testid="hr-att" />
       {tab === 'day' ? (<>
-        <Bar q="" setQ={() => {}} placeholder="" testid="hr-att-day" right={<><Btn small color="#3d4a5c" onClick={() => setEdits(Object.fromEntries(emps.filter((e) => dayInfo(d, e, date).status === 'Unmarked').map((e) => [e.id, 'Present'])))}><span>Mark unmarked as Present</span></Btn><PBtn perm="attendance.mark" onClick={saveDay} disabled={!Object.keys(edits).length || !!locked} testid="hr-att-save"><span>Save ({Object.keys(edits).length})</span></PBtn></>}>
+        <Bar q={q} setQ={setQ} placeholder="Search employee by name, code or department" testid="hr-att-day" right={<><Btn small color="#3d4a5c" onClick={() => setEdits(Object.fromEntries(emps.filter((e) => dayInfo(d, e, date).status === 'Unmarked').map((e) => [e.id, { status: 'Present', ...shiftTimes(e.id) }])))}><span>Mark unmarked as Present</span></Btn><PBtn perm="attendance.mark" onClick={saveDay} disabled={!Object.keys(edits).length || !!locked} testid="hr-att-save"><span>Save ({Object.keys(edits).length})</span></PBtn></>}>
           <label className="evs-sub">Date <input type="date" value={date} max={today()} onChange={(e) => { setDate(e.target.value); setEdits({}); }} data-testid="hr-att-date" /></label>
           <select value={dept} onChange={(e) => setDept(e.target.value)}><option value="">All departments</option>{d.departments.map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
         </Bar>
         {locked && <p className="evs-note" style={{ margin: '8px 10px 0' }}>Attendance for {monthOf(date)} is locked, so it cannot be changed.</p>}
-        <Table testid="hr-att-table" head={['Employee', 'Shift', 'Day status', 'Mark']} empty={!emps.length && 'No employees on the rolls for this date.'}>
-          {emps.map((e) => { const i = dayInfo(d, e, date); const r = rosterOn(d, e.id, date); const fixed = ['Leave', 'LWP', 'Holiday', 'Weekly Off'].includes(i.status); return (
-            <tr key={e.id}><td><b>{e.code}</b> {fullName(e)}{sub(nameOf(d.departments, e.departmentId))}</td><td>{byId(d.shifts, r.shiftId)?.name || '-'}</td><td><StatusPill status={i.status} />{i.note && sub(i.note)}</td>
-              <td><select value={edits[e.id] ?? (i.mark ? i.mark.status : '')} disabled={!!locked} onChange={(ev) => setEdits({ ...edits, [e.id]: ev.target.value })} data-testid={`hr-att-${e.code}`}>
-                <option value="">{fixed ? `${i.status} (no mark)` : 'Not marked'}</option>{ATT_STATUS.map((s) => <option key={s}>{s}</option>)}</select></td></tr>); })}
+        <Table testid="hr-att-table" head={['Employee', 'Shift', 'Day status', 'Mark', 'In time', 'Out time']} empty={!emps.length && 'No employees found for this date or search.'}>
+          {emps.map((e) => { const i = dayInfo(d, e, date); const r = rosterOn(d, e.id, date); const fixed = ['Leave', 'LWP', 'Holiday', 'Weekly Off'].includes(i.status); const ed = edits[e.id] || {};
+            const status = ed.status ?? (i.mark ? i.mark.status : ''); const inT = ed.inTime ?? i.mark?.inTime ?? ''; const outT = ed.outTime ?? i.mark?.outTime ?? ''; const worked = ['Present', 'Late', 'Half Day', 'On Duty'].includes(status); return (
+            <tr key={e.id}><td><b>{e.code}</b> {fullName(e)}{sub(nameOf(d.departments, e.departmentId))}</td><td>{byId(d.shifts, r.shiftId)?.name || '-'}{sub(`${byId(d.shifts, r.shiftId)?.start || ''} - ${byId(d.shifts, r.shiftId)?.end || ''}`)}</td><td><StatusPill status={i.status} />{i.note && sub(i.note)}</td>
+              <td><select value={status} disabled={!!locked} onChange={(ev) => { const s = ev.target.value; setRow(e.id, ['Present', 'Late', 'On Duty'].includes(s) && !inT && !outT ? { status: s, ...shiftTimes(e.id) } : { status: s }); }} data-testid={`hr-att-${e.code}`}>
+                <option value="">{fixed ? `${i.status} (no mark)` : 'Not marked'}</option>{ATT_STATUS.map((s) => <option key={s}>{s}</option>)}</select></td>
+              <td><input type="time" value={inT} disabled={!!locked || !worked} onChange={(ev) => setRow(e.id, { inTime: ev.target.value })} data-testid={`hr-att-in-${e.code}`} /></td>
+              <td><input type="time" value={outT} disabled={!!locked || !worked} onChange={(ev) => setRow(e.id, { outTime: ev.target.value })} data-testid={`hr-att-out-${e.code}`} /></td></tr>); })}
         </Table></>) : (<>
-        <Bar q="" setQ={() => {}} placeholder="" testid="hr-att-m" right={<>
+        <Bar q={q} setQ={setQ} placeholder="Search employee by name, code or department" testid="hr-att-m" right={<>
           <PBtn perm="attendance.mark" color="#3d4a5c" disabled={!!locked || !totalUnmarked} onClick={() => act(() => fillUnmarked(ym, emps.map((e) => e.id), user), (n) => `${n} day(s) marked Present.`)} testid="hr-att-fill"><span>Mark unmarked days Present</span></PBtn>
           {locked ? <PBtn perm="attendance.lock" color="#c62828" onClick={() => setUnl(true)}><span>Unlock month</span></PBtn> : <PBtn perm="attendance.lock" color="#1d7a43" onClick={() => act(() => lockAttendance(ym, user), `Attendance for ${fmtMonth(ym)} locked. Payroll can now be run for it.`)} testid="hr-att-lock"><span>Lock month</span></PBtn>}
           <Btn small color="#3d4a5c" onClick={() => downloadCsv(`attendance-${ym}`, ['Code', 'Employee', 'Present', 'Absent', 'Half day', 'Leave', 'LWP', 'Holiday', 'Weekly off', 'Unmarked', 'Paid days', 'LOP days'], sheet.map(({ e, s }) => [e.code, fullName(e), s.present, s.absent, s.half, s.leave, s.lwp, s.holiday, s.weekOff, s.unmarked, s.paidDays, s.lopDays]))}><span>Export CSV</span></Btn></>}>

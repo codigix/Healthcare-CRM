@@ -3,7 +3,8 @@
 import React, { useState } from 'react';
 import { Pencil, Power } from 'lucide-react';
 import { useMounted } from '@/features/admin/ui';
-import { useHr, byId, fullName, type Rec } from '@/data/hr/store';
+import { SearchSelect } from '@/features/reception/parts';
+import { useHr, byId, fullName, nameOf, type Rec } from '@/data/hr/store';
 import { can } from '@/data/hr/roles';
 import { MASTERS, type MDef, masterDef, saveMaster, setMasterStatus, validateMaster } from '@/data/hr/masters';
 import { Bar, Btn, Dialog, Fld, Footer, HrPage, IconBtn, Note, PBtn, Stat, StatusPill, Table, errText, fmtDate, match, useAct, useHrUser } from './ui';
@@ -60,8 +61,9 @@ function MasterForm({ def, id, onClose, onSaved }: { def: MDef; id?: string; onC
       <div className="evs-grid2">
         {def.fields.map((x) => (
           <Fld key={x.key} label={x.label} req={x.required} error={errs[x.key]} hint={x.hint}>
-            {x.type === 'check' ? <input type="checkbox" checked={!!f[x.key]} onChange={(e) => setF({ ...f, [x.key]: e.target.checked })} data-testid={`hr-mf-${x.key}`} />
-              : x.type === 'select' ? <select value={f[x.key] ?? ''} onChange={(e) => setF({ ...f, [x.key]: e.target.value })} data-testid={`hr-mf-${x.key}`}><option value="">Select</option>{x.ref ? d[x.ref].filter((r) => r.status !== 'Inactive').map((r) => <option key={r.id} value={r.id}>{r.name}</option>) : x.options!.map((o) => <option key={o}>{o}</option>)}</select>
+            {x.ref === 'employees' ? <SearchSelect value={f[x.key] ?? ''} onChange={(v) => setF({ ...f, [x.key]: v })} placeholder="Search employee by name or code" testId="hr-mf-head" options={d.employees.filter((r) => !['Relieved', 'Terminated'].includes(r.status) || r.id === f[x.key]).sort((a, b) => a.code.localeCompare(b.code)).map((r) => ({ value: r.id, label: `${r.code} · ${fullName(r)} · ${nameOf(d.designations, r.designationId)}` }))} />
+              : x.type === 'check' ? <input type="checkbox" checked={!!f[x.key]} onChange={(e) => setF({ ...f, [x.key]: e.target.checked })} data-testid={`hr-mf-${x.key}`} />
+              : x.type === 'select' ? <select value={f[x.key] ?? ''} onChange={(e) => setF({ ...f, [x.key]: e.target.value })} data-testid={`hr-mf-${x.key}`}><option value="">Select</option>{x.ref ? d.departments.filter((r) => r.status !== 'Inactive').map((r) => <option key={r.id} value={r.id}>{r.name}</option>) : x.options!.map((o) => <option key={o}>{o}</option>)}</select>
                 : <input type={x.type === 'number' ? 'number' : x.type} value={f[x.key] ?? ''} onChange={(e) => setF({ ...f, [x.key]: e.target.value })} data-testid={`hr-mf-${x.key}`} />}
           </Fld>
         ))}

@@ -47,7 +47,7 @@ export function RequisitionsPage() {
         initial={existing ? { ...existing } : { employmentType: 'Permanent', positions: 1, budgetMin: '', budgetMax: '' }}
         fields={[
           { key: 'departmentId', label: 'Department', type: 'select', req: true, options: opts(activeOf(d.departments)) },
-          { key: 'designationId', label: 'Designation', type: 'select', req: true, options: opts(activeOf(d.designations)) },
+          { key: 'designationId', label: 'Designation', type: 'select', req: true, dependsOn: 'departmentId', optionsFor: (v) => opts(activeOf(d.designations).filter((x) => x.departmentId === v.departmentId)) },
           { key: 'positions', label: 'Number of positions', type: 'number', req: true }, { key: 'employmentType', label: 'Employment type', type: 'select', req: true, options: REQ_TYPES.map((x) => ({ v: x, l: x })) },
           { key: 'requiredBy', label: 'Required by', type: 'date', req: true }, { key: 'budgetMin', label: 'Budget min (monthly gross)', type: 'number' }, { key: 'budgetMax', label: 'Budget max (monthly gross)', type: 'number', req: true },
           { key: 'justification', label: 'Justification', type: 'textarea', req: true, wide: true, hint: 'Why is this post needed (new ward, replacement, workload)?' },
@@ -95,7 +95,7 @@ export function CandidatesPage() {
           { key: 'experienceYears', label: 'Experience (years)', type: 'number', req: true }, { key: 'source', label: 'Source', type: 'select', req: true, options: SOURCES.map((x) => ({ v: x, l: x })) },
           { key: 'currentCtc', label: 'Current salary / month', type: 'number' }, { key: 'expectedCtc', label: 'Expected salary / month', type: 'number' },
         ]}
-        onSubmit={(v) => { act(() => saveCandidate(v, user, form.id), (c) => `Candidate ${c.name} (${c.no}) saved.`) && setForm(null); }} />}
+        onSubmit={(v) => { if (act(() => saveCandidate(v, user, form.id), (c) => `Candidate ${c.name} (${c.no}) saved.`)) { setForm(null); setQ(''); setRq(''); setSt(''); } }} />}
       {dlg && <ActionDialog title={`Reject ${dlg.name}`} testid="hr-cand-rej" confirm="Reject candidate" color="#c62828" perm="candidate.manage" fields={[{ key: 'r', label: 'Reason', req: true, type: 'textarea' }]} onClose={() => setDlg(null)}
         onSubmit={(v) => { act(() => moveCandidate(dlg.id, 'Rejected', user, v.r), 'Candidate rejected.') && setDlg(null); }} />}
       {log && <LogDialog title={log.name} log={log.log} onClose={() => setLog(null)} />}

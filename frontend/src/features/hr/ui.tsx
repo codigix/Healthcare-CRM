@@ -6,9 +6,9 @@ import { useAuthStore } from '@/lib/store';
 import { type Rec } from '@/data/hr/store';
 import { HR_ROLES, type Perm, can, setActingRole, useActingRole, whoCan } from '@/data/hr/roles';
 import { Btn, Dialog, Note, Section, Stat } from '@/features/ipd/parts';
-import { Bar, Cell, Fld, Footer, InfoBox, InvStyles, Kpi, LogBtn, LogDialog, Pad, PrintBtn, Table, IconBtn, dateTime, downloadCsv, errText, fmtDate, match, rs } from '@/features/inventory/ui';
+import { Cell, Fld, Footer, InfoBox, InvStyles, Kpi, LogBtn, LogDialog, Pad, PrintBtn, Table, IconBtn, dateTime, downloadCsv, errText, fmtDate, match, rs } from '@/features/inventory/ui';
 
-export { Btn, Dialog, Note, Section, Stat, Bar, Cell, Fld, Footer, InfoBox, Kpi, LogBtn, LogDialog, Pad, PrintBtn, Table, IconBtn, dateTime, downloadCsv, errText, fmtDate, match, rs };
+export { Btn, Dialog, Note, Section, Stat, Cell, Fld, Footer, InfoBox, Kpi, LogBtn, LogDialog, Pad, PrintBtn, Table, IconBtn, dateTime, downloadCsv, errText, fmtDate, match, rs };
 export type Msg = { t: string; bad?: boolean } | null;
 
 export function useHrUser() {
@@ -113,14 +113,26 @@ export function ActionDialog({ title, intro, fields, confirm, color, perm, onClo
   );
 }
 
-export type FF = { key: string; label: string; type?: 'text' | 'number' | 'date' | 'time' | 'select' | 'textarea' | 'check' | 'multi'; req?: boolean; options?: { v: string; l: string }[]; hint?: React.ReactNode; wide?: boolean; placeholder?: string; step?: string; disabled?: boolean; show?: (v: Record<string, any>) => boolean; upper?: boolean };
+/** Filter bar with a search box. Browser autofill is switched off so saved emails or names never end up in the search. */
+export function Bar({ q, setQ, placeholder, children, right, testid }: { q: string; setQ: (v: string) => void; placeholder: string; children?: React.ReactNode; right?: React.ReactNode; testid: string }) {
+  return (
+    <div className="evs-bar" style={{ flexWrap: 'wrap', gap: 8 }}>
+      <span className="flex flex-wrap items-center gap-2">
+        {placeholder ? <span className="inline-flex items-center gap-1"><input type="search" name={`hr-search-${testid}`} autoComplete="off" autoCorrect="off" spellCheck={false} value={q} onChange={(e) => setQ(e.target.value)} placeholder={placeholder} style={{ width: 260 }} data-testid={`${testid}-q`} />{q && <button type="button" className="evs-sub" style={{ textDecoration: 'underline', color: '#0d59a0' }} onClick={() => setQ('')}>Clear</button>}</span> : null}
+        {children}
+      </span>
+      <span className="flex items-center gap-2">{right}</span>
+    </div>
+  );
+}
+export type FF = { key: string; label: string; type?: 'text' | 'number' | 'date' | 'time' | 'select' | 'textarea' | 'check' | 'multi'; req?: boolean; options?: { v: string; l: string }[]; hint?: React.ReactNode; wide?: boolean; placeholder?: string; step?: string; disabled?: boolean; show?: (v: Record<string, any>) => boolean; upper?: boolean; dependsOn?: string; optionsFor?: (v: Record<string, any>) => { v: string; l: string }[] };
 /** A form in a dialog. `validate` returns errors per field (shown in red once Save was tried); `onSubmit` may throw a message. */
 export function FormDialog({ title, intro, fields, initial, confirm = 'Save', perm, onClose, onSubmit, validate, testid = 'hr-form', width = 760, cols = 2, extra }: {
   title: string; intro?: React.ReactNode; fields: FF[]; initial: Record<string, any>; confirm?: string; perm?: Perm; onClose: () => void; onSubmit: (v: Record<string, any>) => void;
   validate?: (v: Record<string, any>) => Record<string, string>; testid?: string; width?: number; cols?: 1 | 2; extra?: (v: Record<string, any>, set: (p: Record<string, any>) => void) => React.ReactNode;
 }) {
   const [v, setV] = useState<Record<string, any>>(initial); const [tried, setTried] = useState(false); const [err, setErr] = useState('');
-  const set = (p: Record<string, any>) => setV((x) => ({ ...x, ...p }));
+  const set = (p: Record<string, any>) => setV((x) => { const n = { ...x, ...p }; for (const f of fields) if (f.dependsOn && f.dependsOn in p && p[f.dependsOn] !== x[f.dependsOn] && n[f.key] && f.optionsFor && !f.optionsFor(n).some((o) => o.v === n[f.key])) n[f.key] = ''; return n; });
   const errs = tried && validate ? validate(v) : {};
   const go = () => {
     setTried(true); setErr('');
@@ -137,7 +149,7 @@ export function FormDialog({ title, intro, fields, initial, confirm = 'Save', pe
           <Fld key={f.key} label={f.label} req={f.req} error={errs[f.key]} hint={f.hint} wide={f.wide}>
             {f.type === 'check' ? <input type="checkbox" checked={!!v[f.key]} disabled={f.disabled} onChange={(e) => set({ [f.key]: e.target.checked })} data-testid={`${testid}-${f.key}`} />
               : f.type === 'textarea' ? <textarea rows={3} value={v[f.key] ?? ''} placeholder={f.placeholder} disabled={f.disabled} onChange={(e) => set({ [f.key]: e.target.value })} data-testid={`${testid}-${f.key}`} />
-                : f.type === 'select' ? <select value={v[f.key] ?? ''} disabled={f.disabled} onChange={(e) => set({ [f.key]: e.target.value })} data-testid={`${testid}-${f.key}`}><option value="">Select</option>{(f.options || []).map((o) => <option key={o.v} value={o.v}>{o.l}</option>)}</select>
+                : f.type === 'select' ? <select value={v[f.key] ?? ''} disabled={f.disabled || (!!f.dependsOn && !v[f.dependsOn])} onChange={(e) => set({ [f.key]: e.target.value })} data-testid={`${testid}-${f.key}`}><option value="">{f.dependsOn && !v[f.dependsOn] ? 'Choose the department first' : 'Select'}</option>{(f.optionsFor ? f.optionsFor(v) : f.options || []).map((o) => <option key={o.v} value={o.v}>{o.l}</option>)}</select>
                   : f.type === 'multi' ? <div style={{ maxHeight: 120, overflow: 'auto', border: '1px solid #b9c4d1', padding: 4, background: '#fff' }}>{(f.options || []).map((o) => <label key={o.v} style={{ display: 'block', fontSize: 12 }}><input type="checkbox" checked={(v[f.key] || []).includes(o.v)} onChange={(e) => set({ [f.key]: e.target.checked ? [...(v[f.key] || []), o.v] : (v[f.key] || []).filter((x: string) => x !== o.v) })} data-testid={`${testid}-${f.key}-${o.v}`} /> {o.l}</label>)}</div>
                     : <input type={f.type || 'text'} step={f.step} value={v[f.key] ?? ''} placeholder={f.placeholder} disabled={f.disabled} onChange={(e) => set({ [f.key]: f.upper ? e.target.value.toUpperCase() : e.target.value })} data-testid={`${testid}-${f.key}`} />}
           </Fld>

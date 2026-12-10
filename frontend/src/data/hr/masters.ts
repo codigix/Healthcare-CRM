@@ -1,13 +1,14 @@
 /** Setup masters: departments, designations, shifts, leave types, holidays, salary components. One generic definition drives both validation and the page. */
 import { type Actor, type HrDb, type Rec, HrError, actorName, audit, blank, byId, commit, norm, nowIso, uid } from './store';
 
-export type MField = { key: string; label: string; type: 'text' | 'number' | 'select' | 'date' | 'time' | 'check'; required?: boolean; options?: string[]; ref?: 'departments'; hint?: string; min?: number; max?: number; upper?: boolean };
+export type MField = { key: string; label: string; type: 'text' | 'number' | 'select' | 'date' | 'time' | 'check'; required?: boolean; options?: string[]; ref?: 'departments' | 'employees'; hint?: string; min?: number; max?: number; upper?: boolean };
 export type MDef = { coll: 'departments' | 'designations' | 'shifts' | 'leaveTypes' | 'holidays' | 'salaryComponents'; title: string; single: string; unique: string[]; fields: MField[]; columns: string[]; usedBy?: (d: HrDb, id: string) => string };
 
 const inUse = (d: HrDb, field: string, id: string) => d.employees.filter((e) => e[field] === id && !['Relieved', 'Terminated'].includes(e.status)).length;
 export const MASTERS: MDef[] = [
   { coll: 'departments', title: 'Departments', single: 'Department', unique: ['name', 'code'], columns: ['name', 'code', 'head'],
-    fields: [{ key: 'name', label: 'Department name', type: 'text', required: true }, { key: 'code', label: 'Code', type: 'text', required: true, upper: true, hint: 'Short code, e.g. NUR' }],
+    fields: [{ key: 'name', label: 'Department name', type: 'text', required: true }, { key: 'code', label: 'Code', type: 'text', required: true, upper: true, hint: 'Short code, e.g. NUR' },
+      { key: 'head', label: 'Head of department', type: 'select', ref: 'employees', hint: 'Type a name or employee code to search. Any active employee can be the head.' }],
     usedBy: (d, id) => { const n = inUse(d, 'departmentId', id); return n ? `${n} active employee(s) are in this department` : ''; } },
   { coll: 'designations', title: 'Designations', single: 'Designation', unique: ['name'], columns: ['name', 'departmentId', 'grade', 'clinical'],
     fields: [{ key: 'name', label: 'Designation', type: 'text', required: true }, { key: 'departmentId', label: 'Department', type: 'select', required: true, ref: 'departments' }, { key: 'grade', label: 'Grade', type: 'select', required: true, options: ['Consultant', 'Manager', 'Supervisor', 'Staff', 'Trainee'] },
@@ -39,6 +40,7 @@ export function validateMaster(d: HrDb, def: MDef, f: Rec, id?: string) {
     if (fl.type === 'select' && fl.options && !blank(v) && !fl.options.includes(v)) e[fl.key] = `Choose a valid ${fl.label}`;
     if (fl.type === 'select' && fl.ref && !blank(v) && !byId(d[fl.ref], v)) e[fl.key] = `Choose a valid ${fl.label}`;
   }
+  if (def.coll === 'departments' && !e.head && !blank(f.head)) { const h = byId(d.employees, f.head); if (!h || ['Relieved', 'Terminated'].includes(h.status)) e.head = 'Choose an active employee'; }
   if (def.coll === 'salaryComponents' && !e.code && !/^[A-Z0-9_]{2,12}$/.test(String(f.code).trim().toUpperCase())) e.code = 'Code can use letters, digits and _ only (2 to 12 characters)';
   if (def.coll === 'shifts' && !e.start && !e.end && f.start === f.end) e.end = 'End time cannot be the same as the start time';
   if (def.coll === 'holidays' && !e.date && !/^\d{4}-\d{2}-\d{2}$/.test(f.date)) e.date = 'Choose a valid date';

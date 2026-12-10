@@ -28,7 +28,7 @@ export function EmployeeMasterPage() {
     { key: 'emergencyName', label: 'Emergency contact name', req: true }, { key: 'emergencyPhone', label: 'Emergency contact mobile', req: true },
     { key: 'doj', label: 'Date of joining', type: 'date' as const, req: true, disabled: !!existing || !!cand }, { key: 'type', label: 'Employee type', type: 'select' as const, req: true, options: EMP_TYPES.map((x) => ({ v: x, l: x })), hint: 'Doctors need a council registration before onboarding can finish' },
     { key: 'employmentType', label: 'Employment type', type: 'select' as const, req: true, options: EMPLOYMENT.map((x) => ({ v: x, l: x })) }, { key: 'departmentId', label: 'Department', type: 'select' as const, req: true, options: opts(activeOf(d.departments)), disabled: !!existing, hint: existing ? 'Change through Department Assignment' : undefined },
-    { key: 'designationId', label: 'Designation', type: 'select' as const, req: true, options: opts(activeOf(d.designations)), disabled: !!existing }, { key: 'shiftId', label: 'Shift', type: 'select' as const, req: true, options: opts(activeOf(d.shifts)) },
+    { key: 'designationId', label: 'Designation', type: 'select' as const, req: true, dependsOn: 'departmentId', optionsFor: (v: Record<string, any>) => opts(activeOf(d.designations).filter((x) => x.departmentId === v.departmentId)), disabled: !!existing }, { key: 'shiftId', label: 'Shift', type: 'select' as const, req: true, options: opts(activeOf(d.shifts)) },
     { key: 'reportingToId', label: 'Reporting to', type: 'select' as const, options: opts(d.employees.filter((e) => ['Active', 'On Notice'].includes(e.status) && e.id !== existing?.id), (e) => empLabel(d, e.id)) },
   ];
   return (
@@ -155,7 +155,7 @@ export function AssignmentPage() {
       </Table>
       {form && e && <FormDialog title={`Change posting · ${fullName(e)}`} testid="hr-asg-form" perm="assign.manage" confirm="Save posting" width={680} onClose={() => setForm(false)} initial={{ departmentId: e.departmentId, designationId: e.designationId, reportingToId: e.reportingToId || '', effectiveFrom: today(), reason: '' }}
         intro={<span className="evs-sub">The designation must belong to the chosen department. History of every posting is kept; payroll and attendance read the department from here.</span>}
-        fields={[{ key: 'departmentId', label: 'Department', type: 'select', req: true, options: opts(activeOf(d.departments)) }, { key: 'designationId', label: 'Designation', type: 'select', req: true, options: opts(activeOf(d.designations), (x) => `${x.name} (${nameOf(d.departments, x.departmentId)})`) },
+        fields={[{ key: 'departmentId', label: 'Department', type: 'select', req: true, options: opts(activeOf(d.departments)) }, { key: 'designationId', label: 'Designation', type: 'select', req: true, dependsOn: 'departmentId', optionsFor: (v) => opts(activeOf(d.designations).filter((x) => x.departmentId === v.departmentId)) },
           { key: 'reportingToId', label: 'Reporting to', type: 'select', options: opts(d.employees.filter((x) => ['Active', 'On Notice'].includes(x.status) && x.id !== e.id), (x) => empLabel(d, x.id)) }, { key: 'effectiveFrom', label: 'Effective from', type: 'date', req: true }, { key: 'reason', label: 'Reason', type: 'textarea', req: true, wide: true, placeholder: 'Transfer, promotion, restructuring' }]}
         onSubmit={(v) => { act(() => assignPost({ employeeId: e.id, ...(v as any) }, user), 'Posting updated.') && setForm(false); }} />}
     </HrPage>
