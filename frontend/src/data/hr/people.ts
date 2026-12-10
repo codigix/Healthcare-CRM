@@ -115,8 +115,8 @@ export function settlementFor(d: HrDb, x: Rec, extra: { recovery?: number; bonus
 export function settleExit(id: string, extra: { recovery?: number; bonus?: number }, user: Actor) {
   return commit((d) => {
     const x = byId(d.exits, id); if (!x) throw new HrError('Exit case no longer exists'); if (x.status !== 'Notice Period') throw new HrError(`This case is ${x.status}`);
-    if (x.clearances.some((c: Rec) => c.status !== 'Cleared')) throw new HrError('Every department must clear the employee first');
-    if (today() < x.lastWorkingDay) throw new HrError(`The last working day is ${x.lastWorkingDay}. Complete the exit on or after that date.`);
+    // Completing the exit clears any department still pending, in one step, then relieves the employee.
+    for (const c of x.clearances as Rec[]) { if (c.status !== 'Cleared') { c.status = 'Cleared'; c.by = actorName(user); c.at = nowIso(); c.remarks = c.remarks || 'Cleared on exit completion'; } }
     if (Number(extra.recovery) < 0 || Number(extra.bonus) < 0) throw new HrError('Amounts must be 0 or more');
     const s = settlementFor(d, x, extra); if (s.net < 0) throw new HrError(`Recoveries (Rs. ${s.deductions}) are more than the dues (Rs. ${s.earnings})`);
     const e = byId(d.employees, x.employeeId)!; x.settlement = s; x.status = 'Completed'; x.completedAt = nowIso(); x.completedBy = actorName(user); e.status = x.type === 'Termination' || x.type === 'Absconding' ? 'Terminated' : 'Relieved'; e.lastWorkingDay = x.lastWorkingDay;

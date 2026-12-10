@@ -5,6 +5,7 @@ import { useMounted } from '@/features/admin/ui';
 import { type Rec, byId, empLabel, fullName, nameOf, today, useHr } from '@/data/hr/store';
 import { BLOOD, CRED_KINDS, EMPLOYMENT, EMP_STATUS, EMP_TYPES, assignPost, credState, docProgress, registerEmployee, requiredDocs, revokeCredential, saveCredential, saveDocument, updateEmployee, validateEmployee, verifyCredential, verifyDocument } from '@/data/hr/employees';
 import { activeOf } from '@/data/hr/masters';
+import { fmtMonth, structureAmounts } from '@/data/hr/payroll';
 import { ActionDialog, Bar, Btn, Cell, Dialog, FormDialog, HrPage, InfoBox, LogBtn, LogDialog, Note, PBtn, Section, Stat, StatusPill, Table, fmtDate, inr, match, opts, useAct, useHrUser } from './ui';
 
 const Loading = () => <div className="evs"><p className="evs-hint">Loading...</p></div>;
@@ -53,11 +54,29 @@ export function EmployeeMasterPage() {
 function EmployeeCard({ e, onClose }: { e: Rec; onClose: () => void }) {
   const d = useHr(); const cur = byId(d.employees, e.id) || e; const p = docProgress(d, cur.id); const pa = [...d.payAssign].filter((a) => a.employeeId === cur.id && a.status === 'Active')[0];
   const posts = d.assignments.filter((a) => a.employeeId === cur.id).sort((a, b) => b.effectiveFrom.localeCompare(a.effectiveFrom));
+  const docs = d.documents.filter((x) => x.employeeId === cur.id).sort((a, b) => String(a.type).localeCompare(String(b.type)));
+  const st = pa ? byId(d.salaryStructures, pa.structureId) : null;
+  const split = st && pa ? structureAmounts(st.lines, pa.monthlyGross) : [];
+  const pfWage = split.filter((x) => x.pfWage).reduce((a, x) => a + x.amount, 0);
+  const slips = d.runs.filter((r) => r.status !== 'Cancelled').map((r) => ({ month: r.month, status: r.status, line: r.lines.find((l: Rec) => l.employeeId === cur.id && !l.skipped) })).filter((s) => s.line).sort((a, b) => b.month.localeCompare(a.month));
   return (
     <Dialog title={`${cur.code} · ${fullName(cur)}`} onClose={onClose} testid="hr-emp-view" width={900}>
       <InfoBox><Cell k="Status" v={<StatusPill status={cur.status} />} /><Cell k="Department" v={nameOf(d.departments, cur.departmentId)} /><Cell k="Designation" v={nameOf(d.designations, cur.designationId)} /><Cell k="Joined" v={fmtDate(cur.doj)} /><Cell k="Reports to" v={cur.reportingToId ? empLabel(d, cur.reportingToId) : '-'} /><Cell k="Shift" v={nameOf(d.shifts, cur.shiftId)} />
         <Cell k="Mobile" v={cur.phone} /><Cell k="Email" v={cur.email} /><Cell k="Blood group" v={cur.bloodGroup} /><Cell k="Date of birth" v={fmtDate(cur.dob)} /><Cell k="Qualification" v={cur.qualification} /><Cell k="Emergency" v={`${cur.emergencyName} · ${cur.emergencyPhone}`} /></InfoBox>
-      <Section title="Documents and pay"><p style={{ fontSize: 12 }}>Documents verified: <b>{p.verified}/{p.total}</b> · Salary: <b>{pa ? `${inr(pa.monthlyGross)} per month (from ${fmtDate(pa.effectiveFrom)})` : 'not assigned yet'}</b></p></Section>
+      <Section title={`Documents uploaded (${p.verified}/${p.total} verified)`}><Table testid="hr-emp-docs" head={['Document', 'Number', 'File', 'Status']}>
+        {docs.length ? docs.map((x) => <tr key={x.id}><td><b>{x.type}</b>{x.expiry ? sub(`Expires ${fmtDate(x.expiry)}`) : null}</td><td>{x.number || '-'}</td><td>{x.fileName || '-'}</td><td><StatusPill status={x.status} />{x.remarks ? sub(x.remarks) : null}</td></tr>)
+          : <tr><td colSpan={4}>No documents uploaded yet.</td></tr>}
+      </Table></Section>
+      <Section title="Salary structure">
+        {pa ? <><p style={{ fontSize: 12, marginBottom: 6 }}>Structure: <b>{nameOf(d.salaryStructures, pa.structureId)}</b> · Monthly gross <b>{inr(pa.monthlyGross)}</b> · effective {fmtDate(pa.effectiveFrom)} · EPF {pa.pfApplicable ? `Yes${pa.pfOnActualWage ? ' (actual wage)' : ''}${pa.vpfPct ? ` + VPF ${pa.vpfPct}%` : ''}` : 'No'}{pa.pfApplicable && pa.epsStatus ? ` · EPS: ${pa.epsStatus}` : ''}</p>
+          <Table testid="hr-emp-struct" head={['Component', 'Monthly ₹', 'Counts for PF']}>{split.map((x) => <tr key={x.code}><td><b>{x.code}</b> {x.name}</td><td>{inr(x.amount)}</td><td>{x.pfWage ? 'Yes' : '-'}</td></tr>)}
+            <tr style={{ fontWeight: 700, background: '#f1f6fb' }}><td>Gross</td><td>{inr(split.reduce((a, x) => a + x.amount, 0))}</td><td>PF wage {inr(pfWage)}</td></tr></Table></>
+          : <p style={{ fontSize: 12 }}>No salary assigned yet. Assign it in Payroll → Salary Assignment.</p>}
+      </Section>
+      <Section title="Payslips">
+        {slips.length ? <Table testid="hr-emp-slips" head={['Month', 'Paid days', 'Gross earned', 'Deductions', 'Net pay', 'Payroll']}>{slips.map((s) => <tr key={s.month}><td><b>{fmtMonth(s.month)}</b>{s.line.slipNo ? sub(s.line.slipNo) : null}</td><td>{s.line.paidDays}/{s.line.monthDays}</td><td>{inr(s.line.grossEarned)}</td><td>{inr(s.line.totalDeductions)}</td><td><b>{inr(s.line.net)}</b></td><td><StatusPill status={s.status} /></td></tr>)}</Table>
+          : <p style={{ fontSize: 12 }}>No payslips yet. They appear here after a payroll run includes this employee.</p>}
+      </Section>
       <Section title="Posting history"><Table testid="hr-emp-posts" head={['From', 'Department', 'Designation', 'Reporting to', 'Reason']}>{posts.map((a) => <tr key={a.id}><td>{fmtDate(a.effectiveFrom)}</td><td>{nameOf(d.departments, a.departmentId)}</td><td>{nameOf(d.designations, a.designationId)}</td><td>{a.reportingToId ? empLabel(d, a.reportingToId) : '-'}</td><td>{a.reason}</td></tr>)}</Table></Section>
     </Dialog>
   );
