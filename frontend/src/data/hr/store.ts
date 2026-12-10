@@ -31,6 +31,27 @@ function persist() {
   try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
   catch { throw new HrError('The browser storage is full, so this change could not be saved.'); }
 }
+/** Brings already-saved data up to the Nov-2026 PF rules without touching paid/approved runs:
+ *  - effective-dated EPF/EPS/EDLI ceilings (EPF & EDLI to 25,000 from 17 Sep 2026, EPS pensionable wage kept at 15,000);
+ *  - a separate EPS ceiling in settings;
+ *  - the fixed Special Allowance classified as a PF (statutory) wage in every structure (Basic already is; HRA, conveyance and medical stay excluded);
+ *  - an EPS membership status on each salary assignment (new joiners on/after the ceiling date are left Pending Verification, not assumed members).
+ *  Historical salary slips and run lines keep their own stored figures and are never recalculated here. */
+function migratePf(out: any) {
+  const c = out.settings?.epf; if (c) {
+    if (c.epsCeiling == null) c.epsCeiling = c.wageCeiling;
+    if (!Array.isArray(c.ceilings)) c.ceilings = [];
+    if (!c.ceilings.some((r: Rec) => r.from === '2026-09-17')) c.ceilings.push({ from: '2026-09-17', epf: 25000, eps: 15000, edli: 25000, note: 'S.O. 5109(E): EPF & EDLI ceiling to 25,000; EPS pensionable wage retained at 15,000' });
+  }
+  for (const st of out.salaryStructures || []) for (const l of st.lines || []) { if (l.code === 'SPL' || l.calc === 'Balance' || l.code === 'BASIC') l.pfWage = true; }
+  const empById = new Map((out.employees || []).map((e: Rec) => [e.id, e]));
+  for (const a of out.payAssign || []) {
+    if (a.epsStatus) continue;
+    const e: any = empById.get(a.employeeId);
+    a.epsStatus = !a.pfApplicable ? 'Not eligible' : (e?.doj && e.doj >= '2026-09-17') ? 'Pending Verification' : 'Member';
+    a.pfMembershipDate ??= ''; a.prevPfMember ??= false; a.epsEligibleFrom ??= '';
+  }
+}
 /** Adds the starter employee Aarav Deshmukh (joined 05-11-2026, with his salary, documents and November attendance) to already saved data, without touching anything else. */
 function addDemoEmployee(out: any, s: HrDb) {
   // his salary is left for you to assign by hand: take back the one an earlier version added automatically
@@ -52,6 +73,7 @@ function upgrade(saved: any): HrDb {
   for (const c of DOC_COLLECTIONS) if (!Array.isArray(saved[c])) out[c] = s[c] || [];
   if (!saved.counters) out.counters = s.counters;
   out.settings = { ...s.settings, ...(saved.settings || {}) };
+  migratePf(out);
   addDemoEmployee(out, s);
   return retire(out);
 }

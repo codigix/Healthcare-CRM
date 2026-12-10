@@ -65,7 +65,9 @@ export type AssignForm = {
   pfApplicable: boolean; pfOnActualWage: boolean; vpfPct: string | number; esiApplicable: boolean; disabled: boolean;
   ptState: string; lwfState: string; uan: string; esiNo: string; pan: string;
   bankName: string; accountNo: string; ifsc: string; holder: string;
+  epsStatus?: string; pfMembershipDate?: string; prevPfMember?: boolean; epsEligibleFrom?: string;
 };
+export const EPS_STATUS = ['Pending Verification', 'Member', 'Not eligible'] as const;
 export function validateAssign(d: HrDb, f: AssignForm) {
   const e: Record<string, string> = {};
   const emp = byId(d.employees, f.employeeId); if (!emp) e.employeeId = 'Choose the employee';
@@ -99,7 +101,9 @@ export function saveAssignment(f: AssignForm, user: Actor) {
     for (const p of prev) { if (p.effectiveFrom >= f.effectiveFrom && prev.length) { /* replaced below */ } p.status = 'Superseded'; p.supersededAt = nowIso(); }
     const a = { id: uid('pas'), employeeId: f.employeeId, structureId: f.structureId, monthlyGross: Number(f.monthlyGross), effectiveFrom: f.effectiveFrom, pfApplicable: !!f.pfApplicable, pfOnActualWage: !!f.pfOnActualWage, vpfPct: Number(f.vpfPct || 0),
       esiApplicable: !!f.esiApplicable, disabled: !!f.disabled, ptState: f.ptState, lwfState: f.lwfState, uan: String(f.uan || '').trim(), esiNo: String(f.esiNo || '').trim(), pan: String(f.pan).trim().toUpperCase(),
-      bankName: String(f.bankName).trim(), accountNo: String(f.accountNo).trim(), ifsc: String(f.ifsc).trim().toUpperCase(), holder: String(f.holder).trim(), status: 'Active', createdAt: nowIso(), createdBy: actorName(user), log: [] };
+      bankName: String(f.bankName).trim(), accountNo: String(f.accountNo).trim(), ifsc: String(f.ifsc).trim().toUpperCase(), holder: String(f.holder).trim(),
+      epsStatus: f.pfApplicable ? (f.epsStatus || 'Pending Verification') : 'Not eligible', pfMembershipDate: String(f.pfMembershipDate || '').trim(), prevPfMember: !!f.prevPfMember, epsEligibleFrom: String(f.epsEligibleFrom || '').trim(),
+      status: 'Active', createdAt: nowIso(), createdBy: actorName(user), log: [] };
     logTo(a, user, prev.length ? 'Revised' : 'Assigned', `Gross Rs. ${a.monthlyGross} from ${a.effectiveFrom}`); d.payAssign.push(a);
     audit(d, 'salary assignment', a.employeeId, prev.length ? 'Revised' : 'Assigned', user, `Gross Rs. ${a.monthlyGross}`); return a;
   });
@@ -123,15 +127,34 @@ export function lwfFor(s: Rec, state: string, ym: string) {
   const cfg = s.lwf.states?.[state]; const m = Number(ym.slice(5, 7));
   return cfg && (cfg.months as number[]).includes(m) ? { employee: Number(cfg.employee), employer: Number(cfg.employer) } : { employee: 0, employer: 0 };
 }
-export function epfFor(s: Rec, pfWage: number, a: { pfApplicable: boolean; pfOnActualWage: boolean; vpfPct: number }) {
-  const z = { applicable: false, pfWage: 0, epfWage: 0, epsWage: 0, edliWage: 0, employee: 0, vpf: 0, eps: 0, epfEr: 0, edli: 0, admin: 0, employerTotal: 0 };
+/** The EPF, EPS and EDLI monthly wage ceilings in force for a payroll month, honouring effective-dated changes
+ * (e.g. S.O. 5109(E) from 17 Sep 2026: EPF & EDLI to 25,000, EPS pensionable wage retained at 15,000). A row applies
+ * to a month only when its effective date is on or before that month's first day, so November 2026 onward use the new
+ * values while earlier months keep the base. The split month (Sep 2026) is not calculated here: historical data is
+ * unavailable, so no day-split is implemented for the initial version. */
+export function epfCeilings(c: Rec, ym: string) {
+  let out = { epf: Number(c.wageCeiling), eps: Number(c.epsCeiling ?? c.wageCeiling), edli: Number(c.edliCeiling ?? c.wageCeiling) };
+  for (const r of [...(c.ceilings || [])].sort((a, b) => (String(a.from) < String(b.from) ? -1 : 1))) {
+    if (String(r.from) <= `${ym}-01`) out = { epf: Number(r.epf), eps: Number(r.eps), edli: Number(r.edli) };
+  }
+  return out;
+}
+export function epfFor(s: Rec, pfWage: number, a: { pfApplicable: boolean; pfOnActualWage: boolean; vpfPct: number; epsStatus?: string }, ym: string = today().slice(0, 7)) {
+  const z = { applicable: false, pfWage: 0, epfWage: 0, epsWage: 0, edliWage: 0, employee: 0, vpf: 0, eps: 0, epfEr: 0, edli: 0, admin: 0, employerTotal: 0, epsStatus: 'Not a member' };
   if (!s.epf?.enabled || !a.pfApplicable) return z;
-  const c = s.epf; const epfWage = a.pfOnActualWage ? pfWage : Math.min(pfWage, Number(c.wageCeiling));
-  const epsWage = Math.min(pfWage, Number(c.wageCeiling)); const edliWage = Math.min(pfWage, Number(c.edliCeiling));
-  const employee = R(epfWage * Number(c.employeePct) / 100); const vpf = a.vpfPct > 0 ? R(pfWage * a.vpfPct / 100) : 0;
-  const eps = R(epsWage * Number(c.epsPct) / 100); const erTotal = R(epfWage * Number(c.employeePct) / 100); const epfEr = Math.max(0, erTotal - eps);
+  const c = s.epf; const cap = epfCeilings(c, ym);
+  const epfWage = a.pfOnActualWage ? pfWage : Math.min(pfWage, cap.epf);
+  const edliWage = Math.min(pfWage, cap.edli);
+  const employee = R(epfWage * Number(c.employeePct) / 100); const vpf = a.vpfPct > 0 ? R(pfWage * Number(a.vpfPct) / 100) : 0;
+  const erTotal = R(epfWage * Number(c.employeePct) / 100);
+  // EPS only when the employee is a verified pension-scheme member; the pension wage keeps its own (lower) ceiling.
+  // When membership is Pending Verification or Not eligible, the whole employer share goes to EPF (no assumption of membership).
+  const epsStatus = a.epsStatus || 'Member';
+  const epsMember = epsStatus === 'Member';
+  const epsWage = epsMember ? Math.min(pfWage, cap.eps) : 0;
+  const eps = R(epsWage * Number(c.epsPct) / 100); const epfEr = Math.max(0, erTotal - eps);
   const edli = R(edliWage * Number(c.edliPct) / 100); const admin = R(epfWage * Number(c.adminPct) / 100);
-  return { applicable: true, pfWage, epfWage, epsWage, edliWage, employee, vpf, eps, epfEr, edli, admin, employerTotal: eps + epfEr + edli + admin };
+  return { applicable: true, pfWage, epfWage, epsWage, edliWage, employee, vpf, eps, epfEr, edli, admin, employerTotal: eps + epfEr + edli + admin, epsStatus };
 }
 export function esiFor(s: Rec, contractGross: number, earnedGross: number, a: { esiApplicable: boolean; disabled: boolean }) {
   const z = { applicable: false, wages: 0, employee: 0, employer: 0 };
@@ -217,7 +240,7 @@ export function payslipFor(d: HrDb, empId: string, ym: string, adj: Adjust = {},
   const otherEarning = R(Number(adj.otherEarning || 0));
   const earnedGross = earnings.reduce((x, y) => x + y.amount, 0) + otherEarning;
   const pfWage = earnings.filter((x) => x.pfWage).reduce((x, y) => x + y.amount, 0);
-  const epf = epfFor(s, pfWage, a as any);
+  const epf = epfFor(s, pfWage, a as any, ym);
   const esi = esiFor(s, a.monthlyGross, earnedGross, a as any);
   const gender = emp.gender || 'Male';
   const pt = ptFor(s, a.ptState, gender, earnedGross, ym);

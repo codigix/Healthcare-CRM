@@ -27,7 +27,7 @@ function Slip({ line, run, d }: { line: Rec; run: Rec; d: HrDb }) {
         <tbody>{rows.map((r, i) => <tr key={i}><td>{r[0]}</td><td style={{ textAlign: 'right' }}>{r[1]}</td><td>{r[2]}</td><td style={{ textAlign: 'right' }}>{r[3]}</td></tr>)}</tbody>
         <tfoot><tr style={{ fontWeight: 700, background: '#f1f6fb' }}><td>Gross earnings</td><td style={{ textAlign: 'right' }}>{inr(line.grossEarned)}</td><td>Total deductions</td><td style={{ textAlign: 'right' }}>{inr(line.totalDeductions)}</td></tr>
           <tr style={{ fontWeight: 700, background: '#e9f7ee' }}><td colSpan={3}>Net pay</td><td style={{ textAlign: 'right' }}>{inr(line.net)}</td></tr></tfoot></table>
-      <p className="evs-sub" style={{ marginTop: 6 }}>Employer contributions (not deducted): EPF {inr(line.epf.eps + line.epf.epfEr)} (EPS {inr(line.epf.eps)}, EPF {inr(line.epf.epfEr)}) + EDLI {inr(line.epf.edli)} + admin {inr(line.epf.admin)} · ESI {inr(line.employerEsi)} · LWF {inr(line.employerLwf)}. {est.name}.</p>
+      <p className="evs-sub" style={{ marginTop: 6 }}>Employer contributions (not deducted): EPF {inr(line.epf.eps + line.epf.epfEr)} (EPS {inr(line.epf.eps)}, EPF {inr(line.epf.epfEr)}) + EDLI {inr(line.epf.edli)} + admin {inr(line.epf.admin)} · ESI {inr(line.employerEsi)} · LWF {inr(line.employerLwf)}. {est.name}.{line.epf.applicable && line.epf.epsStatus && line.epf.epsStatus !== 'Member' ? ` EPS pension split ${line.epf.epsStatus === 'Pending Verification' ? 'pending verification' : 'not applicable'}; whole employer share shown under EPF.` : ''}</p>
     </div>
   );
 }
