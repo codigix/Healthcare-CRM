@@ -96,8 +96,6 @@ export function checkIn(id: string): Row {
 export function callPatient(id: string): Row {
   const db = getDb(); const a = apptOf(id);
   if (a.status !== 'Checked-in') throw new DbError(a.status === 'Booked' ? 'The patient has not been checked in yet' : `This token is ${String(a.status).toLowerCase()}`);
-  const busy = db.appointments.find((x) => x.doctorId === a.doctorId && x.date === a.date && x.status === 'In consultation');
-  if (busy) throw new DbError(`${staffName(db, a.doctorId)} is already seeing token ${tokenLabel(busy.tokenNo)}. Complete that visit first.`);
   return update('appointments', id, { status: 'In consultation', calledAt: new Date().toISOString() });
 }
 export function skipToken(id: string): Row {
