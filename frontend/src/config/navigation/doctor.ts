@@ -47,9 +47,7 @@ export const doctorMenu: NavItem[] = [
         href: "/doctor/orders/laboratory",
         subItems: [
           { label: "Lab Test Requests", href: "/doctor/orders/laboratory" },
-          { label: "Lab Results", href: "/diagnostics/patient-reports/laboratory" },
           { label: "Radiology Requests", href: "/doctor/orders/radiology" },
-          { label: "Radiology Reports", href: "/diagnostics/patient-reports/radiology" },
         ]
       },
       ipdDoctorMenuItem,

@@ -51,6 +51,8 @@ export function RequestFormModal({ category, onClose, onDone, presetPatientId = 
   const [history, setHistory] = useState(''); const [dx, setDx] = useState(''); const [meds, setMeds] = useState(''); const [notes, setNotes] = useState('');
   const [picked, setPicked] = useState<string[]>([]); const [q, setQ] = useState(''); const [other, setOther] = useState(''); const [fasting, setFasting] = useState(false);
   const [body, setBody] = useState(''); const [side, setSide] = useState('Not applicable'); const [contrast, setContrast] = useState(''); const [preg, setPreg] = useState('Not applicable'); const [allergy, setAllergy] = useState(''); const [implants, setImplants] = useState('');
+  const [numImages, setNumImages] = useState(''); const [machineRoom, setMachineRoom] = useState(''); const [positioningNotes, setPositioningNotes] = useState('');
+  const [wardBed, setWardBed] = useState(''); const [patientContact, setPatientContact] = useState(''); const [requiredByTime, setRequiredByTime] = useState(''); const [knownAllergies, setKnownAllergies] = useState(''); const [icdCode, setIcdCode] = useState('');
   const [declared, setDeclared] = useState(false); const [err, setErr] = useState(''); const [made, setMade] = useState<RequestGroup | null>(null); const [busy, setBusy] = useState(false);
 
   const catalogue = isLab ? LAB_TESTS : RADIOLOGY_TESTS;
@@ -61,14 +63,15 @@ export function RequestFormModal({ category, onClose, onDone, presetPatientId = 
   const appt = patient ? db.appointments.find((a) => a.patientId === patient.id && a.date === todayStr() && (!doctorId || a.doctorId === doctorId) && !['Cancelled', 'No-show'].includes(a.status)) : undefined;
   const female = patient?.gender === 'Female'; const age = patient ? parseInt(ageOf(patient.dob)) || 0 : 0; const askPreg = !isLab && female && age >= 12 && age <= 55;
 
-  const pickPatient = (p: Row | null) => { setPatient(p); if (p) { const e = db.encounters.find((x) => x.patientId === p.id && isActive(x) && (!mine || x.doctorId === mine)); if (e && !dx) setDx((e.diagnoses || []).map((d: any) => d.name).join('; ')); if (e && !history) setHistory(e.chiefComplaint || ''); } };
+  const pickPatient = (p: Row | null) => { setPatient(p); if (p) { const e = db.encounters.find((x) => x.patientId === p.id && isActive(x) && (!mine || x.doctorId === mine)); if (e && !dx) setDx((e.diagnoses || []).map((d: any) => d.name).join('; ')); if (e && !history) setHistory(e.chiefComplaint || ''); if (!patientContact && (p as any).phone) setPatientContact((p as any).phone); } };
 
   const submit = async (e: React.FormEvent) => {
     e.preventDefault(); setErr(''); setBusy(true);
     try {
       const tests = [...picked, ...(other.trim() ? [other.trim()] : [])];
       const rows = createRequest({ category, patientId: patient?.id || '', doctorId, appointmentId: encounter?.appointmentId || appt?.id, encounterId: encounter?.id, priority, requestedFor: date, clinicalHistory: history, provisionalDiagnosis: dx, relevantMedication: meds, notes, tests, fasting: fasting || needsFast, collectionPoint: point,
-        bodyPart: body, laterality: side, contrast, pregnant: askPreg ? preg : 'Not applicable', allergy, implants, declared });
+        wardBed, patientContact, requiredByTime, knownAllergies, icdCode,
+        bodyPart: body, laterality: side, contrast, pregnant: askPreg ? preg : 'Not applicable', allergy, implants, numImages, machineRoom, positioningNotes, declared });
       const g = groupRequests(getDb().diagnosticOrders.filter((o) => o.requestNo === rows[0].requestNo))[0];
       setMade(g); onDone(`${g.requestNo} created: ${tests.length} ${isLab ? 'test' : 'stud'}${tests.length === 1 ? (isLab ? '' : 'y') : (isLab ? 's' : 'ies')} sent to the ${isLab ? 'laboratory' : 'radiology department'}.`);
     } catch (x) { setErr(errMsg(x)); } finally { setBusy(false); }
@@ -81,7 +84,7 @@ export function RequestFormModal({ category, onClose, onDone, presetPatientId = 
         <CheckCircle2 size={40} className="mx-auto" style={{ color: '#1d7a43' }} />
         <p style={{ fontSize: 22, fontWeight: 700, color: '#0d3b6e', margin: '6px 0' }} data-testid="made-no">{made.requestNo}</p>
         <p className="evs-sub" style={{ fontSize: 12.5, marginBottom: 12 }}>{made.tests.length} {isLab ? 'test(s)' : 'stud(ies)'} for {patient ? fullName(patient) : ''} were sent to the {isLab ? 'laboratory' : 'radiology department'}. The result and report will show on your Results page.</p>
-        <div className="flex flex-wrap justify-center gap-2"><button type="button" onClick={() => pdf('view')} className="ecl-ibtn evs-save"><Eye size={14} /><span>View request form</span></button><button type="button" onClick={() => pdf('download')} className="ecl-ibtn evs-save" style={{ background: '#2e7d32' }}><Download size={14} /><span>Download</span></button><button type="button" onClick={() => pdf('print')} className="ecl-ibtn evs-save" style={{ background: '#6b7480' }}><Printer size={14} /><span>Print</span></button></div>
+        <div className="flex flex-wrap justify-center gap-2"><button type="button" onClick={() => pdf('view')} className="ecl-ibtn evs-save"><Eye size={14} /><span>View request form</span></button></div>
         {err && <p className="evs-note bad" role="alert">{err}</p>}
         <div style={{ marginTop: 12 }}><button type="button" onClick={onClose} className="ecl-ibtn evs-save" style={{ background: '#6b7480' }}>Close</button></div>
       </div>
@@ -101,8 +104,11 @@ export function RequestFormModal({ category, onClose, onDone, presetPatientId = 
           <div className="evs-grid2">
             {reqF('Priority', <select value={priority} onChange={(e) => setPriority(e.target.value)} data-testid="req-priority">{PRIORITIES.map((p) => <option key={p}>{p}</option>)}</select>, true)}
             {reqF('Required on', <input type="date" min={todayStr()} value={date} onChange={(e) => setDate(e.target.value)} data-testid="req-date" />, true)}
-            {isLab && reqF('Collection point', <select value={point} onChange={(e) => setPoint(e.target.value)}>{['OPD lab', 'Ward bedside', 'Emergency', 'Home collection'].map((p) => <option key={p}>{p}</option>)}</select>)}
+            {isLab && reqF('Collection point', <select value={point} onChange={(e) => setPoint(e.target.value)}>{['OPD lab', 'Ward bedside', 'Emergency', 'ICU', 'Operation theatre', 'Home collection'].map((p) => <option key={p}>{p}</option>)}</select>)}
             {reqF('Requesting doctor', mine ? <input readOnly className="evs-ro" value={staffName(db, mine)} /> : <select value={doctorId} onChange={(e) => setDoctorId(e.target.value)}><option value="">Select doctor</option>{doctorsOf(db).map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select>, true)}
+            {isLab && (priority === 'STAT' || priority === 'Urgent') && reqF('Required by time', <input type="time" value={requiredByTime} onChange={(e) => setRequiredByTime(e.target.value)} data-testid="req-time" />)}
+            {isLab && (point === 'Ward bedside' || point === 'Emergency' || point === 'ICU' || point === 'Operation theatre') && reqF('Ward / Bed no.', <input value={wardBed} onChange={(e) => setWardBed(e.target.value)} placeholder="e.g. Ward 3 / Bed 12" data-testid="req-ward" />, true)}
+            {isLab && point === 'Home collection' && reqF('Patient contact phone', <input type="tel" value={patientContact} onChange={(e) => setPatientContact(e.target.value)} placeholder="Mobile number for collector" data-testid="req-contact" />, true)}
           </div>
         </EclSection>
 
@@ -110,7 +116,7 @@ export function RequestFormModal({ category, onClose, onDone, presetPatientId = 
           {reqF('Clinical history / reason', <textarea rows={2} value={history} onChange={(e) => setHistory(e.target.value)} data-testid="req-history" placeholder="Symptoms, duration, what you want to rule out" />, true)}
           <div className="evs-grid2">
             {reqF('Provisional diagnosis', <input value={dx} onChange={(e) => setDx(e.target.value)} data-testid="req-dx" />, true)}
-            {reqF('Current medication', <input value={meds} onChange={(e) => setMeds(e.target.value)} placeholder="Relevant history" />)}
+            {reqF('Current medication', <input value={meds} onChange={(e) => setMeds(e.target.value)} placeholder="Drugs currently taken" />)}
           </div>
         </EclSection>
 
@@ -133,7 +139,10 @@ export function RequestFormModal({ category, onClose, onDone, presetPatientId = 
               {askPreg && reqF('Pregnancy status', <select value={preg} onChange={(e) => setPreg(e.target.value)} data-testid="req-preg">{PREGNANCY.map((p) => <option key={p}>{p}</option>)}</select>, true)}
               {reqF('Allergies', <input value={allergy} onChange={(e) => setAllergy(e.target.value)} placeholder="Contrast / drugs" />)}
               {reqF('Implants / pacemaker', <input value={implants} onChange={(e) => setImplants(e.target.value)} />)}
+              {reqF('Number of images expected', <input type="number" min="0" value={numImages} onChange={(e) => setNumImages(e.target.value)} placeholder="e.g. 4" />)}
+              {reqF('Preferred machine / room', <input value={machineRoom} onChange={(e) => setMachineRoom(e.target.value)} placeholder="e.g. CT room 1, MRI suite" />)}
             </div>
+            {reqF('Positioning / special instructions', <textarea rows={2} value={positioningNotes} onChange={(e) => setPositioningNotes(e.target.value)} placeholder="Special positioning, breath-hold instructions, protocol notes…" />)}
           </EclSection>)}
 
         <EclSection n={isLab ? 5 : 6} title="Notes and confirmation">

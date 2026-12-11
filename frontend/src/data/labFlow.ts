@@ -22,7 +22,7 @@ export function stageOf(o: Row): Stage {
 export interface Param { name: string; unit: string; range: string; method?: string }
 const P = (name: string, unit: string, range: string, method = ''): Param => ({ name, unit, range, method });
 export const METHODS = ['Automated analyzer', 'Photometry', 'Manual', 'Microscopy', 'ELISA', 'Rapid test', 'Electrode'];
-const PARAMS: Record<string, Param[]> = {
+export const TEST_PARAMS: Record<string, Param[]> = {
   'Complete blood count (CBC)': [P('Haemoglobin', 'g/dL', '13.0-17.0'), P('Total WBC count', 'x10^3/uL', '4.0-11.0'), P('RBC count', 'x10^6/uL', '4.5-5.9'), P('Platelet count', 'x10^3/uL', '150-410'), P('Haematocrit', '%', '40-52'), P('MCV', 'fL', '80-100')],
   ESR: [P('ESR (1st hour)', 'mm/hr', '0-15')],
   'Blood sugar (fasting)': [P('Fasting plasma glucose', 'mg/dL', '70-100')],
@@ -106,7 +106,7 @@ export function rowsFor(o: Row): ResultRow[] {
     };
     return RAD_ROWS.map((p) => ({ name: p.name, method: '', result: pre[p.name] || '', range: '', unit: '', abnormal: false }));
   }
-  const list = PARAMS[o.testName] || [P(o.testName, '', '')];
+  const list = TEST_PARAMS[o.testName] || [P(o.testName, '', '')];
   return list.map((p) => ({ name: p.name, method: p.method || '', result: '', range: p.range, unit: p.unit, abnormal: false }));
 }
 /** A number outside a "low-high" range is abnormal. Text results are never flagged here. */
@@ -242,6 +242,64 @@ export function dispatchReport(id: string, by: string): Row {
   return update('diagnosticOrders', id, { reportDispatchedAt: nowIso(), reportDispatchedBy: by });
 }
 export function markPrinted(id: string, by: string): Row { return update('diagnosticOrders', id, { reportPrintedAt: nowIso(), reportPrintedBy: by }); }
+
+// ---------------------------------------------------------------- simplified workflow (schedule → upload → dispatch)
+
+export interface ScheduleExtra { collectionMode?: 'Hospital' | 'Home'; homeAddress?: string; homePhone?: string; schedulerNotes?: string; }
+/** Simplified step 1: acknowledge the request and set the collection / scan date. */
+export function scheduleOrder(id: string, scheduledDate: string, by: string, extra?: ScheduleExtra): Row {
+  const o = orderOf(id);
+  if (o.status === 'Cancelled') throw new DbError('This request was cancelled');
+  if (o.status === 'Completed') throw new DbError('The report has already been dispatched');
+  if (!String(by).trim()) throw new DbError('Enter the name of the person scheduling this');
+  const now = nowIso();
+  const patch: Record<string, unknown> = { acknowledgedAt: now, acknowledgedBy: by.trim() };
+  if (scheduledDate) patch.scheduledAt = new Date(scheduledDate).toISOString();
+  if (extra?.collectionMode) patch.collectionMode = extra.collectionMode;
+  if (extra?.homeAddress) patch.homeAddress = extra.homeAddress;
+  if (extra?.homePhone) patch.homePhone = extra.homePhone;
+  if (extra?.schedulerNotes) patch.schedulerNotes = extra.schedulerNotes;
+  return update('diagnosticOrders', id, patch);
+}
+
+/** Simplified step 2: upload the report file and mark ready for dispatch. The doctor cannot see it yet. */
+export function uploadReportSimple(id: string, fileData: string, fileName: string, by: string): Row {
+  const o = orderOf(id);
+  if (o.status === 'Cancelled') throw new DbError('This request was cancelled');
+  if (o.status === 'Completed' && o.reportDispatchedAt) throw new DbError('Report already sent to the doctor');
+  if (!fileData || !fileData.startsWith('data:')) throw new DbError('Upload a PDF or image file for the report');
+  if (!String(by).trim()) throw new DbError('Enter your name');
+  const now = nowIso();
+  return update('diagnosticOrders', id, {
+    acknowledgedAt: o.acknowledgedAt || now,
+    acknowledgedBy: o.acknowledgedBy || by.trim(),
+    processingAt: now, processedBy: by.trim(),
+    resultEnteredAt: now, resultEnteredBy: by.trim(),
+    verifiedAt: now, verifiedBy: by.trim(),
+    finalizedAt: now, finalizedBy: by.trim(),
+    finalFileData: fileData, finalFileName: fileName, finalFileSize: 0,
+    status: 'In process',
+    reportSimple: true,
+  });
+}
+
+/** Simplified step 3: dispatch the uploaded report to the doctor's Test Results.
+ *  Wraps the existing dispatchReport so the caller does not import two functions. */
+export function dispatchSimpleReport(id: string, by: string): Row {
+  return dispatchReport(id, by);
+}
+
+/** True when a request went through the simplified upload path. */
+export const isSimpleReport = (o: Row) => !!o.reportSimple || (!o.resultRows && !!o.finalFileData);
+
+/** Simplified stage label for the diagnostics desk. */
+export function simpleStageOf(o: Row): 'Pending' | 'Scheduled' | 'Report Ready' | 'Sent to Doctor' | 'Cancelled' {
+  if (o.status === 'Cancelled') return 'Cancelled';
+  if (o.reportDispatchedAt || (o.status === 'Completed' && o.reportDispatchedAt)) return 'Sent to Doctor';
+  if (o.finalizedAt || (o.status === 'Completed')) return 'Report Ready';
+  if (o.acknowledgedAt) return 'Scheduled';
+  return 'Pending';
+}
 
 // ---------------------------------------------------------------- report PDF
 export async function buildReportPdf(db: Db, o: Row): Promise<{ dataUrl: string; fileName: string; size: number }> {

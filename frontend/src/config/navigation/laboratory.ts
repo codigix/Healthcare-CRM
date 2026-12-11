@@ -1,7 +1,6 @@
 import { Activity, BarChart3, Clipboard, ClipboardList, FileText, FlaskConical, LayoutDashboard, ScanLine, Wrench } from "lucide-react";
 import type { NavItem } from "./types";
 
-// Workflow menu: only the sections this department uses, in the order the work flows.
 export const laboratoryMenu: NavItem[] = [
     {
       icon: LayoutDashboard,
@@ -9,34 +8,14 @@ export const laboratoryMenu: NavItem[] = [
       href: "/dashboard/laboratory",
     },
     {
-      icon: ClipboardList,
-      label: "Investigation Workflow",
-      href: "/diagnostics/investigation/laboratory",
-      subItems: [
-        { label: "Investigation Information", href: "/diagnostics/investigation/laboratory" },
-        { label: "Test Acknowledge", href: "/diagnostics/investigation/laboratory?stage=acknowledge" },
-        { label: "Sample Collection", href: "/diagnostics/investigation/laboratory?stage=sample" },
-        { label: "Dispatch To Lab", href: "/diagnostics/investigation/laboratory?stage=dispatch" },
-        { label: "Result Entry", href: "/diagnostics/investigation/laboratory?stage=entry" },
-        { label: "Lab Finalization", href: "/diagnostics/investigation/laboratory?stage=finalize" },
-        { label: "Report Printing", href: "/diagnostics/investigation/laboratory?stage=print" },
-        { label: "Report Dispatch", href: "/diagnostics/investigation/laboratory?stage=report" },
-      ],
+      icon: FlaskConical,
+      label: "Lab Requests",
+      href: "/diagnostics/lab-requests",
     },
     {
       icon: ScanLine,
-      label: "Radiology Workflow",
-      href: "/diagnostics/investigation/radiology",
-      subItems: [
-        { label: "Radiology Information", href: "/diagnostics/investigation/radiology" },
-        { label: "Order Acknowledgement", href: "/diagnostics/investigation/radiology?stage=acknowledge" },
-        { label: "Imaging / Scan Processing", href: "/diagnostics/investigation/radiology?stage=scan" },
-        { label: "Radiology Report Entry", href: "/diagnostics/investigation/radiology?stage=entry" },
-        { label: "Radiology Verification", href: "/diagnostics/investigation/radiology?stage=verify" },
-        { label: "Radiology Finalization", href: "/diagnostics/investigation/radiology?stage=finalize" },
-        { label: "Report Printing", href: "/diagnostics/investigation/radiology?stage=print" },
-        { label: "Report Dispatch", href: "/diagnostics/investigation/radiology?stage=report" },
-      ],
+      label: "Radiology Requests",
+      href: "/diagnostics/radiology-requests",
     },
     {
       icon: ClipboardList,

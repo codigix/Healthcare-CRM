@@ -35,8 +35,11 @@ export interface RequestInput {
   category: Category; patientId: string; doctorId: string; appointmentId?: string; encounterId?: string;
   priority: string; requestedFor: string; clinicalHistory: string; provisionalDiagnosis: string; relevantMedication?: string; notes?: string;
   tests: string[]; fasting?: boolean; collectionPoint?: string;
+  // lab collection extras
+  wardBed?: string; patientContact?: string; requiredByTime?: string; knownAllergies?: string; icdCode?: string;
   // radiology only
   bodyPart?: string; laterality?: string; contrast?: string; pregnant?: string; allergy?: string; implants?: string;
+  numImages?: string; machineRoom?: string; positioningNotes?: string;
   declared: boolean;
 }
 
@@ -69,8 +72,10 @@ export function createRequest(x: RequestInput): Row[] {
       out.push(tx.create('diagnosticOrders', {
         requestNo, category: x.category, patientId: x.patientId, doctorId: x.doctorId, appointmentId: x.appointmentId || '', encounterId: x.encounterId || '', testName: t, priority: x.priority, status: 'Ordered',
         clinicalHistory: x.clinicalHistory.trim(), provisionalDiagnosis: x.provisionalDiagnosis.trim(), relevantMedication: x.relevantMedication || '', notes: x.notes || '', requestedFor: x.requestedFor || todayStr(), collectionPoint: x.collectionPoint || 'OPD lab',
+        wardBed: x.wardBed || '', patientContact: x.patientContact || '', requiredByTime: x.requiredByTime || '', knownAllergies: x.knownAllergies || '', icdCode: x.icdCode || '',
         specimen: x.category === 'Laboratory' ? sp?.specimen || 'As per lab' : '', fasting: x.category === 'Laboratory' ? (x.fasting || sp?.fasting ? 'Yes' : 'No') : '',
         bodyPart: x.bodyPart || '', laterality: x.laterality || '', contrast: x.contrast || '', pregnant: x.pregnant || '', allergy: x.allergy || '', implants: x.implants || '',
+        numImages: x.numImages || '', machineRoom: x.machineRoom || '', positioningNotes: x.positioningNotes || '',
         result: '', abnormal: false, fileName: '', fileSize: 0, fileData: '', orderedAt: nowIso(), completedAt: '', reviewedAt: '',
       }));
     }
