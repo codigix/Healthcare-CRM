@@ -15,7 +15,33 @@ export const ipdMenuItem: NavItem = {
     { label: "Bed Status", href: "/ipd/bed-status" },
     { label: "Discharge", href: "/ipd/discharge" },
     { label: "Discharge Cancellation", href: "/ipd/discharge-cancellation" },
+    { label: "Admission Requests", href: "/ipd/admission-requests" },
+    { label: "Discharge Requests", href: "/ipd/discharge-requests" },
     { label: "Reports", href: "/ipd/reports" },
+  ],
+};
+
+/** Doctor-facing IPD menu: request only — no direct admission, discharge or bed management. */
+export const ipdDoctorMenuItem: NavItem = {
+  icon: BedDouble,
+  label: "IPD / Inpatients",
+  href: "/ipd/patients",
+  subItems: [
+    { label: "Patient List (view)", href: "/ipd/patients" },
+    { label: "Request Admission", href: "/doctor/ipd-request" },
+    { label: "Request Discharge", href: "/doctor/discharge-request" },
+  ],
+};
+
+/** Nurse-facing IPD menu: view patient list + request discharge. */
+export const ipdNurseMenuItem: NavItem = {
+  icon: BedDouble,
+  label: "IPD / Inpatients",
+  href: "/ipd/patients",
+  subItems: [
+    { label: "Patient List (view)", href: "/ipd/patients" },
+    { label: "Bed Status (view)", href: "/ipd/bed-status" },
+    { label: "Request Discharge", href: "/nurse/discharge-request" },
   ],
 };
 

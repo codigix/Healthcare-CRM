@@ -28,8 +28,8 @@ export const CLINICAL_COLLECTIONS = ['prescriptions', 'diagnosticOrders', 'encou
 export const LAB_COLLECTIONS = ['samples', 'homeCollections'] as const;
 export const RAD_COLLECTIONS = ['radRooms', 'radProtocols', 'reportSignatures', 'reportDownloads'] as const;
 export const EQUIP_COLLECTIONS = ['equipment', 'eqPlans', 'eqWorkOrders', 'eqContracts', 'eqCalibrations', 'eqDowntimes'] as const;
-// In-Patient Management: audit trail of every admission, edit, bed transfer, bed status change, discharge and cancellation.
-export const IPD_COLLECTIONS = ['ipdEvents'] as const;
+// In-Patient Management: audit trail + doctor/nurse admission & discharge requests sent to reception.
+export const IPD_COLLECTIONS = ['ipdEvents', 'ipdAdmissionRequests', 'ipdDischargeRequests'] as const;
 export const COLLECTIONS = [...ADMIN_COLLECTIONS, ...RECEPTION_COLLECTIONS, ...CLINICAL_COLLECTIONS, ...LAB_COLLECTIONS, ...RAD_COLLECTIONS, ...EQUIP_COLLECTIONS, ...IPD_COLLECTIONS] as const;
 export type CollectionName = (typeof COLLECTIONS)[number];
 export type Db = Record<CollectionName, Row[]>;

@@ -1,6 +1,6 @@
-import { LayoutDashboard, Stethoscope, Calendar, Pill, FlaskConical, Hotel } from "lucide-react";
+import { LayoutDashboard, Stethoscope, Calendar, Pill, FlaskConical } from "lucide-react";
 import type { NavItem } from "./types";
-import { ipdMenuItem } from "./ipd";
+import { ipdDoctorMenuItem } from "./ipd";
 
 // Doctor department menu: 8 sections. Most items reuse screens that already existed
 // (patients, appointments, prescriptions, /doctor/*, diagnostics reports, pharmacy medicines).
@@ -52,14 +52,5 @@ export const doctorMenu: NavItem[] = [
           { label: "Radiology Reports", href: "/diagnostics/patient-reports/radiology" },
         ]
       },
-      {
-        icon: Hotel,
-        label: "IPD / Inpatients",
-        href: "/ipd/patients",
-        // In-Patient Management pages (admit -> transfer -> bed status -> discharge).
-        // "Admitted / Discharged Patient List" replaces the old "Admitted Patients" entry.
-        subItems: [
-          ...(ipdMenuItem.subItems || []),
-        ]
-      },
+      ipdDoctorMenuItem,
 ];
