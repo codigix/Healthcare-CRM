@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { memo } from "react";
+import { memo, useState } from "react";
 import { ChevronDown, Loader2 } from "lucide-react";
 import type { NavItem } from "@/config/navigation";
 
@@ -36,6 +36,8 @@ function SidebarNavItem({
   const Icon = item.icon;
   const hasSubItems = !!item.subItems && item.subItems.length > 0;
   const key = itemKey(item);
+  const [openGroups, setOpenGroups] = useState<string[]>([]);
+  const toggleGroup = (k: string) => setOpenGroups((p) => (p.includes(k) ? p.filter((x) => x !== k) : [...p, k]));
 
   const isActive = hasSubItems
     ? currentPath.startsWith(item.href)
@@ -80,7 +82,7 @@ function SidebarNavItem({
         </Link>
         <div className="ecl-flyout hidden group-hover:block">
           <p className="ecl-flyout-title">{item.label}</p>
-          {hasSubItems && (subItems ?? item.subItems)!.map((sub) => (
+          {hasSubItems && (subItems ?? item.subItems)!.flatMap((s) => s.subItems?.length ? s.subItems : [s]).map((sub) => (
             <Link key={`${sub.href}-${sub.label}`} href={sub.href} aria-current={currentPath === sub.href ? "page" : undefined} className={`ecl-flyout-link ${currentPath === sub.href ? "ecl-flyout-active" : ""}`} onClick={() => onNavigate(sub.href)}>{sub.label}</Link>
           ))}
         </div>
@@ -135,6 +137,45 @@ function SidebarNavItem({
         <div className="ml-6 mt-1 space-y-0.5 border-l border-dark-tertiary pl-3">
           {(subItems ?? item.subItems)!.map((sub) => {
             const subActive = currentPath === sub.href;
+            if (sub.subItems?.length) {
+              const gKey = `${sub.label}|${sub.href}`;
+              const inside = sub.subItems.some((c) => currentPath.split("?")[0] === c.href);
+              const open = openGroups.includes(gKey) || inside;
+              const GIcon = sub.icon;
+              return (
+                <div key={gKey}>
+                  <button
+                    type="button"
+                    onClick={() => toggleGroup(gKey)}
+                    aria-expanded={open}
+                    className={`flex w-full items-center gap-2 rounded-md px-2.5 py-1.5 text-xs transition-colors ${inside ? "text-white" : "text-gray-300 hover:bg-dark-tertiary hover:text-white"}`}
+                  >
+                    {GIcon && <GIcon size={14} className="shrink-0" />}
+                    <span className="flex-1 truncate text-left">{sub.label}</span>
+                    <ChevronDown size={13} className={`shrink-0 text-gray-500 transition-transform duration-200 ${open ? "rotate-180" : ""}`} />
+                  </button>
+                  {open && (
+                    <div className="ml-3 mt-0.5 space-y-0.5 border-l border-dark-tertiary pl-2">
+                      {sub.subItems.map((c) => {
+                        const cActive = currentPath === c.href;
+                        return (
+                          <Link
+                            key={`${c.href}-${c.label}`}
+                            href={c.href}
+                            aria-current={cActive ? "page" : undefined}
+                            className={`flex items-center justify-between gap-2 rounded-md px-2.5 py-1.5 text-xs transition-colors ${cActive ? "bg-accent font-medium text-[#fff]" : "text-gray-400 hover:bg-dark-tertiary hover:text-gray-200"}`}
+                            onClick={() => onNavigate(c.href)}
+                          >
+                            <span className="truncate">{c.label}</span>
+                            {pendingHref === c.href && <Loader2 size={12} className="shrink-0 animate-spin text-accent" aria-label="Loading" />}
+                          </Link>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
+              );
+            }
             return (
               <Link
                 key={`${sub.href}-${sub.label}`}

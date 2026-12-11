@@ -39,7 +39,7 @@ function SearchWatcher({ onChange }: { onChange: (s: string) => void }) {
 function filterItem(item: NavItem, q: string): NavItem | null {
   if (!q) return item;
   if (item.label.toLowerCase().includes(q)) return item;
-  const subs = item.subItems?.filter((s) => s.label.toLowerCase().includes(q));
+  const subs = item.subItems?.filter((s) => s.label.toLowerCase().includes(q) || s.subItems?.some((c) => c.label.toLowerCase().includes(q)));
   return subs && subs.length ? { ...item, subItems: subs } : null;
 }
 
@@ -72,7 +72,7 @@ export default function Sidebar() {
   const currentPath = search ? `${pathname}?${search}` : pathname;
   const q = query.trim().toLowerCase();
   const pendingFor = (item: NavItem): string | null =>
-    pendingPath && (item.href === pendingPath || item.subItems?.some((s) => s.href === pendingPath))
+    pendingPath && (item.href === pendingPath || item.subItems?.some((s) => s.href === pendingPath || s.subItems?.some((c) => c.href === pendingPath)))
       ? pendingPath
       : null;
 
@@ -82,7 +82,7 @@ export default function Sidebar() {
       (item) =>
         item.subItems?.length &&
         (pathname.startsWith(item.href) ||
-          item.subItems.some((s) => s.href === pathname))
+          item.subItems.some((s) => s.href === pathname || s.subItems?.some((c) => c.href === pathname)))
     );
     if (active) {
       const key = itemKey(active);
