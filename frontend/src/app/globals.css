@@ -1279,3 +1279,31 @@ body .ecl-ptable th { background: #cfe0f1; color: #3b4148; font-weight: 500; tex
 .evs-crud .evs-crud-body .pill.text-gray-400,.evs-crud .evs-crud-body .pill.text-red-400,.evs-crud .evs-crud-body .pill.text-red-500{color:#9aa3ad!important}
 .evs-crud .evs-crud-body td button.text-gray-400{color:#1b5fa8!important}
 .evs-crud .evs-crud-body td button.text-gray-400:hover{background:#e6f1fb!important}
+
+/* Hospital Management + Super Admin dashboard: eClinic look for the shared panels, tabs, forms and tables (scoped, no page code changed) */
+.evs-hosp .evs-crud-body{padding:12px 16px 20px}
+.evs-hosp .evs-crud-body .space-y-4>*+*,.evs-hosp .evs-crud-body .space-y-6>*+*,.evs-hosp .evs-crud-body .space-y-2>*+*{margin-top:12px}
+.evs-hosp .evs-crud-body h1{display:none}
+.evs-hosp .evs-crud-body .rounded-lg,.evs-hosp .evs-crud-body .rounded-xl,.evs-hosp .evs-crud-body .rounded-2xl,.evs-hosp .evs-crud-body .rounded{border-radius:0!important}
+.evs-hosp .evs-crud-body p.uppercase{color:#0d59a0!important;font-size:11px;font-weight:700;letter-spacing:.06em}
+.evs-hosp .evs-crud-body section.bg-dark-secondary,.evs-hosp .evs-crud-body .card,.evs-hosp .evs-crud-body div.bg-dark-secondary.border{background:#fff!important;border:1px solid #cfd8e3!important;box-shadow:none!important}
+.evs-hosp .evs-crud-body .card{padding:14px 16px}
+.evs-hosp .evs-crud-body section.rounded-2xl>div:first-child{background:#bad7f2;padding:6px 12px!important;margin:0}
+.evs-hosp .evs-crud-body section.rounded-2xl>div:first-child h2{font-size:13px;font-weight:700;color:#0d3b6e!important}
+.evs-hosp .evs-crud-body section.rounded-2xl>div:last-child{padding:12px 14px 14px!important}
+.evs-hosp .evs-crud-body h2,.evs-hosp .evs-crud-body h3{color:#0d3b6e!important}
+.evs-hosp .evs-crud-body [role=tablist]{display:flex;flex-wrap:wrap;background:#1e9bea;padding:0!important;gap:0!important;border-radius:0!important;width:100%}
+.evs-hosp .evs-crud-body [role=tablist] button{padding:9px 18px!important;font-size:11px!important;font-weight:700!important;letter-spacing:.05em;text-transform:uppercase;color:#fff!important;background:transparent!important;border-radius:0!important;border-bottom:3px solid transparent;box-shadow:none!important}
+.evs-hosp .evs-crud-body [role=tablist] button:hover{background:#1a8cd8!important}
+.evs-hosp .evs-crud-body [role=tablist] button[aria-selected=true]{background:#d98a3a!important;border-bottom-color:#9a5a17}
+.evs-hosp .evs-crud-body a.bg-blue-600,.evs-hosp .evs-crud-body button.bg-blue-600{background:#1b6bb0!important;border:1px solid #14568f;border-radius:2px!important;box-shadow:none!important;color:#fff!important}
+.evs-hosp .evs-crud-body button.bg-dark-tertiary,.evs-hosp .evs-crud-body a.bg-dark-tertiary,.evs-hosp .evs-crud-body button.bg-dark-secondary{background:#fff!important;border:1px solid #9cbfe0!important;color:#1b5fa8!important;border-radius:2px!important;box-shadow:none!important}
+.evs-hosp .evs-crud-body input:not([type=checkbox]):not([type=radio]):not([type=file]),.evs-hosp .evs-crud-body select,.evs-hosp .evs-crud-body textarea{border:1px solid #b9c4d1!important;background:#fff!important;border-radius:0!important;color:#222!important;font-size:12.5px}
+.evs-hosp .evs-crud-body label,.evs-hosp .evs-crud-body label span{color:#33445a}
+.evs-hosp .evs-crud-body [role=status],.evs-hosp .evs-crud-body [role=alert]{border-radius:0!important}
+.evs-hosp .evs-crud-body .text-white{color:#17365c}
+.evs-hosp .evs-crud-body table{width:100%;border-collapse:collapse;font-size:11.5px;border:1px solid #bccde0}
+.evs-hosp .evs-crud-body thead,.evs-hosp .evs-crud-body thead tr{background:#c9ddf1!important}
+.evs-hosp .evs-crud-body th{background:#c9ddf1!important;color:#243a55!important;padding:6px 8px!important;font-weight:600;border:1px solid #bccde0;border-radius:0!important}
+.evs-hosp .evs-crud-body td{padding:6px 8px!important;border:1px solid #dbe3ec;background:#fff}
+.evs-hosp .evs-crud-body tbody tr:hover td{background:#eef5fc}
