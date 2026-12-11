@@ -19,7 +19,7 @@ import { OrderTestModal } from '@/features/clinical/ClinicalForms';
 
 const errText = (e: unknown) => (e instanceof DbError ? e.message : e instanceof Error ? e.message : 'Something went wrong. Please try again.');
 type Sec = 'exam' | 'diagnosis' | 'prescription';
-const SECS: [Sec, string][] = [['exam', '1. Complaint & Examination'], ['diagnosis', '2. Diagnosis'], ['prescription', '3. Prescription Medicine']];
+const SECS: [Sec, string][] = [['diagnosis', '1. Diagnosis'], ['prescription', '2. Prescription Medicine']];
 const Row2 = ({ label, children }: { label: string; children: React.ReactNode }) => <label className="evs-f wide"><span>{label}</span><div>{children}</div></label>;
 
 /** Short complaint + examination form. It saves through the same examination step as the Patient Visits screen. */
@@ -43,14 +43,14 @@ function InlineWriter({ encId, onClose }: { encId: string; onClose: () => void }
   const enc = db.encounters.find((e) => e.id === encId);
   const [sec, setSec] = useState<Sec | ''>(''); const [msg, setMsg] = useState<{ t: string; bad: boolean } | null>(null); const [orderOpen, setOrderOpen] = useState(false);
   useEffect(() => { if (!msg) return; const t = setTimeout(() => setMsg(null), 7000); return () => clearTimeout(t); }, [msg]);
-  useEffect(() => { if (enc && !sec) setSec(!enc.examinationSavedAt ? 'exam' : !enc.diagnosisSavedAt ? 'diagnosis' : 'prescription'); }, [enc, sec]);
+  useEffect(() => { if (enc && !sec) setSec(!enc.diagnosisSavedAt ? 'diagnosis' : 'prescription'); }, [enc, sec]);
   if (!enc) return <p className="evs-note bad">This visit no longer exists.</p>;
   const patient = patientOf(db, enc.patientId)!; const doctor = db.staff.find((s) => s.id === enc.doctorId);
   const mine = myDoctorId(db, user); const readOnly = !isActive(enc) || (!!mine && mine !== enc.doctorId);
   const notify = (t: string, bad = false) => setMsg({ t, bad });
   const p = { enc, patient, readOnly, notify, doctorName: doctor?.name || user?.name || 'Doctor' };
   const done: Record<Sec, boolean> = { exam: !!enc.examinationSavedAt, diagnosis: !!enc.diagnosisSavedAt, prescription: !!prescriptionOfEncounter(db, enc.id) && prescriptionOfEncounter(db, enc.id)!.status !== 'Draft' };
-  const enabled: Record<Sec, boolean> = { exam: true, diagnosis: done.exam, prescription: done.diagnosis };
+  const enabled: Record<Sec, boolean> = { exam: true, diagnosis: true, prescription: done.diagnosis };
   const rx = prescriptionOfEncounter(db, enc.id);
   return (
     <div className="evs" style={{ margin: 0, minHeight: 0 }} data-testid="cr-writer">

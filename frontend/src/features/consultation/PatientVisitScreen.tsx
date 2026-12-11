@@ -24,7 +24,7 @@ const errText = (e: unknown) => (e instanceof DbError ? e.message : e instanceof
 type Section = 'nurse' | 'vitals' | 'allergies' | 'meds' | 'complaint' | 'history' | 'diagnosis' | 'investigation' | 'prescription' | 'advice' | 'certificate' | 'pharmacy' | 'complete';
 const MENU: [Section, string][] = [['nurse', 'NURSE ASSESSMENT'], ['vitals', 'VITAL SIGN'], ['allergies', 'ALLERGIES'], ['meds', 'CURRENT MEDICATION'], ['complaint', 'PRESENTING COMPLAINT'], ['history', 'HISTORY AND EXAMINATION'],
   ['diagnosis', 'DIAGNOSIS'], ['investigation', 'INVESTIGATION/PROCEDURE'], ['prescription', 'PRESCRIPTION MEDICINE'], ['advice', 'ADVICE'], ['certificate', 'MEDICAL CERTIFICATE'], ['pharmacy', 'PDF & PHARMACY'], ['complete', 'COMPLETE VISIT']];
-const STEP_TO_SECTION: Record<string, Section> = { exam: 'history', diagnosis: 'diagnosis', prescription: 'prescription', complete: 'complete', pharmacy: 'pharmacy' };
+const STEP_TO_SECTION: Record<string, Section> = { exam: 'diagnosis', diagnosis: 'diagnosis', prescription: 'prescription', complete: 'complete', pharmacy: 'pharmacy' };
 const dmy = (d?: string) => (d ? String(d).slice(0, 10).split('-').reverse().join('/') : '');
 const COMPLAINTS = ['Fever', 'Cough', 'Headache', 'Abdominal pain', 'Chest pain', 'Shortness of breath', 'Vomiting', 'Diarrhoea', 'Sore throat', 'Body ache', 'Dizziness', 'Back pain', 'Skin rash'];
 
@@ -75,12 +75,12 @@ export default function PatientVisitScreen({ id }: { id: string }) {
 
       {tab === 'records' ? (
         <div className="evs-body">
-          <nav className="evs-menu" data-testid="records-menu">{REC_MENU.map(([k, l]) => <button key={k} type="button" className={rsec === k ? 'on' : ''} onClick={() => setRsec(k)} data-testid={`rec-${k}`}>{l}</button>)}</nav>
+          <nav className="evs-menu" data-testid="records-menu">{REC_MENU.filter(([k]) => !['medhist', 'social', 'clinical', 'documents'].includes(k)).map(([k, l]) => <button key={k} type="button" className={rsec === k ? 'on' : ''} onClick={() => setRsec(k)} data-testid={`rec-${k}`}>{l}</button>)}</nav>
           <section className="evs-panel" data-testid={`rpanel-${rsec}`}><MedicalRecords section={rsec} patient={patient} readOnly={readOnly} notify={notify} currentEncId={enc.id} allergies={<Allergies {...p} />} meds={<Meds {...p} />} diagnosis={<Diagnosis {...p} />} /></section>
         </div>
       ) : (
         <div className="evs-body">
-          <nav className="evs-menu" data-testid="visit-menu">{MENU.map(([k, l]) => <button key={k} type="button" className={sec === k ? 'on' : ''} onClick={() => setSec(k)} data-testid={`menu-${k}`}>{l}</button>)}</nav>
+          <nav className="evs-menu" data-testid="visit-menu">{MENU.filter(([k]) => k !== 'pharmacy' && k !== 'nurse' && k !== 'complaint' && k !== 'history' && k !== 'advice').map(([k, l]) => <button key={k} type="button" className={sec === k ? 'on' : ''} onClick={() => setSec(k)} data-testid={`menu-${k}`}>{l}</button>)}</nav>
           <section className="evs-panel" data-testid={`panel-${sec}`}>
             {sec === 'nurse' && <Nurse {...p} />}
             {sec === 'vitals' && <Vitals {...p} />}

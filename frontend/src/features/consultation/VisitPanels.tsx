@@ -44,6 +44,7 @@ const blankForm = { medicine: '', dose: '', unit: 'tablet', frequency: '', days:
 function RxDraft({ enc, rx, readOnly, notify, onOrder }: { enc: Row; rx: Row; readOnly: boolean; notify: (m: string, bad?: boolean) => void; onOrder: () => void }) {
   const db = useDb(); const items: RxLine[] = (rx.items || []).filter((l: RxLine) => l.medicine);
   const [f, setF] = useState({ ...blankForm }); const [confirm, setConfirm] = useState(false); const [busy, setBusy] = useState(false);
+  const [showAdvice, setShowAdvice] = useState(!!(enc.adviceText || enc.followUpDate || (enc.adviceFlags || []).length));
   const set = (k: keyof typeof blankForm) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF((x) => ({ ...x, [k]: e.target.value }));
   const persist = (next: RxLine[], ok: string) => { try { saveDraft(rx.id, { items: next.length ? next : [blankLine()], advice: rx.advice || '', investigationAdvice: rx.investigationAdvice || '', followUpDate: rx.followUpDate || '' }); if (ok) notify(ok); return true; } catch (e) { notify(errText(e), true); return false; } };
   const add = () => {
@@ -88,6 +89,8 @@ function RxDraft({ enc, rx, readOnly, notify, onOrder }: { enc: Row; rx: Row; re
         <td style={{ width: 90 }}>{readOnly ? l.quantity : <input type="number" min={1} value={l.quantity} onChange={(e) => setQty(i, e.target.value)} style={{ width: 70 }} data-testid={`rx-qty-${i}`} />}</td><td>{!readOnly && <button type="button" onClick={() => del(i)} title="Remove" data-testid={`rx-del-${i}`}><Trash2 size={14} color="#d32f2f" /></button>}</td></tr>)}
         {!items.length && <tr><td colSpan={8} className="evs-none">No medicine added.</td></tr>}</tbody></table></div>
     <p className="evs-sub" style={{ margin: '8px 0 0' }}>Diagnosis: {rx.diagnosis || diagnosisText(enc.diagnoses || [])}</p>
+    <div style={{ margin: '10px 0 4px', display: 'flex', justifyContent: 'flex-end' }}><label style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11.5, padding: 0, margin: 0, width: 'auto', cursor: 'pointer', color: '#33445a' }}><input type="checkbox" style={{ width: 13, height: 13, margin: 0 }} checked={showAdvice} onChange={(e) => setShowAdvice(e.target.checked)} data-testid="rx-add-advice" /> Add advice (optional)</label></div>
+    {showAdvice && <div data-testid="rx-advice"><AdvicePanel enc={enc} readOnly={readOnly} notify={notify} /></div>}
     {!readOnly && <div className="evs-approve"><label><input type="checkbox" checked={confirm} onChange={(e) => setConfirm(e.target.checked)} data-testid="rx-confirm" /> I have reviewed every medicine, dosage and quantity and I approve this prescription. My digital signature will be added.</label>
       {!readOnly && <button type="button" className="ecl-ibtn evs-save" style={{ background: '#c62828' }} onClick={() => { try { discardDraft(rx.id); notify('Draft discarded.'); } catch (x) { notify(errText(x), true); } }} data-testid="rx-discard"><Trash2 size={15} /><span>Discard draft</span></button>}
       <button type="button" className="ecl-ibtn evs-save" disabled={busy} onClick={approve} data-testid="rx-approve"><Save size={15} /><span>{busy ? 'Approving...' : 'Approve and sign'}</span></button></div>}
@@ -124,7 +127,7 @@ export function InvestigationPanel({ enc, patient, readOnly, notify, onOrder }: 
 }
 
 // ---------------------------------------------------------------- advice
-export function AdvicePanel({ enc, readOnly, notify }: P) {
+export function AdvicePanel({ enc, readOnly, notify }: Pick<P, 'enc' | 'readOnly' | 'notify'>) {
   const [f, setF] = useState({ advice: enc.adviceText || '', followUpDate: enc.followUpDate || '', flags: (enc.adviceFlags || []) as string[] });
   const min = new Date(Date.parse(`${todayStr()}T00:00:00`) + 86400000).toISOString().slice(0, 10);
   const toggle = (x: string) => setF((s) => ({ ...s, flags: s.flags.includes(x) ? s.flags.filter((y) => y !== x) : [...s.flags, x] }));
