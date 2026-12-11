@@ -8,8 +8,7 @@ import { update, DbError } from '@/data/db';
 import { fullName } from '@/data/receptionActions';
 import { DOC_TYPES } from '@/data/lists';
 import { fmtDate } from '@/data/actions';
-import { PageHeader } from '@/features/admin/ui';
-import { Alert, Pill, SmallBtn, openDataUrl } from '@/features/reception/parts';
+import { Pill, SmallBtn, openDataUrl } from '@/features/reception/parts';
 
 const patientOpt = { col: 'patients' as const, label: (r: any) => `${fullName(r)} (${r.uhid})` };
 const patientCol = (r: any, db: any) => { const p = db.patients.find((x: any) => x.id === r.patientId); return p ? `${fullName(p)} (${p.uhid})` : ''; };
@@ -39,14 +38,15 @@ const def: Pick<AdminCrudProps, 'columns' | 'fields' | 'stats' | 'filters'> = {
 function Inner() {
   const patient = useSearchParams().get('patient') || '';
   return (
-    <div className="space-y-4">
-      <PageHeader icon={FileText} step="Patient documents" title="Patient Documents" description="ID proofs, insurance cards, referral letters and consent forms collected at the desk." />
-      {patient && <Alert kind="info">Showing the documents of one patient. Clear the patient filter to see everyone's.</Alert>}
-      <AdminCrud embedded collection="patientDocuments" title="Documents" singular="Document" icon={FileText} {...def} addLabel="Add document" initialFilters={patient ? { 0: patient } : undefined}
+    <div className="evs evs-crud" data-testid="documents-page">
+      <h1 className="evs-h1">Patient Documents</h1>
+      <div className="evs-info"><span style={{ marginRight: 'auto', fontWeight: 700, fontSize: 13 }}>Patient Documents · ID proofs, insurance cards, referral letters and consent forms collected at the desk</span></div>
+      {patient && <p className="evs-note">Showing the documents of one patient. Clear the patient filter to see everyone's.</p>}
+      <div className="evs-crud-body"><AdminCrud embedded collection="patientDocuments" title="Documents" singular="Document" icon={FileText} {...def} addLabel="Add document" initialFilters={patient ? { 0: patient } : undefined}
         defaults={() => ({ patientId: patient, verified: 'No', docType: 'Identity Proof' })} description="Choose a file, say what it is, and mark it verified once the original has been seen."
-        rowActions={(r, _db, notify) => (r.verified === 'Yes' ? null : <SmallBtn tone="green" onClick={() => { try { update('patientDocuments', r.id, { verified: 'Yes' }); notify('ok', 'Document marked as verified'); } catch (e) { notify('err', e instanceof DbError ? e.message : 'Could not update'); } }}>Verify</SmallBtn>)} />
+        rowActions={(r, _db, notify) => (r.verified === 'Yes' ? null : <SmallBtn tone="green" onClick={() => { try { update('patientDocuments', r.id, { verified: 'Yes' }); notify('ok', 'Document marked as verified'); } catch (e) { notify('err', e instanceof DbError ? e.message : 'Could not update'); } }}>Verify</SmallBtn>)} /></div>
     </div>
   );
 }
-export default function PatientDocumentsPage() { return <Suspense fallback={<div className="py-16 text-center text-sm text-gray-400">Loading...</div>}><Inner /></Suspense>; }
+export default function PatientDocumentsPage() { return <Suspense fallback={<div className="evs"><p className="evs-hint">Loading...</p></div>}><Inner /></Suspense>; }
 

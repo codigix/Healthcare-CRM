@@ -1253,3 +1253,29 @@ body .ecl-ptable th { background: #cfe0f1; color: #3b4148; font-weight: 500; tex
 .inv-plus{width:16px;height:16px;border:1px solid #8aa6c4;background:#fff;display:inline-flex;align-items:center;justify-content:center;color:#1b5fa8;vertical-align:middle}
 .ecl-opv .inv-in,.ecl-opv input.inv-in,.ecl-opv select.inv-in{width:100%;border:1px solid #b9c4d1;background:#fff;padding:4px 8px;font-size:12.5px;border-radius:0}
 .ecl-opv input.inv-in[readonly]{background:#eef1f5}
+/* Doctor Scheduling: the shared AdminCrud screens in the eClinic look (scoped to this page only) */
+.evs-crud .evs-crud-body{padding:10px 14px 18px;color:#2f3b49;font-size:12.5px}
+.evs-crud .evs-crud-body .space-y-6>*+*{margin-top:10px}
+.evs-crud .evs-crud-body p,.evs-crud .evs-crud-body .text-gray-400,.evs-crud .evs-crud-body .text-gray-500{color:#4a5b6e}
+.evs-crud .evs-crud-body .grid.gap-4{gap:10px}
+.evs-crud .evs-crud-body .grid.gap-4>div{background:#fff;border:1px solid #cfd8e3;border-left:4px solid #1e9bea;border-radius:0!important;padding:8px 12px;box-shadow:none}
+.evs-crud .evs-crud-body .grid.gap-4>div:nth-child(2){border-left-color:#1d7a43}
+.evs-crud .evs-crud-body .grid.gap-4>div:nth-child(3){border-left-color:#d98a3a}
+.evs-crud .evs-crud-body .grid.gap-4>div:nth-child(4){border-left-color:#6a1b9a}
+.evs-crud .evs-crud-body .grid.gap-4>div p:first-child{font-size:11.5px;color:#4a5b6e}
+.evs-crud .evs-crud-body .grid.gap-4>div p:last-child{font-size:20px;margin-top:2px;color:#0d3b6e!important}
+.evs-crud .evs-crud-body button.bg-blue-600{background:#1b6bb0!important;border:1px solid #14568f;border-radius:2px!important;box-shadow:none!important;padding:5px 14px;font-size:12px;color:#fff!important}
+.evs-crud .evs-crud-body button.bg-blue-600:hover{background:#155a97!important}
+.evs-crud .evs-crud-body button.bg-dark-secondary{background:#fff!important;border:1px solid #9cbfe0!important;color:#1b5fa8!important;border-radius:2px!important;padding:5px 12px;font-size:12px}
+.evs-crud .evs-crud-body input[type=text],.evs-crud .evs-crud-body select{border:1px solid #b9c4d1!important;background:#fff!important;border-radius:0!important;padding:4px 8px;font-size:12px;color:#222!important;height:30px}
+.evs-crud .evs-crud-body input[type=text]{padding-left:30px}
+.evs-crud .evs-crud-body table{width:100%;border-collapse:collapse;font-size:11.5px;border:1px solid #bccde0}
+.evs-crud .evs-crud-body thead,.evs-crud .evs-crud-body thead tr{background:#c9ddf1!important}
+.evs-crud .evs-crud-body th{background:#c9ddf1!important;color:#243a55!important;padding:6px 8px!important;font-weight:600;border:1px solid #bccde0;border-radius:0!important}
+.evs-crud .evs-crud-body td{padding:6px 8px!important;border:1px solid #dbe3ec;color:#2f3b49;background:#fff}
+.evs-crud .evs-crud-body td span{color:inherit!important}
+.evs-crud .evs-crud-body tbody tr:hover td{background:#eef5fc}
+.evs-crud .evs-crud-body .pill{background:transparent!important;border:0!important;padding:0!important;font-weight:700;font-size:11px;color:#1d7a43!important}
+.evs-crud .evs-crud-body .pill.text-gray-400,.evs-crud .evs-crud-body .pill.text-red-400,.evs-crud .evs-crud-body .pill.text-red-500{color:#9aa3ad!important}
+.evs-crud .evs-crud-body td button.text-gray-400{color:#1b5fa8!important}
+.evs-crud .evs-crud-body td button.text-gray-400:hover{background:#e6f1fb!important}

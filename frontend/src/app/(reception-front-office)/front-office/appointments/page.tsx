@@ -3,15 +3,17 @@
 import React, { Suspense, useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { CalendarCheck, Search } from 'lucide-react';
-import Modal from '@/components/UI/Modal';
-import { useDb, DbError, type Row } from '@/data/db';
+import { useDb, type Row } from '@/data/db';
 import { cancelAppointment, checkIn, deptName, fullName, markNoShow, patientOf, rescheduleAppointment, staffName, tokenLabel } from '@/data/receptionActions';
 import { FREED, todayStr } from '@/data/slots';
 import { fmtDate } from '@/data/actions';
-import { PageHeader, Panel, useMounted } from '@/features/admin/ui';
+import { useMounted } from '@/features/admin/ui';
 import OutPatientVisitDialog from '@/features/reception/OutPatientVisitDialog';
 import RegisteredPatientSearch from '@/features/reception/RegisteredPatientSearch';
-import { Alert, Field, PatientSearchBox, Pill, SearchSelect, SlotPicker, SmallBtn, Table, Td, TokenSlip, Tr, btnGhost, btnPrimary, doctorOptions, errMsg, inputCls } from '@/features/reception/parts';
+import { Dialog, Stat } from '@/features/ipd/parts';
+import { SearchSelect, SlotPicker, TokenSlip, doctorOptions, errMsg } from '@/features/reception/parts';
+
+const STATUS_COLOR: Record<string, string> = { Booked: '#1e9bea', 'Checked-in': '#d98a3a', 'In consultation': '#6a1b9a', Completed: '#1d7a43', Cancelled: '#c62828', 'No-show': '#9aa3ad' };
 
 function AppointmentList({ onSlip }: { onSlip: (a: Row) => void }) {
   const db = useDb();
@@ -23,56 +25,81 @@ function AppointmentList({ onSlip }: { onSlip: (a: Row) => void }) {
     && (!q.trim() || `${fullName(patientOf(db, a.patientId))} ${patientOf(db, a.patientId)?.uhid} ${tokenLabel(a.tokenNo)}`.toLowerCase().includes(q.trim().toLowerCase())))
     .sort((a, b) => `${b.date}${b.time}`.localeCompare(`${a.date}${a.time}`)), [db, date, doctor, status, q]);
   const run = (fn: () => any, ok: string) => { try { fn(); setMsg({ k: 'ok', t: ok }); } catch (e) { setMsg({ k: 'err', t: errMsg(e) }); } };
+  const stats: [string, number, string][] = [
+    ['Today', db.appointments.filter((a) => a.date === todayStr() && !FREED.includes(a.status)).length, '#1e9bea'],
+    ['Upcoming', db.appointments.filter((a) => a.date > todayStr() && a.status === 'Booked').length, '#d98a3a'],
+    ['Completed', db.appointments.filter((a) => a.status === 'Completed').length, '#1d7a43'],
+    ['Cancelled / no-show', db.appointments.filter((a) => FREED.includes(a.status)).length, '#c62828'],
+  ];
   return (
-    <div className="space-y-4">
-      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-        {[['Today', db.appointments.filter((a) => a.date === todayStr() && !FREED.includes(a.status)).length, 'text-blue-400'], ['Upcoming', db.appointments.filter((a) => a.date > todayStr() && a.status === 'Booked').length, 'text-indigo-400'], ['Completed', db.appointments.filter((a) => a.status === 'Completed').length, 'text-emerald-400'], ['Cancelled / no-show', db.appointments.filter((a) => FREED.includes(a.status)).length, 'text-red-400']].map(([l, v, c]) => (
-          <div key={String(l)} className="bg-dark-secondary rounded p-4 border border-gray-800"><p className="text-sm text-gray-400">{l}</p><p className={`text-2xl font-bold mt-2 ${c}`}>{v}</p></div>))}
+    <>
+      <div className="evs-info" style={{ marginTop: 0 }}>
+        <span style={{ marginRight: 'auto', fontWeight: 700, fontSize: 13 }}>Appointments</span>
+        {stats.map(([l, v, c]) => <Stat key={l} label={l} value={v} color={c} />)}
       </div>
-      <div className="flex flex-wrap gap-3">
-        <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search patient, UHID or token" className={`${inputCls} !w-64`} data-testid="appt-search" />
-        <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={`${inputCls} !w-auto`} />
+      <div className="evs-bar" style={{ gap: 8, flexWrap: 'wrap', justifyContent: 'flex-start' }}>
+        <span className="flex items-center gap-2" style={{ border: '1px solid #b9c4d1', background: '#fff', padding: '0 8px', height: 28 }}>
+          <Search size={13} style={{ color: '#8a95a1' }} />
+          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search patient, UHID or token" style={{ border: 0, outline: 0, fontSize: 12, width: 220, background: 'transparent' }} data-testid="appt-search" />
+        </span>
+        <input type="date" value={date} onChange={(e) => setDate(e.target.value)} style={{ border: '1px solid #b9c4d1', background: '#fff', padding: '3px 8px', fontSize: 12, height: 28, borderRadius: 0 }} />
         <SearchSelect className="w-56" value={doctor} onChange={setDoctor} allLabel="All doctors" testId="appt-doctor-filter" options={doctorOptions(db).map((d) => ({ value: d.id, label: d.name }))} />
-        <select value={status} onChange={(e) => setStatus(e.target.value)} className={`${inputCls} !w-auto`}><option value="">All statuses</option>{['Booked', 'Checked-in', 'In consultation', 'Completed', 'Cancelled', 'No-show'].map((s) => <option key={s}>{s}</option>)}</select>
-        {(date || doctor || status || q) && <button type="button" className={btnGhost} onClick={() => { setDate(''); setDoctor(''); setStatus(''); setQ(''); }}>Clear</button>}
+        <select value={status} onChange={(e) => setStatus(e.target.value)} style={{ border: '1px solid #b9c4d1', background: '#fff', padding: '3px 8px', fontSize: 12, height: 28, borderRadius: 0 }}><option value="">All statuses</option>{['Booked', 'Checked-in', 'In consultation', 'Completed', 'Cancelled', 'No-show'].map((s) => <option key={s}>{s}</option>)}</select>
+        {(date || doctor || status || q) && <button type="button" className="evs-link" onClick={() => { setDate(''); setDoctor(''); setStatus(''); setQ(''); }}>Clear</button>}
+        <span style={{ marginLeft: 'auto', fontSize: 11, color: '#6b7480' }}>{rows.length} appointment{rows.length === 1 ? '' : 's'}</span>
       </div>
-      {msg && <Alert kind={msg.k}>{msg.t}</Alert>}
-      <Panel title={`${rows.length} appointment${rows.length === 1 ? '' : 's'}`}>
-        <Table head={['Date', 'Time', 'Token', 'Patient', 'Doctor', 'Type', 'Status', '']} empty="No appointments match.">
-          {rows.map((a) => (
-            <Tr key={a.id}>
-              <Td>{fmtDate(a.date)}</Td><Td>{a.time}</Td><Td><b>{tokenLabel(a.tokenNo)}</b></Td><Td>{fullName(patientOf(db, a.patientId))}<span className="block text-xs text-gray-500">{patientOf(db, a.patientId)?.uhid}</span></Td>
-              <Td>{staffName(db, a.doctorId)}<span className="block text-xs text-gray-500">{deptName(db, a.departmentId)}</span></Td><Td>{a.source === 'Walk-in' ? 'Walk-in' : a.visitType}</Td><Td><Pill value={a.status} /></Td>
-              <Td className="whitespace-nowrap">
-                <SmallBtn tone="gray" onClick={() => onSlip(a)}>Token</SmallBtn>
-                {a.status === 'Booked' && a.date === todayStr() && <SmallBtn tone="green" onClick={() => run(() => checkIn(a.id), `${tokenLabel(a.tokenNo)} checked in and sent to the OPD queue`)}>Check in</SmallBtn>}
-                {a.status === 'Booked' && <SmallBtn onClick={() => { setMoving(a); setNewDate(a.date); setNewTime(''); setMoveErr(''); }}>Reschedule</SmallBtn>}
-                {a.status === 'Booked' && a.date <= todayStr() && <SmallBtn tone="gray" onClick={() => run(() => markNoShow(a.id), 'Marked as no-show')}>No-show</SmallBtn>}
-                {['Booked', 'Checked-in'].includes(a.status) && <SmallBtn tone="red" onClick={() => { setCancelling(a); setReason(''); setCancelErr(''); }}>Cancel</SmallBtn>}
-              </Td>
-            </Tr>
-          ))}
-        </Table>
-      </Panel>
-      <Modal isOpen={!!cancelling} onClose={() => setCancelling(null)} title={cancelling ? `Cancel ${tokenLabel(cancelling.tokenNo)}` : ''} size="md">
-        <form noValidate className="space-y-4" onSubmit={(e) => { e.preventDefault(); if (!cancelling) return; try { cancelAppointment(cancelling.id, reason); setMsg({ k: 'ok', t: `${tokenLabel(cancelling.tokenNo)} cancelled. The slot is free again.` }); setCancelling(null); } catch (x) { setCancelErr(errMsg(x)); } }}>
-          <Field label="Reason" required half={false}><input value={reason} onChange={(e) => setReason(e.target.value)} className={inputCls} data-testid="cancel-reason" /></Field>
-          {cancelErr && <Alert kind="err">{cancelErr}</Alert>}
-          <div className="flex justify-end gap-3"><button type="button" className={btnGhost} onClick={() => setCancelling(null)}>Keep appointment</button><button type="submit" className="px-4 py-2 bg-red-600 hover:bg-red-700 text-white rounded-lg text-sm font-medium">Cancel appointment</button></div>
-        </form>
-      </Modal>
-      <Modal isOpen={!!moving} onClose={() => setMoving(null)} title={moving ? `Reschedule ${tokenLabel(moving.tokenNo)} - ${fullName(patientOf(db, moving.patientId))}` : ''} size="2xl">
-        {moving && (
-          <form noValidate className="space-y-4" onSubmit={(e) => { e.preventDefault(); if (!newTime) return setMoveErr('Choose a new time slot'); try { rescheduleAppointment(moving.id, newDate, newTime); setMsg({ k: 'ok', t: 'Appointment rescheduled' }); setMoving(null); } catch (x) { setMoveErr(errMsg(x)); } }}>
-            <p className="text-sm text-gray-400">{staffName(db, moving.doctorId)}, now on {fmtDate(moving.date)} at {moving.time}</p>
-            <Field label="New date" half={false}><input type="date" min={todayStr()} value={newDate} onChange={(e) => { setNewDate(e.target.value); setNewTime(''); }} className={`${inputCls} !w-auto`} /></Field>
-            <SlotPicker doctorId={moving.doctorId} date={newDate} value={newTime} onChange={setNewTime} ignoreApptId={moving.id} onJump={(d) => { setNewDate(d); setNewTime(''); }} />
-            {moveErr && <Alert kind="err">{moveErr}</Alert>}
-            <div className="flex justify-end gap-3"><button type="button" className={btnGhost} onClick={() => setMoving(null)}>Cancel</button><button type="submit" className={btnPrimary}>Move appointment</button></div>
+      {msg && <p className={`evs-note ${msg.k === 'err' ? 'bad' : 'ok'}`} role={msg.k === 'err' ? 'alert' : 'status'}>{msg.t}</p>}
+      <div className="evs-panel" style={{ padding: '10px 14px 18px' }}>
+        <table className="evs-table" data-testid="appt-table">
+          <thead><tr>{['Date', 'Time', 'Token', 'Patient', 'Doctor', 'Type', 'Status', 'Action'].map((h) => <th key={h}>{h}</th>)}</tr></thead>
+          <tbody>
+            {rows.map((a) => (
+              <tr key={a.id}>
+                <td style={{ whiteSpace: 'nowrap' }}>{fmtDate(a.date)}</td><td>{a.time}</td><td><b>{tokenLabel(a.tokenNo)}</b></td>
+                <td>{fullName(patientOf(db, a.patientId))}<div className="evs-sub">{patientOf(db, a.patientId)?.uhid}</div></td>
+                <td>{staffName(db, a.doctorId)}<div className="evs-sub">{deptName(db, a.departmentId)}</div></td>
+                <td>{a.source === 'Walk-in' ? 'Walk-in' : a.visitType}</td>
+                <td><b style={{ color: STATUS_COLOR[a.status] || '#6b7480', fontSize: 11 }}>{a.status}</b></td>
+                <td style={{ whiteSpace: 'nowrap' }}>
+                  <button type="button" className="inv-act" onClick={() => onSlip(a)}>Token</button>
+                  {a.status === 'Booked' && a.date === todayStr() && <button type="button" className="inv-act" style={{ color: '#1d7a43', borderColor: '#8cc9a3' }} onClick={() => run(() => checkIn(a.id), `${tokenLabel(a.tokenNo)} checked in and sent to the OPD queue`)}>Check in</button>}
+                  {a.status === 'Booked' && <button type="button" className="inv-act" onClick={() => { setMoving(a); setNewDate(a.date); setNewTime(''); setMoveErr(''); }}>Reschedule</button>}
+                  {a.status === 'Booked' && a.date <= todayStr() && <button type="button" className="inv-act" onClick={() => run(() => markNoShow(a.id), 'Marked as no-show')}>No-show</button>}
+                  {['Booked', 'Checked-in'].includes(a.status) && <button type="button" className="inv-act" style={{ color: '#c62828', borderColor: '#e3a3a0' }} onClick={() => { setCancelling(a); setReason(''); setCancelErr(''); }}>Cancel</button>}
+                </td>
+              </tr>
+            ))}
+            {!rows.length && <tr><td colSpan={8} className="evs-none">No appointments match.</td></tr>}
+          </tbody>
+        </table>
+      </div>
+      {cancelling && (
+        <Dialog title={`Cancel ${tokenLabel(cancelling.tokenNo)}`} onClose={() => setCancelling(null)} testid="appt-cancel" width={460}>
+          <form noValidate onSubmit={(e) => { e.preventDefault(); try { cancelAppointment(cancelling.id, reason); setMsg({ k: 'ok', t: `${tokenLabel(cancelling.tokenNo)} cancelled. The slot is free again.` }); setCancelling(null); } catch (x) { setCancelErr(errMsg(x)); } }}>
+            <label className="evs-f"><span>Reason <b style={{ color: '#c62828' }}>*</b></span><input value={reason} onChange={(e) => setReason(e.target.value)} data-testid="cancel-reason" /></label>
+            {cancelErr && <p className="evs-note bad" role="alert">{cancelErr}</p>}
+            <div className="flex justify-end gap-2" style={{ marginTop: 10 }}>
+              <button type="button" className="inv-act" style={{ padding: '6px 14px' }} onClick={() => setCancelling(null)}>Keep appointment</button>
+              <button type="submit" className="inv-top" style={{ background: '#c62828', borderColor: '#a31f1f' }}>Cancel appointment</button>
+            </div>
           </form>
-        )}
-      </Modal>
-    </div>
+        </Dialog>
+      )}
+      {moving && (
+        <Dialog title={`Reschedule ${tokenLabel(moving.tokenNo)} - ${fullName(patientOf(db, moving.patientId))}`} onClose={() => setMoving(null)} testid="appt-move" width={760}>
+          <form noValidate onSubmit={(e) => { e.preventDefault(); if (!newTime) return setMoveErr('Choose a new time slot'); try { rescheduleAppointment(moving.id, newDate, newTime); setMsg({ k: 'ok', t: 'Appointment rescheduled' }); setMoving(null); } catch (x) { setMoveErr(errMsg(x)); } }}>
+            <p className="evs-sub" style={{ marginBottom: 8 }}>{staffName(db, moving.doctorId)}, now on {fmtDate(moving.date)} at {moving.time}</p>
+            <label className="evs-f" style={{ maxWidth: 360 }}><span>New date</span><input type="date" min={todayStr()} value={newDate} onChange={(e) => { setNewDate(e.target.value); setNewTime(''); }} /></label>
+            <SlotPicker doctorId={moving.doctorId} date={newDate} value={newTime} onChange={setNewTime} ignoreApptId={moving.id} onJump={(d) => { setNewDate(d); setNewTime(''); }} />
+            {moveErr && <p className="evs-note bad" role="alert">{moveErr}</p>}
+            <div className="flex justify-end gap-2" style={{ marginTop: 10 }}>
+              <button type="button" className="inv-act" style={{ padding: '6px 14px' }} onClick={() => setMoving(null)}>Cancel</button>
+              <button type="submit" className="inv-top">Move appointment</button>
+            </div>
+          </form>
+        </Dialog>
+      )}
+    </>
   );
 }
 
@@ -88,17 +115,18 @@ function Inner() {
   const wanted = params.get('patient') || '';
   // A link from the registration, profile or follow-up screens opens the Out-Patient Visit dialog for that patient.
   useEffect(() => { if (handled || !mounted || !wanted) return; const p = patientOf(db, wanted); if (p) { setVisitFor(p); setVisitOpen(true); } setHandled(true); }, [handled, mounted, wanted, db]);
-  if (!mounted) return <div className="py-16 text-center text-sm text-gray-400">Loading...</div>;
+  if (!mounted) return <div className="evs"><p className="evs-hint">Loading...</p></div>;
   const closeVisit = () => { setVisitOpen(false); setVisitFor(null); if (wanted) router.replace('/front-office/appointments'); };
   const slipActions = slip && slip.status === 'Booked' && slip.date === todayStr() ? (
-    <button type="button" className={btnGhost} data-testid="send-to-opd" onClick={() => { try { checkIn(slip.id); setSlip(null); } catch { /* shown in the list */ } }}>Patient is here: send to OPD</button>
+    <button type="button" className="inv-act" style={{ padding: '6px 14px' }} data-testid="send-to-opd" onClick={() => { try { checkIn(slip.id); setSlip(null); } catch { /* shown in the list */ } }}>Patient is here: send to OPD</button>
   ) : null;
   return (
-    <div className="space-y-4">
-      <PageHeader icon={CalendarCheck} step="Step 7 · Appointments" title="Appointment Booking" description="Add a visit with the Out-Patient Visit button. This list shows all the visits and appointments, with check-in, reschedule and cancel." />
-      <div className="flex flex-wrap gap-3">
-        <button type="button" className={btnPrimary} onClick={() => setVisitOpen(true)} data-testid="book-new"><CalendarCheck size={16} /> Out-Patient Visit</button>
-        <button type="button" className={btnGhost} onClick={() => setSearching(true)} data-testid="patient-search-open"><Search size={16} /> Registered Patient Search</button>
+    <div className="evs" data-testid="appointments-page">
+      <h1 className="evs-h1">Appointment Booking</h1>
+      <div className="evs-bar" style={{ justifyContent: 'flex-start', gap: 8 }}>
+        <button type="button" className="ecl-ibtn evs-save" onClick={() => setVisitOpen(true)} data-testid="book-new"><CalendarCheck size={14} /><span>Out-Patient Visit</span></button>
+        <button type="button" className="inv-act" style={{ height: 30, padding: '0 12px', fontSize: 12, display: 'inline-flex', alignItems: 'center', gap: 6 }} onClick={() => setSearching(true)} data-testid="patient-search-open"><Search size={13} /> Registered Patient Search</button>
+        <span className="evs-sub" style={{ marginLeft: 8 }}>Add a visit with the Out-Patient Visit button. This list shows all the visits and appointments, with check-in, reschedule and cancel.</span>
       </div>
       <AppointmentList onSlip={setSlip} />
       <TokenSlip appt={slip} onClose={() => setSlip(null)} actions={slipActions} />
@@ -109,5 +137,5 @@ function Inner() {
 }
 
 export default function AppointmentBookingPage() {
-  return <Suspense fallback={<div className="py-16 text-center text-sm text-gray-400">Loading...</div>}><Inner /></Suspense>;
+  return <Suspense fallback={<div className="evs"><p className="evs-hint">Loading...</p></div>}><Inner /></Suspense>;
 }

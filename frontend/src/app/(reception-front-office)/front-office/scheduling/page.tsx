@@ -6,8 +6,8 @@ import AdminCrud, { type AdminCrudProps } from '@/features/admin/AdminCrud';
 import { useDb } from '@/data/db';
 import { computeSlots, leaveOn, sessionsOn, todayStr, WEEKDAYS } from '@/data/slots';
 import { deptName, doctorsOf } from '@/data/receptionActions';
-import { PageHeader, Panel, Tabs, useMounted } from '@/features/admin/ui';
-import { Pill, Table, Td, Tr, inputCls } from '@/features/reception/parts';
+import { useMounted } from '@/features/admin/ui';
+import { Pill } from '@/features/reception/parts';
 
 const docOpt = { col: 'staff' as const, label: (r: any) => `${r.name} (${r.specialization || r.designation})`, filter: (r: any) => r.staffType === 'Doctor' && String(r.status || 'Active') === 'Active' };
 const docName = (db: any, id: string) => db.staff.find((s: any) => s.id === id)?.name || '';
@@ -63,30 +63,47 @@ function Availability() {
     return { d, leave, sessions, free, total: slots.length, state };
   });
   return (
-    <Panel title="Who can see patients on a date" actions={
-      <div className="flex gap-3"><select value={dept} onChange={(e) => setDept(e.target.value)} className={`${inputCls} !w-auto`}><option value="">All departments</option>{db.departments.filter((x) => doctorsOf(db).some((d) => d.departmentId === x.id)).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
-        <input type="date" value={date} onChange={(e) => setDate(e.target.value)} className={`${inputCls} !w-auto`} data-testid="avail-date" /></div>}>
-      <Table head={['Doctor', 'Department', 'OPD timing', 'Slots free', 'State']} empty="No doctors.">
-        {rows.map((x) => (
-          <Tr key={x.d.id} ><Td>{x.d.name}</Td><Td>{deptName(db, x.d.departmentId)}</Td><Td>{x.sessions.map((s) => `${s.startTime}-${s.endTime}`).join(', ') || '-'}</Td><Td>{x.total ? `${x.free} / ${x.total}` : '-'}</Td>
-            <Td><span data-state={x.state}><Pill value={x.state === 'Available' ? 'Cleared' : x.state === 'Full' ? 'Pending' : x.state === 'On leave' ? 'Overdue' : 'Closed'} /> <span className="text-xs text-gray-400 ml-1">{x.state}</span></span></Td></Tr>
-        ))}
-      </Table>
-    </Panel>
+    <>
+      <div className="evs-bar" style={{ gap: 8, justifyContent: 'flex-start' }}>
+        <b>Who can see patients on a date</b>
+        <span style={{ marginLeft: 'auto' }} />
+        <select value={dept} onChange={(e) => setDept(e.target.value)} style={{ border: '1px solid #b9c4d1', background: '#fff', padding: '3px 8px', fontSize: 12, height: 28, borderRadius: 0 }}><option value="">All departments</option>{db.departments.filter((x) => doctorsOf(db).some((d) => d.departmentId === x.id)).map((x) => <option key={x.id} value={x.id}>{x.name}</option>)}</select>
+        <input type="date" value={date} onChange={(e) => setDate(e.target.value)} style={{ border: '1px solid #b9c4d1', background: '#fff', padding: '3px 8px', fontSize: 12, height: 28, borderRadius: 0 }} data-testid="avail-date" />
+      </div>
+      <div className="evs-panel" style={{ padding: '10px 14px 18px' }}>
+        <table className="evs-table">
+          <thead><tr>{['Doctor', 'Department', 'OPD timing', 'Slots free', 'State'].map((h) => <th key={h}>{h}</th>)}</tr></thead>
+          <tbody>
+            {rows.map((x) => (
+              <tr key={x.d.id}><td>{x.d.name}</td><td>{deptName(db, x.d.departmentId)}</td><td>{x.sessions.map((s) => `${s.startTime}-${s.endTime}`).join(', ') || '-'}</td><td>{x.total ? `${x.free} / ${x.total}` : '-'}</td>
+                <td><span data-state={x.state}><b style={{ fontSize: 11, color: x.state === 'Available' ? '#1d7a43' : x.state === 'Full' ? '#d98a3a' : x.state === 'On leave' ? '#c62828' : '#6b7480' }}>{x.state}</b></span></td></tr>
+            ))}
+            {!rows.length && <tr><td colSpan={5} className="evs-none">No doctors.</td></tr>}
+          </tbody>
+        </table>
+      </div>
+    </>
   );
 }
 
 export default function DoctorSchedulingPage() {
   const mounted = useMounted();
-  if (!mounted) return <div className="py-16 text-center text-sm text-gray-400">Loading...</div>;
+  const [tab, setTab] = useState('sessions');
+  if (!mounted) return <div className="evs"><p className="evs-hint">Loading...</p></div>;
+  const tabs = [
+    { id: 'sessions', label: 'OPD sessions', node: <AdminCrud embedded collection="doctorSchedules" title="OPD sessions" singular="Session" icon={Stethoscope} {...sessionsDef} addLabel="Add session" description="A session is a doctor's OPD hours on one weekday. Sessions of the same doctor cannot overlap." emptyHint="Add an OPD session for each doctor so patients can be booked." /> },
+    { id: 'leave', label: 'Leave', node: <AdminCrud embedded collection="doctorLeaves" title="Leave" singular="Leave" icon={Stethoscope} {...leavesDef} addLabel="Add leave" description="No appointments can be booked on a doctor's leave days. A leave cannot be added over booked appointments." /> },
+    { id: 'availability', label: 'Availability', node: <Availability /> },
+  ];
+  const current = tabs.find((t) => t.id === tab) || tabs[0];
   return (
-    <div className="space-y-4">
-      <PageHeader icon={Stethoscope} step="Step 6 · Select department & doctor" title="Doctor Scheduling" description="OPD sessions per doctor and day, leave, and who is available on a date. Appointment slots are created from these sessions." />
-      <Tabs tabs={[
-        { id: 'sessions', label: 'OPD sessions', node: <AdminCrud embedded collection="doctorSchedules" title="OPD sessions" singular="Session" icon={Stethoscope} {...sessionsDef} addLabel="Add session" description="A session is a doctor's OPD hours on one weekday. Sessions of the same doctor cannot overlap." emptyHint="Add an OPD session for each doctor so patients can be booked." /> },
-        { id: 'leave', label: 'Leave', node: <AdminCrud embedded collection="doctorLeaves" title="Leave" singular="Leave" icon={Stethoscope} {...leavesDef} addLabel="Add leave" description="No appointments can be booked on a doctor's leave days. A leave cannot be added over booked appointments." /> },
-        { id: 'availability', label: 'Availability', node: <Availability /> },
-      ]} />
+    <div className="evs evs-crud" data-testid="scheduling-page">
+      <h1 className="evs-h1">Doctor Scheduling</h1>
+      <div className="evs-info"><span style={{ marginRight: 'auto', fontWeight: 700, fontSize: 13 }}>Doctor Scheduling · OPD sessions, leave and availability</span></div>
+      <div className="evs-tabs" style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }} role="tablist">
+        {tabs.map((t) => <button key={t.id} type="button" role="tab" aria-selected={t.id === current.id} className={`evs-tab ${t.id === current.id ? 'on' : ''}`} onClick={() => setTab(t.id)}>{t.label}</button>)}
+      </div>
+      <div className="evs-crud-body">{current.node}</div>
     </div>
   );
 }

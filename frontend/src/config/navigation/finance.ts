@@ -1,6 +1,5 @@
 import { BarChart3, Calculator, LayoutDashboard, Receipt, Shield, Wallet } from "lucide-react";
 import type { NavItem } from "./types";
-import { ipdClearanceItem } from "./ipd";
 
 // Billing & Financial Management, in the order the work flows:
 // Service / Consultation -> Charge Generation -> Bill Creation -> Advance / Payment -> Discount Approval (if required)
@@ -40,7 +39,6 @@ export const financeMenu: NavItem[] = [
   { icon: Shield, label: "Insurance & Claims", href: "/finance/insurance", subItems: financeSubmodules.insurance },
   { icon: Calculator, label: "Accounts & Compliance", href: "/finance/receivables-payables", subItems: financeSubmodules.accounts },
   { icon: BarChart3, label: "Reports", href: "/finance/reports", subItems: financeSubmodules.reports },
-  ipdClearanceItem,
 ];
 
 /** One flat list of every Finance page, for menus that show the module as a single entry. */

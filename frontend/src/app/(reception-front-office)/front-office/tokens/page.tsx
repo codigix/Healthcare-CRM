@@ -1,12 +1,20 @@
 "use client";
 
 import React, { useState } from 'react';
-import { Ticket } from 'lucide-react';
 import { useDb, type Row } from '@/data/db';
 import { callPatient, deptName, fullName, patientOf, queueOrder, tokenLabel } from '@/data/receptionActions';
 import { leaveOn, sessionsOn, todayStr } from '@/data/slots';
-import { PageHeader, useMounted } from '@/features/admin/ui';
-import { Alert, CompleteVisitModal, Pill, SmallBtn, TokenSlip, btnPrimary, doctorOptions, errMsg } from '@/features/reception/parts';
+import { useMounted } from '@/features/admin/ui';
+import { CompleteVisitModal, TokenSlip, doctorOptions, errMsg } from '@/features/reception/parts';
+
+const ctl = { border: '1px solid #b9c4d1', background: '#fff', padding: '3px 8px', fontSize: 12, height: 28, borderRadius: 0 } as const;
+const tokenStyle = (status: string): React.CSSProperties => (
+  status === 'In consultation' ? { borderColor: '#1e9bea', color: '#0d59a0', background: '#e3f1fd' }
+    : status === 'Checked-in' ? { borderColor: '#d98a3a', color: '#9a5a17', background: '#fff3e0' }
+      : status === 'Completed' ? { borderColor: '#8cc9a3', color: '#1d7a43', background: '#e9f7ee' }
+        : ['Cancelled', 'No-show'].includes(status) ? { borderColor: '#cfd8e3', color: '#9aa3ad', textDecoration: 'line-through' }
+          : { borderColor: '#9cbfe0', color: '#1b5fa8' }
+);
 
 export default function TokenManagementPage() {
   const db = useDb();
@@ -15,7 +23,7 @@ export default function TokenManagementPage() {
   const [slip, setSlip] = useState<Row | null>(null);
   const [completing, setCompleting] = useState<Row | null>(null);
   const [date, setDate] = useState('');
-  if (!mounted) return <div className="py-16 text-center text-sm text-gray-400">Loading...</div>;
+  if (!mounted) return <div className="evs"><p className="evs-hint">Loading...</p></div>;
   const today = todayStr();
   const t = date || today;
   const isToday = t === today;
@@ -30,44 +38,51 @@ export default function TokenManagementPage() {
   }).filter((c) => c.mine.length || c.hasOpd || c.onLeave);
 
   return (
-    <div className="space-y-6">
-      <PageHeader icon={Ticket} step="Step 8 · Generate token" title="Token Management" description="One token per patient per doctor per day, issued when the appointment is booked. See who is being served, who is next, and reprint a slip." />
-      <div className="flex flex-wrap items-center gap-3 bg-dark-secondary border border-gray-800 rounded-lg px-4 py-3" data-testid="token-date-bar">
-        <button type="button" onClick={() => shift(-1)} className="px-3 py-1.5 rounded border border-gray-700 text-sm text-gray-300 hover:bg-gray-700/30">Previous day</button>
-        <input type="date" value={t} onChange={(e) => e.target.value && setDate(e.target.value)} aria-label="Token date" className="px-3 py-1.5 rounded border border-gray-700 bg-transparent text-sm text-gray-200" />
-        <button type="button" onClick={() => shift(1)} className="px-3 py-1.5 rounded border border-gray-700 text-sm text-gray-300 hover:bg-gray-700/30">Next day</button>
-        {!isToday && <button type="button" onClick={() => setDate('')} className={btnPrimary}>Today</button>}
-        <span className="text-sm text-gray-400 ml-auto">{nice} · {dayAppts.length} token{dayAppts.length === 1 ? '' : 's'} · {dayAppts.filter((a) => a.status === 'Completed').length} done</span>
+    <div className="evs" data-testid="tokens-page">
+      <h1 className="evs-h1">Token Management</h1>
+      <div className="evs-info">
+        <span style={{ marginRight: 'auto', fontWeight: 700, fontSize: 13 }}>Token Management · one token per patient per doctor per day</span>
+        <span style={{ borderLeft: '4px solid #1e9bea', paddingLeft: 8 }}>Tokens: <b>{dayAppts.length}</b></span>
+        <span style={{ borderLeft: '4px solid #1d7a43', paddingLeft: 8 }}>Done: <b>{dayAppts.filter((a) => a.status === 'Completed').length}</b></span>
       </div>
-      {!isToday && <Alert kind="info">{t < today ? 'Past day: view only.' : 'Future day: view only. Tokens are called on the day itself.'}</Alert>}
-      {msg && <Alert kind={msg.k}>{msg.t}</Alert>}
-      {cards.length === 0 && <Alert kind="info">No doctor has OPD or tokens on this date.</Alert>}
-      <div className="grid grid-cols-1 xl:grid-cols-2 gap-6" data-testid="token-board">
-        {cards.map((c) => (
-          <section key={c.d.id} data-doctor={c.d.name} className="bg-dark-secondary border border-gray-800 rounded-lg">
-            <div className="flex items-center justify-between gap-3 px-5 py-3 border-b border-gray-800">
-              <div><h2 className="text-sm font-semibold text-white">{c.d.name}</h2><p className="text-xs text-gray-400">{deptName(db, c.d.departmentId)} · {c.mine.length} token{c.mine.length === 1 ? '' : 's'} issued</p></div>
-              {c.onLeave ? <Pill value="Overdue" label="On leave" /> : <button type="button" className={btnPrimary} disabled={!isToday || !c.queue.length || !!c.serving} data-testid={`call-next-${c.d.id}`}
-                onClick={() => { try { callPatient(c.queue[0].id); setMsg({ k: 'ok', t: `${tokenLabel(c.queue[0].tokenNo)} called for ${c.d.name}` }); } catch (e) { setMsg({ k: 'err', t: errMsg(e) }); } }}>Call next</button>}
-            </div>
-            <div className="p-5 space-y-4">
-              <div className="grid grid-cols-3 gap-3 text-center">
-                <div className="p-3 rounded-lg bg-indigo-500/10 border border-indigo-500/20"><p className="text-xs text-gray-400">Now serving</p><p className="text-2xl font-bold text-indigo-400" data-testid="now-serving">{c.serving ? tokenLabel(c.serving.tokenNo) : '-'}</p></div>
-                <div className="p-3 rounded-lg bg-amber-500/10 border border-amber-500/20"><p className="text-xs text-gray-400">Next</p><p className="text-2xl font-bold text-amber-400">{c.queue[0] ? tokenLabel(c.queue[0].tokenNo) : '-'}</p></div>
-                <div className="p-3 rounded-lg bg-gray-500/10 border border-gray-500/20"><p className="text-xs text-gray-400">Waiting</p><p className="text-2xl font-bold text-gray-200">{c.queue.length}</p></div>
+      <div className="evs-bar" style={{ gap: 8, justifyContent: 'flex-start' }} data-testid="token-date-bar">
+        <button type="button" onClick={() => shift(-1)} className="inv-act" style={{ height: 28, padding: '0 12px', fontSize: 12 }}>Previous day</button>
+        <input type="date" value={t} onChange={(e) => e.target.value && setDate(e.target.value)} aria-label="Token date" style={ctl} />
+        <button type="button" onClick={() => shift(1)} className="inv-act" style={{ height: 28, padding: '0 12px', fontSize: 12 }}>Next day</button>
+        {!isToday && <button type="button" onClick={() => setDate('')} className="inv-top">Today</button>}
+        <span style={{ marginLeft: 'auto', fontSize: 12, color: '#4a5b6e' }}>{nice} · {dayAppts.length} token{dayAppts.length === 1 ? '' : 's'} · {dayAppts.filter((a) => a.status === 'Completed').length} done</span>
+      </div>
+      {!isToday && <p className="evs-note">{t < today ? 'Past day: view only.' : 'Future day: view only. Tokens are called on the day itself.'}</p>}
+      {msg && <p className={`evs-note ${msg.k === 'err' ? 'bad' : 'ok'}`} role={msg.k === 'err' ? 'alert' : 'status'}>{msg.t}</p>}
+      {cards.length === 0 && <p className="evs-note">No doctor has OPD or tokens on this date.</p>}
+      <div className="evs-panel" style={{ minHeight: 0, padding: '10px 14px 18px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fill, minmax(420px, 1fr))', gap: 14 }} data-testid="token-board">
+          {cards.map((c) => (
+            <section key={c.d.id} data-doctor={c.d.name} style={{ border: '1px solid #cfd8e3', background: '#fff' }}>
+              <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 10, padding: '7px 12px', background: '#bad7f2', color: '#0d3b6e' }}>
+                <div><b style={{ fontSize: 13 }}>{c.d.name}</b><div style={{ fontSize: 11 }}>{deptName(db, c.d.departmentId)} · {c.mine.length} token{c.mine.length === 1 ? '' : 's'} issued</div></div>
+                {c.onLeave ? <b style={{ fontSize: 11, color: '#c62828' }}>On leave</b> : <button type="button" className="inv-top" style={{ opacity: !isToday || !c.queue.length || !!c.serving ? 0.5 : 1 }} disabled={!isToday || !c.queue.length || !!c.serving} data-testid={`call-next-${c.d.id}`}
+                  onClick={() => { try { callPatient(c.queue[0].id); setMsg({ k: 'ok', t: `${tokenLabel(c.queue[0].tokenNo)} called for ${c.d.name}` }); } catch (e) { setMsg({ k: 'err', t: errMsg(e) }); } }}>Call next</button>}
               </div>
-              {c.serving && isToday && <div className="flex items-center justify-between text-sm"><span className="text-gray-300">{fullName(patientOf(db, c.serving.patientId))} is with the doctor</span><SmallBtn onClick={() => setCompleting(c.serving!)}>Complete</SmallBtn></div>}
-              <div className="flex flex-wrap gap-2">
-                {[...c.mine].sort((a, b) => Number(a.tokenNo) - Number(b.tokenNo)).map((a) => (
-                  <button key={a.id} type="button" onClick={() => setSlip(a)} title={`${fullName(patientOf(db, a.patientId))} - ${a.status}`} data-token={tokenLabel(a.tokenNo)}
-                    className={`px-2.5 py-1.5 rounded border text-xs font-medium ${a.status === 'In consultation' ? 'border-indigo-500 text-indigo-400 bg-indigo-500/10' : a.status === 'Checked-in' ? 'border-amber-500/60 text-amber-400' : a.status === 'Completed' ? 'border-emerald-500/40 text-emerald-500' : ['Cancelled', 'No-show'].includes(a.status) ? 'border-gray-700 text-gray-600 line-through' : 'border-gray-600 text-gray-300'}`}>{tokenLabel(a.tokenNo)}</button>
-                ))}
-                {!c.mine.length && <span className="text-sm text-gray-500">No token issued {isToday ? 'yet' : 'on this date'}.</span>}
+              <div style={{ padding: 12 }}>
+                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(3, minmax(0,1fr))', gap: 8, textAlign: 'center' }}>
+                  <div style={{ padding: '6px 4px', border: '1px solid #bccde0', borderTop: '3px solid #1e9bea', background: '#f5f8fc' }}><div className="evs-sub">Now serving</div><b style={{ fontSize: 20, color: '#0d59a0' }} data-testid="now-serving">{c.serving ? tokenLabel(c.serving.tokenNo) : '-'}</b></div>
+                  <div style={{ padding: '6px 4px', border: '1px solid #bccde0', borderTop: '3px solid #d98a3a', background: '#f5f8fc' }}><div className="evs-sub">Next</div><b style={{ fontSize: 20, color: '#9a5a17' }}>{c.queue[0] ? tokenLabel(c.queue[0].tokenNo) : '-'}</b></div>
+                  <div style={{ padding: '6px 4px', border: '1px solid #bccde0', borderTop: '3px solid #6b7480', background: '#f5f8fc' }}><div className="evs-sub">Waiting</div><b style={{ fontSize: 20, color: '#2f3b49' }}>{c.queue.length}</b></div>
+                </div>
+                {c.serving && isToday && <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', marginTop: 10, fontSize: 12.5 }}><span>{fullName(patientOf(db, c.serving.patientId))} is with the doctor</span><button type="button" className="inv-top" onClick={() => setCompleting(c.serving!)}>Complete</button></div>}
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginTop: 10 }}>
+                  {[...c.mine].sort((a, b) => Number(a.tokenNo) - Number(b.tokenNo)).map((a) => (
+                    <button key={a.id} type="button" onClick={() => setSlip(a)} title={`${fullName(patientOf(db, a.patientId))} - ${a.status}`} data-token={tokenLabel(a.tokenNo)}
+                      style={{ padding: '3px 10px', border: '1px solid', fontSize: 11.5, fontWeight: 600, ...tokenStyle(a.status) }}>{tokenLabel(a.tokenNo)}</button>
+                  ))}
+                  {!c.mine.length && <span className="evs-sub">No token issued {isToday ? 'yet' : 'on this date'}.</span>}
+                </div>
+                <p className="evs-sub" style={{ marginTop: 8 }}>Click a token to open its slip. Amber = waiting, blue = with doctor, green = done, struck out = cancelled or no-show.</p>
               </div>
-              <p className="text-xs text-gray-500">Click a token to open its slip. Amber = waiting, blue = with doctor, green = done, struck out = cancelled or no-show.</p>
-            </div>
-          </section>
-        ))}
+            </section>
+          ))}
+        </div>
       </div>
       <TokenSlip appt={slip} onClose={() => setSlip(null)} />
       <CompleteVisitModal appt={completing} onClose={() => setCompleting(null)} onDone={(m) => setMsg({ k: 'ok', t: m })} />
