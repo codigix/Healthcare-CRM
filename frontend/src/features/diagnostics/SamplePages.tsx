@@ -73,7 +73,7 @@ const Badge = ({ s }: { s: string }) => <span style={{ background: STATUS_COLOR[
 
 /** Step bar: where the sample is in Collected → … → Processing. */
 function Stepper({ s }: { s: Row }) {
-  const done = new Set(((s.events as SampleEvent[]) || []).map((e) => e.status)); const steps = TRACK_STEPS.slice(1);
+  const done = new Set(((s.events as SampleEvent[]) || []).map((e) => e.status)); const steps = TRACK_STEPS.slice(1, 4);
   return (<div className="flex flex-wrap items-center gap-1" style={{ fontSize: 11 }}>{steps.map((st, i) => <React.Fragment key={st}>
     <span style={{ padding: '1px 6px', borderRadius: 10, background: done.has(st) ? STATUS_COLOR[st] : '#e4e8ee', color: done.has(st) ? '#fff' : '#6b7684' }}>{st}</span>{i < steps.length - 1 && <span style={{ color: '#9aa3ad' }}>›</span>}</React.Fragment>)}
     {s.status === 'Rejected' && <Badge s="Rejected" />}</div>);

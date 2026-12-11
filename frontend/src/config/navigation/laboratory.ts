@@ -36,8 +36,6 @@ export const laboratoryMenu: NavItem[] = [
         { label: "Sample Collection", href: "/diagnostics/sample/collection" },
         { label: "Barcode Printing", href: "/diagnostics/sample/barcode" },
         { label: "Sample Tracking", href: "/diagnostics/sample/tracking" },
-        { label: "Sample Rejection", href: "/diagnostics/sample/rejection" },
-        { label: "Home Collection", href: "/diagnostics/sample/home" },
         { label: "Collection History", href: "/diagnostics/sample/history" },
       ],
     },
