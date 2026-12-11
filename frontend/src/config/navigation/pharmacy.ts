@@ -1,6 +1,5 @@
 import { ClipboardList, LayoutDashboard, Pill, ShoppingCart, Warehouse } from "lucide-react";
 import type { NavItem } from "./types";
-import { ipdClearanceItem } from "./ipd";
 
 // Pharmacy menu, in the order the work flows:
 // medicines -> prescriptions (queue, dispensing, billing, returns) -> stock (batches, expiry, controlled drugs, adjustments) -> purchase.
@@ -36,7 +35,6 @@ export const pharmacyMenu: NavItem[] = [
   { icon: ClipboardList, label: "Prescriptions", href: "/pharmacy/prescription-queue", subItems: pharmacySubmodules.prescriptions },
   { icon: Warehouse, label: "Stock", href: "/pharmacy/stock", subItems: pharmacySubmodules.stock },
   { icon: ShoppingCart, label: "Purchase", href: "/pharmacy/purchase", subItems: pharmacySubmodules.purchase },
-  ipdClearanceItem,
 ];
 
 /** One flat list of every Pharmacy page, for menus that show the module as a single entry. */

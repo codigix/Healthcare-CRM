@@ -158,7 +158,17 @@ export function RequestFormModal({ category, onClose, onDone, presetPatientId = 
 
 // ================================================================= request detail (doctor)
 function Report({ o }: { o: Row }) {
-  return o.fileData ? <button type="button" onClick={() => openDataUrl(o.fileData)} className="flex items-center gap-2 text-blue-400 underline text-xs text-left">{String(o.fileData).startsWith('data:image') && <img src={o.fileData} alt="" className="w-10 h-10 rounded-lg object-cover" />}{o.fileName}</button> : null;
+  if (!o.fileData) return null;
+  const isImg = String(o.fileData).startsWith('data:image');
+  return (
+    <div className="flex items-center gap-2 flex-wrap">
+      {isImg && <img src={o.fileData} alt="" className="w-10 h-10 rounded-lg object-cover" />}
+      <button type="button" onClick={() => openDataUrl(o.fileData)} className="text-blue-400 underline text-xs text-left">{o.fileName || 'View report'}</button>
+      <button type="button" onClick={() => downloadPdf(o.fileData, String(o.fileName || 'report.pdf'))} className="flex items-center gap-1 text-xs px-2 py-1 rounded" style={{ background: '#1d7a43', color: '#fff', fontWeight: 600 }}>
+        <Download size={11} /> Download
+      </button>
+    </div>
+  );
 }
 
 function RequestDetail({ g, onClose, canReview, reviewer }: { g: RequestGroup; onClose: () => void; canReview: boolean; reviewer: string }) {
@@ -166,28 +176,86 @@ function RequestDetail({ g, onClose, canReview, reviewer }: { g: RequestGroup; o
   const live = groupRequests(db.diagnosticOrders.filter((o) => (o.requestNo || `single-${o.id}`) === (g.tests[0].requestNo || `single-${g.tests[0].id}`)))[0] || g;
   const p = patientOf(db, live.patientId); const first = live.tests[0]; const isLab = live.category === 'Laboratory';
   const pdf = async (mode: 'view' | 'download' | 'print') => { try { const x = await buildRequestPdf(getDb(), live); if (mode === 'view') viewPdf(x.dataUrl); else if (mode === 'download') downloadPdf(x.dataUrl, x.fileName); else printPdf(x.dataUrl); } catch (e) { setErr(errMsg(e)); } };
+  const prioColor = live.priority === 'STAT' ? '#c62828' : live.priority === 'Urgent' ? '#d98a3a' : '#1d7a43';
+  const statusColor = live.status === 'Completed' ? '#1d7a43' : live.status === 'Cancelled' ? '#9aa3ad' : live.status === 'Ordered' ? '#d98a3a' : '#1e9bea';
   return (
-    <Modal isOpen onClose={onClose} title={`${live.requestNo}: ${fullName(p)}`} size="5xl">
-      <div className="space-y-4" data-testid="request-detail">
-        <div className="flex flex-wrap items-center justify-between gap-2"><div className="text-sm text-gray-500">{p?.uhid} · {p ? `${ageOf(p.dob)} / ${p.gender}` : ''} · ordered {dateTimeOf(live.orderedAt)} by {staffName(db, live.doctorId)}</div>
-          <div className="flex items-center gap-2"><Pill value={prioTone(live.priority)} label={live.priority} /><Pill value={tone(live.status === 'In progress' ? 'In process' : live.status)} label={live.status} />
-            <button type="button" onClick={() => pdf('view')} className={btnGhost} data-testid="detail-print"><Printer size={14} /> Request form</button></div></div>
-        <div className="grid grid-cols-2 gap-3 text-sm"><p><b className="text-white">Clinical history:</b> <span className="text-gray-500">{first.clinicalHistory || '-'}</span></p><p><b className="text-white">Provisional diagnosis:</b> <span className="text-gray-500">{first.provisionalDiagnosis || '-'}</span></p>
-          {!isLab && <p><b className="text-white">Region:</b> <span className="text-gray-500">{first.bodyPart} {first.laterality && first.laterality !== 'Not applicable' ? `(${first.laterality})` : ''} · contrast {first.contrast}</span></p>}{first.notes && <p><b className="text-white">Notes:</b> <span className="text-gray-500">{first.notes}</span></p>}</div>
-        <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="text-left">{['Test', 'Status', 'Progress', 'Result / report', ''].map((h) => <th key={h} className="px-3 py-2">{h}</th>)}</tr></thead>
-          <tbody>{live.tests.map((t) => (
-            <tr key={t.id} className="border-b border-gray-800 align-top" data-order={t.id}>
-              <td className="px-3 py-2 text-white">{t.testName}{isLab && t.specimen && <span className="block text-[11px] text-gray-400">{t.specimen}{t.fasting === 'Yes' ? ' · fasting' : ''}</span>}</td>
-              <td className="px-3 py-2"><Pill value={tone(t.status)} label={label(t.status, t.category)} /></td>
-              <td className="px-3 py-2 text-xs text-gray-500">{t.sampleId && <span className="block">Sample {t.sampleId} · {dateTimeOf(t.collectedAt)}</span>}{t.processingAt && <span className="block">Started {dateTimeOf(t.processingAt)}</span>}{t.completedAt && <span className="block">Reported {dateTimeOf(t.completedAt)} by {t.reportedBy}</span>}{t.cancelReason && <span className="block">Cancelled: {t.cancelReason}</span>}{!t.sampleId && !t.processingAt && !t.completedAt && !t.cancelReason && 'Waiting'}</td>
-              <td className="px-3 py-2 min-w-[220px]">{t.status === 'Completed' ? (<div className="space-y-1"><p className={t.abnormal ? 'text-red-500 font-medium' : 'text-white'}>{t.abnormal && <AlertTriangle size={13} className="inline mr-1" />}{t.result || 'See the attached report.'}</p><Report o={t} />{t.reviewedAt && <p className="text-[11px] text-emerald-600">Reviewed by {t.reviewedBy}</p>}</div>) : <span className="text-gray-400">-</span>}</td>
-              <td className="px-3 py-2 text-right whitespace-nowrap">{t.status === 'Completed' && canReview && !t.reviewedAt && <SmallBtn tone="green" onClick={() => { try { markReviewed(t.id, reviewer); } catch (e) { setErr(errMsg(e)); } }} data-testid={`review-${t.id}`}>Mark reviewed</SmallBtn>}
-                {t.status === 'Ordered' && (cancelling === t.id ? <span className="inline-flex gap-1"><input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Reason" className={`${inputCls} !w-36 !py-1`} data-testid="cancel-reason" /><SmallBtn tone="red" onClick={() => { try { cancelOrder(t.id, reason); setCancelling(''); setReason(''); setErr(''); } catch (e) { setErr(errMsg(e)); } }} data-testid="cancel-confirm">Confirm</SmallBtn></span> : <SmallBtn tone="red" onClick={() => setCancelling(t.id)} data-testid={`cancel-${t.id}`}>Cancel</SmallBtn>)}</td>
-            </tr>))}</tbody></table></div>
-        {err && <p className="text-sm text-red-500" role="alert" data-testid="detail-error">{err}</p>}
-        <div className="flex justify-end gap-2"><button type="button" onClick={() => pdf('download')} className={btnGhost}><Download size={14} /> Download form</button><button type="button" onClick={onClose} className={btnPrimary}>Close</button></div>
+    <EclModal title={`${isLab ? 'Laboratory' : 'Radiology'} Request — ${live.requestNo}`} onClose={onClose} width={900}>
+      <div data-testid="request-detail" style={{ fontSize: 12.5 }}>
+        {/* Patient + status bar */}
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8, padding: '8px 0 10px', borderBottom: '1px solid #e3eaf2', marginBottom: 10 }}>
+          <div>
+            <span style={{ fontWeight: 700, fontSize: 14, color: '#0d3b6e' }}>{fullName(p)}</span>
+            <span style={{ color: '#7a8592', marginLeft: 8 }}>{p?.uhid} · {p ? `${ageOf(p.dob)} / ${p.gender}` : ''}</span>
+          </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>
+            <span style={{ background: prioColor, color: '#fff', borderRadius: 4, padding: '2px 10px', fontSize: 11, fontWeight: 700 }}>{live.priority}</span>
+            <span style={{ background: statusColor, color: '#fff', borderRadius: 4, padding: '2px 10px', fontSize: 11, fontWeight: 700 }}>{live.status}</span>
+            <span style={{ color: '#7a8592', fontSize: 11 }}>Ordered {dateTimeOf(live.orderedAt)} by {staffName(db, live.doctorId)}</span>
+            <button type="button" onClick={() => pdf('view')} className="inv-act" style={{ height: 26, fontSize: 11.5 }} data-testid="detail-print"><Printer size={12} style={{ display: 'inline', marginRight: 3 }} />Request form</button>
+          </div>
+        </div>
+
+        {/* Clinical summary */}
+        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4px 20px', background: '#f8fafc', border: '1px solid #e3eaf2', borderRadius: 6, padding: '8px 12px', marginBottom: 10, fontSize: 12 }}>
+          <div><span style={{ color: '#7a8592' }}>Clinical history: </span><b>{first.clinicalHistory || '-'}</b></div>
+          <div><span style={{ color: '#7a8592' }}>Provisional diagnosis: </span><b>{first.provisionalDiagnosis || '-'}</b></div>
+          {!isLab && first.bodyPart && <div><span style={{ color: '#7a8592' }}>Region: </span><b>{first.bodyPart}{first.laterality && first.laterality !== 'Not applicable' ? ` (${first.laterality})` : ''} · contrast {first.contrast}</b></div>}
+          {first.notes && <div><span style={{ color: '#7a8592' }}>Notes: </span><b>{first.notes}</b></div>}
+        </div>
+
+        {/* Tests table */}
+        <div style={{ overflowX: 'auto', marginBottom: 10 }}>
+          <table className="evs-table">
+            <thead>
+              <tr>{[isLab ? 'Test / Specimen' : 'Study', 'Status', 'Progress', 'Result / Report', ''].map((h) => <th key={h}>{h}</th>)}</tr>
+            </thead>
+            <tbody>{live.tests.map((t) => (
+              <tr key={t.id} data-order={t.id}>
+                <td><b>{t.testName}</b>{isLab && t.specimen && <div className="evs-sub">{t.specimen}{t.fasting === 'Yes' ? ' · fasting' : ''}</div>}</td>
+                <td><b style={{ color: t.status === 'Completed' ? '#1d7a43' : t.status === 'Cancelled' ? '#9aa3ad' : t.status === 'Ordered' ? '#d98a3a' : '#1e9bea' }}>{label(t.status, t.category)}</b></td>
+                <td style={{ fontSize: 11, color: '#5a6473' }}>
+                  {t.sampleId && <div>Sample {t.sampleId} · {dateTimeOf(t.collectedAt)}</div>}
+                  {t.processingAt && <div>Started {dateTimeOf(t.processingAt)}</div>}
+                  {t.completedAt && <div>Reported {dateTimeOf(t.completedAt)} by {t.reportedBy}</div>}
+                  {t.cancelReason && <div style={{ color: '#c62828' }}>Cancelled: {t.cancelReason}</div>}
+                  {!t.sampleId && !t.processingAt && !t.completedAt && !t.cancelReason && <span className="evs-sub">Waiting</span>}
+                </td>
+                <td style={{ minWidth: 220 }}>
+                  {t.status === 'Completed' ? (
+                    <div>
+                      {t.abnormal && <div style={{ color: '#c62828', fontWeight: 600, fontSize: 11 }}>⚠ Abnormal result</div>}
+                      <div style={{ fontSize: 12 }}>{t.result || 'See attached report.'}</div>
+                      <Report o={t} />
+                      {t.reviewedAt && <div style={{ fontSize: 11, color: '#1d7a43', marginTop: 2 }}>✓ Reviewed by {t.reviewedBy}</div>}
+                    </div>
+                  ) : <span className="evs-sub">—</span>}
+                </td>
+                <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                  {t.status === 'Completed' && canReview && !t.reviewedAt && (
+                    <button type="button" className="inv-top" style={{ height: 26, fontSize: 11.5 }} onClick={() => { try { markReviewed(t.id, reviewer); } catch (e) { setErr(errMsg(e)); } }} data-testid={`review-${t.id}`}>Mark reviewed</button>
+                  )}
+                  {t.status === 'Ordered' && (cancelling === t.id
+                    ? <span className="inline-flex gap-1"><input value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Reason" style={{ width: 120 }} data-testid="cancel-reason" /><button type="button" className="inv-act" style={{ height: 26, fontSize: 11, color: '#c62828', borderColor: '#c62828' }} onClick={() => { try { cancelOrder(t.id, reason); setCancelling(''); setReason(''); } catch (e) { setErr(errMsg(e)); } }} data-testid="cancel-confirm">Confirm</button></span>
+                    : <button type="button" className="inv-act" style={{ height: 26, fontSize: 11.5, color: '#c62828', borderColor: '#c62828' }} onClick={() => setCancelling(t.id)} data-testid={`cancel-${t.id}`}>Cancel</button>
+                  )}
+                </td>
+              </tr>
+            ))}</tbody>
+          </table>
+        </div>
+
+        {err && <p className="evs-note bad" role="alert" data-testid="detail-error">{err}</p>}
+        <div className="flex justify-end gap-2">
+          <button type="button" onClick={() => pdf('download')} className="inv-act" style={{ height: 30 }}><Download size={13} style={{ display: 'inline', marginRight: 4 }} />Download request form</button>
+          {live.tests.some((t) => t.status === 'Completed' && t.fileData) && (
+            <button type="button" onClick={() => { const t = live.tests.find((x) => x.status === 'Completed' && x.fileData); if (t) downloadPdf(t.fileData, String(t.fileName || 'report.pdf')); }} className="inv-top" style={{ height: 30, background: '#1d7a43', borderColor: '#1d7a43' }} data-testid="download-report">
+              <Download size={13} style={{ display: 'inline', marginRight: 4 }} />Download report
+            </button>
+          )}
+          <button type="button" onClick={onClose} className="inv-act" style={{ height: 30 }}>Close</button>
+        </div>
       </div>
-    </Modal>
+    </EclModal>
   );
 }
 

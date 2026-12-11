@@ -54,6 +54,8 @@ function ScheduleDialog({ order, by: initBy, rad, onClose, onDone }: { order: Ro
   const existingMode = String(order.collectionMode || 'Hospital') as 'Hospital' | 'Home';
 
   const [date, setDate] = useState(order.scheduledAt ? String(order.scheduledAt).slice(0, 10) : '');
+  const existingTime = order.scheduledAt ? String(order.scheduledAt).slice(11, 16) : '';
+  const [time, setTime] = useState(existingTime);
   const [by, setBy] = useState(initBy);
   const [mode, setMode] = useState<'Hospital' | 'Home'>(existingMode);
   const [homeAddress, setHomeAddress] = useState(String(order.homeAddress || ''));
@@ -68,7 +70,8 @@ function ScheduleDialog({ order, by: initBy, rad, onClose, onDone }: { order: Ro
     if (mode === 'Home' && !homeAddress.trim()) return setErr('Enter the home address for collection');
     try {
       const extra: ScheduleExtra = { collectionMode: mode, homeAddress: homeAddress.trim(), homePhone: homePhone.trim(), schedulerNotes: schedulerNotes.trim() };
-      scheduleOrder(order.id, date, by, extra);
+      const dateTime = time ? `${date}T${time}` : date;
+      scheduleOrder(order.id, dateTime, by, extra);
       onDone(`${order.requestNo}: ${rad ? 'Scan' : 'Collection'} date set for ${date} (${mode}). Status: Scheduled.`);
     } catch (e) { setErr(e instanceof Error ? e.message : 'Error'); }
   };
@@ -182,11 +185,17 @@ function ScheduleDialog({ order, by: initBy, rad, onClose, onDone }: { order: Ro
               </div>
             )}
 
-            {/* Date */}
-            <label className="evs-f" style={{ display: 'block', marginBottom: 8 }}>
-              <span>{rad ? 'Scan date' : mode === 'Home' ? 'Home collection date' : 'Collection date'} <span style={{ color: '#c62828' }}>*</span></span>
-              <div><input type="date" value={date} onChange={(e) => setDate(e.target.value)} style={{ width: '100%' }} data-testid="diag-schedule-date" /></div>
-            </label>
+            {/* Date + Time */}
+            <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: 8, marginBottom: 8 }}>
+              <label className="evs-f" style={{ display: 'block' }}>
+                <span>{rad ? 'Scan date' : mode === 'Home' ? 'Home collection date' : 'Collection date'} <span style={{ color: '#c62828' }}>*</span></span>
+                <div><input type="date" value={date} onChange={(e) => setDate(e.target.value)} style={{ width: '100%' }} data-testid="diag-schedule-date" /></div>
+              </label>
+              <label className="evs-f" style={{ display: 'block' }}>
+                <span>{rad ? 'Scan time' : 'Collection time'}</span>
+                <div><input type="time" value={time} onChange={(e) => setTime(e.target.value)} style={{ width: '100%' }} data-testid="diag-schedule-time" /></div>
+              </label>
+            </div>
 
             {/* Collector name */}
             <label className="evs-f" style={{ display: 'block', marginBottom: 8 }}>
@@ -406,7 +415,7 @@ export default function SimpleDiagnosticsPage({ category }: { category: Category
                   <td>{o.priority === 'STAT' ? <b style={{ color: '#c62828' }}>STAT</b> : o.priority || 'Routine'}</td>
                   <td style={{ whiteSpace: 'nowrap', fontSize: 11 }}>{dateTimeOf(o.orderedAt || o.createdAt)}</td>
                   <td style={{ whiteSpace: 'nowrap' }}>
-                    {o.scheduledAt ? <b>{String(o.scheduledAt).slice(0, 10)}</b> : <span className="evs-sub">Not set</span>}
+                    {o.scheduledAt ? <b>{String(o.scheduledAt).slice(0, 10)}{String(o.scheduledAt).length > 10 && String(o.scheduledAt).slice(11, 16) ? <span style={{ color: '#5a6473', fontWeight: 400 }}> {String(o.scheduledAt).slice(11, 16)}</span> : ''}</b> : <span className="evs-sub">Not set</span>}
                   </td>
                   <td><b style={{ color: STAGE_COLOR[stage] }}>{stage}</b></td>
                   <td style={{ whiteSpace: 'nowrap' }}>

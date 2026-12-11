@@ -1,4 +1,4 @@
-import { Activity, BarChart3, Clipboard, ClipboardList, FileText, FlaskConical, LayoutDashboard, ScanLine, Wrench } from "lucide-react";
+import { Activity, Clipboard, ClipboardList, FlaskConical, LayoutDashboard, ScanLine, Wrench } from "lucide-react";
 import type { NavItem } from "./types";
 
 export const laboratoryMenu: NavItem[] = [
@@ -26,7 +26,6 @@ export const laboratoryMenu: NavItem[] = [
         { label: "Today's Orders", href: "/diagnostics/orders/today" },
         { label: "Emergency Orders", href: "/diagnostics/orders/emergency" },
         { label: "STAT Orders", href: "/diagnostics/orders/stat" },
-        { label: "Referral Orders", href: "/diagnostics/orders/referral" },
       ],
     },
     {
@@ -57,27 +56,12 @@ export const laboratoryMenu: NavItem[] = [
       ],
     },
     {
-      icon: FileText,
-      label: "Result Management",
-      href: "/diagnostics/results",
-      subItems: [
-        { label: "Pending Results", href: "/diagnostics/results/pending" },
-        { label: "Verified Results", href: "/diagnostics/results/verified" },
-        { label: "Released Reports", href: "/diagnostics/results/released" },
-        { label: "Amended Reports", href: "/diagnostics/results/amended" },
-        { label: "Digital Signature", href: "/diagnostics/results/signature" },
-      ],
-    },
-    {
       icon: Clipboard,
       label: "Patient Reports",
       href: "/diagnostics/patient-reports",
       subItems: [
         { label: "Laboratory Reports", href: "/diagnostics/patient-reports/laboratory" },
         { label: "Radiology Reports", href: "/diagnostics/patient-reports/radiology" },
-        { label: "Cardiology Reports", href: "/diagnostics/patient-reports/cardiology" },
-        { label: "Blood Bank Reports", href: "/diagnostics/patient-reports/blood-bank" },
-        { label: "Download Reports", href: "/diagnostics/patient-reports/download" },
       ],
     },
     {
@@ -89,20 +73,6 @@ export const laboratoryMenu: NavItem[] = [
         { label: "Maintenance Schedule", href: "/diagnostics/equipment/maintenance" },
         { label: "Calibration", href: "/diagnostics/equipment/calibration" },
         { label: "Downtime Log", href: "/diagnostics/equipment/downtime" },
-      ],
-    },
-    {
-      icon: BarChart3,
-      label: "Analytics & Reports",
-      href: "/diagnostics/analytics",
-      subItems: [
-        { label: "Test Volume Report", href: "/diagnostics/analytics/volume" },
-        { label: "Department Performance", href: "/diagnostics/analytics/performance" },
-        { label: "Technician Performance", href: "/diagnostics/analytics/technician" },
-        { label: "Critical Result Report", href: "/diagnostics/analytics/critical" },
-        { label: "TAT Report", href: "/diagnostics/analytics/tat" },
-        { label: "Revenue Report", href: "/diagnostics/analytics/revenue" },
-        { label: "Pending Test Report", href: "/diagnostics/analytics/pending" },
       ],
     },
 ];
