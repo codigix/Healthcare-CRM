@@ -43,7 +43,6 @@ export default function OutPatientVisitDialog({ patient: given, onSearch, onClos
     if (!doc || !date) return { slots: [] as Slot[], free: 0, blocked: '' };
     const leave = leaveOn(db, doc.id, date);
     if (leave) return { slots: [] as Slot[], free: 0, blocked: `On leave on this date${leave.reason ? ` (${leave.reason})` : ''}` };
-    if (!sessionsOn(db, doc.id, date).length) return { slots: [] as Slot[], free: 0, blocked: `No OPD schedule on ${weekdayOf(date)}` };
     const slots = computeSlots(db, doc.id, date);
     return { slots, free: slots.filter((x) => x.state === 'free').length, blocked: '' };
   }, [db, doctor, date]);

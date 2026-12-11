@@ -59,8 +59,6 @@ function RegistrationInner() {
   }
 
   const onSubmit = (v: Record<string, any>, docs: NewDoc[], andNew: boolean | 'visit') => {
-    const phoneMatches = findDuplicates(db, { phone: v.phone });
-    if (phoneMatches.length && !confirmDifferent) return `A patient with this mobile number is already registered (${phoneMatches.map((p) => `${fullName(p)}, ${p.uhid}`).join('; ')}). If this is a different person, for example a family member, tick the box above and save again.`;
     try {
       const p = registerPatient(v, docs);
       if (enquiry) convertEnquiry(enquiry.id, p.id);

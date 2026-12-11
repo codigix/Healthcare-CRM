@@ -86,6 +86,53 @@ function Availability() {
   );
 }
 
+const MONTHS = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+const pad = (n: number) => String(n).padStart(2, '0');
+
+function DoctorCalendar() {
+  const db = useDb();
+  const docs = doctorsOf(db);
+  const [docId, setDocId] = useState('');
+  const [ym, setYm] = useState(() => { const t = new Date(); return { y: t.getFullYear(), m: t.getMonth() }; });
+  const doc = docs.find((d) => d.id === docId) || docs[0];
+  const first = new Date(ym.y, ym.m, 1); const lead = (first.getDay() + 6) % 7; const days = new Date(ym.y, ym.m + 1, 0).getDate();
+  const cells: (string | null)[] = [...Array(lead).fill(null), ...Array.from({ length: days }, (_, i) => `${ym.y}-${pad(ym.m + 1)}-${pad(i + 1)}`)];
+  while (cells.length % 7) cells.push(null);
+  const go = (d: number) => setYm((p) => { const n = new Date(p.y, p.m + d, 1); return { y: n.getFullYear(), m: n.getMonth() }; });
+  // Free = not on leave and at least one open slot that day.
+  const isFree = (ds: string) => !!doc && !leaveOn(db, doc.id, ds) && computeSlots(db, doc.id, ds).some((s) => s.state === 'free');
+  const sty = { border: '1px solid #b9c4d1', background: '#fff', padding: '3px 8px', fontSize: 12, height: 28, borderRadius: 0 } as const;
+  return (
+    <>
+      <div className="evs-bar" style={{ gap: 8, justifyContent: 'flex-start' }}>
+        <b>Doctor calendar</b>
+        <select value={doc?.id || ''} onChange={(e) => setDocId(e.target.value)} style={sty} data-testid="cal-doctor">{docs.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select>
+        <span style={{ marginLeft: 'auto' }} />
+        <button type="button" className="inv-act" onClick={() => go(-1)}>‹ Prev</button>
+        <b style={{ minWidth: 130, textAlign: 'center' }}>{MONTHS[ym.m]} {ym.y}</b>
+        <button type="button" className="inv-act" onClick={() => go(1)}>Next ›</button>
+        <button type="button" className="inv-act" onClick={() => { const t = new Date(); setYm({ y: t.getFullYear(), m: t.getMonth() }); }}>Today</button>
+      </div>
+      <div className="evs-panel" style={{ padding: '10px 14px 14px' }}>
+        <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', border: '1px solid #cfd8e3', borderRight: 0, borderBottom: 0 }} data-testid="doctor-calendar">
+          {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((w) => <div key={w} style={{ background: '#cfe3f6', fontWeight: 700, fontSize: 12, padding: '6px 8px', borderRight: '1px solid #cfd8e3', borderBottom: '1px solid #cfd8e3', color: '#0d3b6e' }}>{w}</div>)}
+          {cells.map((ds, i) => {
+            const free = ds ? isFree(ds) : false;
+            return (
+              <div key={i} style={{ minHeight: 64, padding: '4px 8px', fontSize: 12, borderRight: '1px solid #cfd8e3', borderBottom: '1px solid #cfd8e3', background: !ds ? '#f6f8fb' : free ? '#eaf7ee' : '#fdecec', outline: ds === todayStr() ? '2px solid #0d59a0' : 'none', outlineOffset: -2 }}>
+                {ds && <>
+                  <div style={{ fontWeight: 700, color: '#0d3b6e' }}>{Number(ds.slice(8))}</div>
+                  <div style={{ fontWeight: 600, fontSize: 11, color: free ? '#1d7a43' : '#c62828' }}>{free ? 'Free' : 'Not free'}</div>
+                </>}
+              </div>
+            );
+          })}
+        </div>
+        <div style={{ display: 'flex', gap: 16, fontSize: 11, marginTop: 8 }}><span style={{ color: '#1d7a43' }}>■ Free</span><span style={{ color: '#c62828' }}>■ Not free (leave or fully booked)</span></div>
+      </div>
+    </>
+  );
+}
 export default function DoctorSchedulingPage() {
   const mounted = useMounted();
   const [tab, setTab] = useState('sessions');
@@ -94,6 +141,7 @@ export default function DoctorSchedulingPage() {
     { id: 'sessions', label: 'OPD sessions', node: <AdminCrud embedded collection="doctorSchedules" title="OPD sessions" singular="Session" icon={Stethoscope} {...sessionsDef} addLabel="Add session" description="A session is a doctor's OPD hours on one weekday. Sessions of the same doctor cannot overlap." emptyHint="Add an OPD session for each doctor so patients can be booked." /> },
     { id: 'leave', label: 'Leave', node: <AdminCrud embedded collection="doctorLeaves" title="Leave" singular="Leave" icon={Stethoscope} {...leavesDef} addLabel="Add leave" description="No appointments can be booked on a doctor's leave days. A leave cannot be added over booked appointments." /> },
     { id: 'availability', label: 'Availability', node: <Availability /> },
+    { id: 'calendar', label: 'Doctor Calendar', node: <DoctorCalendar /> },
   ];
   const current = tabs.find((t) => t.id === tab) || tabs[0];
   return (

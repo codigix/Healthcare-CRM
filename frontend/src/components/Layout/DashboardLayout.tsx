@@ -64,11 +64,11 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
     }
 
     return (
-        <div className="flex flex-col h-screen bg-dark-primary">
+        <div className="erp-shell flex flex-col h-screen bg-dark-primary">
             <Topbar />
-            <div className="flex flex-1 overflow-clip">
+            <div className="flex flex-1 min-h-0 overflow-clip">
                 <Sidebar />
-                <div className="flex-1 flex flex-col overflow-clip min-w-0">
+                <div className="flex-1 flex flex-col overflow-clip min-w-0 min-h-0">
                     <PageTitleBar />
                     <main className="flex-1 overflow-auto p-4">{children}</main>
                 </div>

@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { Camera, CheckCheck, MoreVertical, Pencil, Printer, RefreshCw, Save, Search, UserRound, X } from 'lucide-react';
+import { Camera, CheckCheck, ChevronDown, MoreVertical, Pencil, Printer, RefreshCw, Save, Search, UserRound, X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import PdfViewerDialog from './PdfViewerDialog';
 import OutPatientVisitDialog from './OutPatientVisitDialog';
@@ -49,7 +49,7 @@ export function validatePatient(v: Record<string, any>): Errs {
   if (!s('lastName')) e.lastName = 'Last name is required'; else if (!/^[A-Za-z .'-]+$/.test(s('lastName'))) e.lastName = 'Use letters only';
   if (!s('gender')) e.gender = 'Gender is required';
   if (!s('dob')) e.dob = 'Date of birth is required'; else if (s('dob') > todayStr()) e.dob = 'Date of birth cannot be in the future'; else if (s('dob') < '1900-01-01') e.dob = 'Enter a valid date of birth';
-  const mob = (k: string, req: boolean, label: string) => { if (!s(k)) { if (req) e[k] = `${label} is required`; } else if (!/^[6-9]\d{9}$/.test(dg(k)) || dg(k).length !== 10) e[k] = '10 digits, starting with 6, 7, 8 or 9'; };
+  const mob = (k: string, req: boolean, label: string) => { if (!s(k)) { if (req) e[k] = `${label} is required`; } else if (dg(k).length !== 10) e[k] = 'Enter 10 digits'; };
   mob('phone', true, 'Telephone'); mob('altPhone', false, ''); mob('emergencyPhone', false, '');
   if (s('email') && !/^\S+@\S+\.\S+$/.test(s('email'))) e.email = 'Enter a valid email address';
   if (s('pincode') && !/^\d{6}$/.test(s('pincode'))) e.pincode = 'Code must be 6 digits';
@@ -82,7 +82,7 @@ export default function RegistrationForm({ initial, submitLabel, onSubmit, onVal
   const page = showDocuments;
   const start = useMemo(() => { const m: Record<string, any> = { ...emptyPatient(), ...(initial || {}) }; if (!m.branchId) m.branchId = db.branches[0]?.id || ''; if (!m.payer) m.payer = m.hasInsurance === 'Yes' || m.insuranceProvider ? 'Insurance' : 'Private Cash'; return m; }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [v, setV] = useState<Record<string, any>>(start);
-  const [errs, setErrs] = useState<Errs>({}); const [error, setError] = useState(''); const [photoErr, setPhotoErr] = useState(''); const [menu, setMenu] = useState(false);
+  const [other, setOther] = useState(!!initial?.uhid); const [errs, setErrs] = useState<Errs>({}); const [error, setError] = useState(''); const [photoErr, setPhotoErr] = useState(''); const [menu, setMenu] = useState(false);
   const photoRef = useRef<HTMLInputElement>(null);
   const [proof, setProof] = useState<{ fileName: string; fileSize: number; fileData: string } | null>(null); const [proofErr, setProofErr] = useState(''); const proofRef = useRef<HTMLInputElement>(null);
   const router = useRouter();
@@ -117,7 +117,7 @@ export default function RegistrationForm({ initial, submitLabel, onSubmit, onVal
   const run = (andNew: boolean | 'visit') => {
     setMenu(false);
     const e: Errs = validatePatient(v); if (hasProof && v.fileRequired === 'Yes' && !proof && !initial?.hasIdProofFile) e.proofFile = 'Attach the ID proof file'; setErrs(e);
-    if (Object.keys(e).length) { setError('Please correct the highlighted fields.'); setTimeout(() => { const el = document.querySelector('[data-field-error]') as HTMLElement | null; const m = document.querySelector('main'); if (el && m) m.scrollTo({ top: m.scrollTop + el.getBoundingClientRect().top - m.getBoundingClientRect().top - 140, behavior: 'smooth' }); }, 50); return; }
+    if (Object.keys(e).length) { if (['middleName','email','pincode','idProofType','idProofNumber','proofFile','altPhone','emergencyPhone','kinCode','insuranceProvider','policyNumber'].some((k) => e[k])) setOther(true); setError('Please correct the highlighted fields.'); setTimeout(() => { const el = document.querySelector('[data-field-error]') as HTMLElement | null; const m = document.querySelector('main'); if (el && m) m.scrollTo({ top: m.scrollTop + el.getBoundingClientRect().top - m.getBoundingClientRect().top - 140, behavior: 'smooth' }); }, 50); return; }
     const values: Record<string, any> = { ...v, hasInsurance: insured || String(v.insuranceProvider || '').trim() ? 'Yes' : 'No' };
     if (isNew) values.registeredBy = userName;
     const docs: NewDoc[] = hasProof && proof ? [{ docType: 'Identity Proof', title: `${v.idProofType}${v.idProofNumber ? ' - ' + v.idProofNumber : ''}`, fileName: proof.fileName, fileSize: proof.fileSize, fileData: proof.fileData }] : [];
@@ -164,28 +164,40 @@ export default function RegistrationForm({ initial, submitLabel, onSubmit, onVal
           </div>
         </div>
 
-        <h2 className="ecl-sec">Personal Details</h2>
+        <h2 className="ecl-sec">Patient Details</h2>
         <div className="ecl-grid">
           <F label="First Name" req err={errs.firstName}><select value={v.title ?? ''} onChange={set('title')} className="ecl-fixed" style={{ flex: '0 0 76px' }} aria-label="Title"><option value="">Title</option>{TITLES.map((t) => <option key={t}>{t}</option>)}</select><input value={v.firstName} onChange={set('firstName')} placeholder="Patient Name" data-testid="f-first" /></F>
-          <F label="Middle Name" err={errs.middleName}>{text('middleName', 'Middle Name')}</F>
           <F label="Last Name" req err={errs.lastName}>{text('lastName', 'Last Name', 'text', { 'data-testid': 'f-last' })}</F>
-
-          <F label="DOB" req err={errs.dob}>{text('dob', 'dd/MM/yyyy', 'date', { max: todayStr(), 'data-testid': 'f-dob' })}</F>
-          <F label="Age(Y-M-D)"><input readOnly placeholder="Years" value={age ? age.y : ''} data-testid="age" /><input readOnly placeholder="Months" value={age ? age.m : ''} /><input readOnly placeholder="Day" value={age ? age.d : ''} /></F>
           <F label="Gender" req err={errs.gender}>{sel('gender', GENDERS)}</F>
 
+          <F label="DOB" req err={errs.dob}>{text('dob', 'dd/MM/yyyy', 'date', { max: todayStr(), 'data-testid': 'f-dob' })}</F>
+          <F label="Age"><input readOnly placeholder="Years" value={age ? age.y : ''} data-testid="age" /></F>
+          <F label="Telephone" req err={errs.phone}>{text('phone', 'Telephone', 'tel', { maxLength: 10, 'data-testid': 'f-phone' })}</F>
+
+          <F label="Address">{text('address', 'Address')}</F>
+          <F label="City">{text('city', 'City')}</F>
+        </div>
+
+        <h2 className="ecl-sec" role="button" tabIndex={0} onClick={() => setOther((o) => !o)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOther((o) => !o); } }} aria-expanded={other} data-testid="other-info-toggle" style={{ cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'space-between', userSelect: 'none' }}>
+          <span>Other Info <span style={{ fontSize: 12, color: '#6b7480' }}>(optional details: personal, address, next of kin, payer, registration)</span></span>
+          <ChevronDown size={20} style={{ transform: other ? 'rotate(180deg)' : 'none', transition: 'transform .2s' }} />
+        </h2>
+        {other && <div data-testid="other-info">
+        <h3 style={{ fontSize: 15, color: '#0d3b6e', margin: '4px 0 8px' }}>Personal Details</h3>
+        <div className="ecl-grid">
+          <F label="Middle Name" err={errs.middleName}>{text('middleName', 'Middle Name')}</F>
           <F label="Marital Status">{sel('maritalStatus', MARITAL_STATUS, 'Select', v.newBorn === 'Yes')}</F>
           <F label="Occupation">{sel('occupation', OCCUPATIONS, 'Select', v.newBorn === 'Yes')}</F>
-          <F label="Language">{sel('language', LANGUAGES, 'Select')}</F>
 
+          <F label="Language">{sel('language', LANGUAGES, 'Select')}</F>
           <F label="Education Level">{sel('educationLevel', EDUCATION, 'Select', v.newBorn === 'Yes')}</F>
           <F label="Religion">{sel('religion', RELIGIONS, 'Select')}</F>
-          <F label="Citizen">{sel('nationality', NATIONALITIES, 'Select')}</F>
 
+          <F label="Citizen">{sel('nationality', NATIONALITIES, 'Select')}</F>
           <F label="Email Id" err={errs.email}>{text('email', 'Email Id', 'email')}</F>
           <F label="Blood Group">{sel('bloodGroup', BLOOD_GROUPS, 'Select')}</F>
-          <F label="ID Proof" err={errs.idProofType}>{sel('idProofType', ID_PROOFS, 'None')}</F>
 
+          <F label="ID Proof" err={errs.idProofType}>{sel('idProofType', ID_PROOFS, 'None')}</F>
           <F label="ID Number" err={errs.idProofNumber}>{text('idProofNumber', v.idProofType === 'Aadhaar Card' ? '12 digits' : 'ID number')}</F>
           <F label="File Required"><label className="ecl-chk"><input type="checkbox" checked={v.fileRequired === 'Yes'} onChange={flag('fileRequired')} data-testid="file-required" /> </label></F>
           {hasProof && <F label="ID Proof File" err={errs.proofFile || proofErr}>
@@ -196,15 +208,11 @@ export default function RegistrationForm({ initial, submitLabel, onSubmit, onVal
             </div></F>}
         </div>
 
-        <h2 className="ecl-sec">Home Address</h2>
+        <h3 style={{ fontSize: 15, color: '#0d3b6e', margin: '16px 0 8px' }}>Home Address</h3>
         <div className="ecl-grid">
-          <F label="Address">{text('address', 'Address')}</F>
           <F label="Suburb">{text('suburb', 'Suburb / area')}</F>
-          <F label="City">{text('city', 'City')}</F>
-
           <F label="Country">{sel('country', COUNTRIES, 'Select')}</F>
           <F label="Code" err={errs.pincode}>{text('pincode', 'Code', 'text', { maxLength: 6 })}</F>
-          <F label="Telephone" req err={errs.phone}>{text('phone', 'Telephone', 'tel', { maxLength: 10, 'data-testid': 'f-phone' })}</F>
 
           <F label="State">{sel('state', STATES, 'Select')}</F>
           <F label="Alt. Telephone" err={errs.altPhone}>{text('altPhone', 'Telephone', 'tel', { maxLength: 10 })}</F>
@@ -212,7 +220,7 @@ export default function RegistrationForm({ initial, submitLabel, onSubmit, onVal
           {v.postalDifferent === 'Yes' && <F label="Postal" full>{text('postalAddress', 'Postal address')}</F>}
         </div>
 
-        <h2 className="ecl-sec">Next of Kin</h2>
+        <h3 style={{ fontSize: 15, color: '#0d3b6e', margin: '16px 0 8px' }}>Next of Kin</h3>
         <div className="ecl-grid">
           <div className="ecl-f xl:col-span-3 md:col-span-2"><label className="ecl-chk"><input type="checkbox" checked={kinLocked} onChange={flag('kinSame')} data-testid="kin-same" /> Same address as patient</label></div>
           <F label="Next of Kin Name">{text('emergencyName', 'Next of Kin Name')}</F>
@@ -227,18 +235,7 @@ export default function RegistrationForm({ initial, submitLabel, onSubmit, onVal
           <F label="Code" err={errs.kinCode}><input value={v.kinCode ?? ''} onChange={set('kinCode')} placeholder="Code" maxLength={6} disabled={kinLocked} /></F>
         </div>
 
-        <h2 className="ecl-sec">Payer Information</h2>
-        <div className="ecl-grid">
-          <F label="Payer"><select value={v.payer} onChange={set('payer')} data-testid="f-payer">{PAYERS.map((p) => <option key={p}>{p}</option>)}</select></F>
-          {v.payer !== 'Private Cash' && <>
-            <F label={insured ? 'Insurer' : 'Company'} req={insured} err={errs.insuranceProvider}>{sel('insuranceProvider', INSURERS, 'Select')}</F>
-            <F label="Policy Number" req={insured} err={errs.policyNumber}>{text('policyNumber', 'Policy number')}</F>
-            <F label="TPA Name">{text('tpaName', 'TPA name')}</F>
-            <F label="Valid Till">{text('policyValidTill', '', 'date')}</F>
-          </>}
-        </div>
-
-        <h2 className="ecl-sec">Registration Details</h2>
+        <h3 style={{ fontSize: 15, color: '#0d3b6e', margin: '16px 0 8px' }}>Registration Details</h3>
         <div className="ecl-grid">
           <F label="Registration Type">{sel('registrationType', REGISTRATION_TYPES, 'Select')}</F>
           <F label="Hospital Branch"><select value={v.branchId ?? ''} onChange={set('branchId')}><option value="">Select</option>{db.branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></F>
@@ -246,6 +243,7 @@ export default function RegistrationForm({ initial, submitLabel, onSubmit, onVal
           <F label="MRN"><input readOnly value={initial?.mrn || previewMrn(db)} /></F>
           <F label="Registered By"><input readOnly value={initial?.registeredBy || userName} /></F>
         </div>
+        </div>}
 
         {error && <p role="alert" data-testid="step-error" style={{ marginTop: 16, fontSize: 13, color: '#c62828', background: '#fdecea', border: '1px solid #f5c6c2', borderRadius: 3, padding: '8px 12px' }}>{error}</p>}
         {!page && <div className="flex justify-end gap-2" style={{ marginTop: 18 }}>{onCancel && <button type="button" onClick={onCancel} className="px-4 py-1.5 text-sm border border-gray-400 rounded">Cancel</button>}<button type="submit" className="ecl-ibtn" style={{ width: 'auto', padding: '0 16px', fontSize: 13 }}>{submitLabel}</button></div>}

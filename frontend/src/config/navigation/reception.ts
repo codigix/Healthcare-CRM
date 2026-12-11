@@ -1,4 +1,4 @@
-import { LayoutDashboard, MessageSquare, Search, UserPlus, Fingerprint, Stethoscope, CalendarCheck, Ticket, ListOrdered, Footprints, FolderOpen } from "lucide-react";
+import { LayoutDashboard, MessageSquare, Users, Fingerprint, Stethoscope, CalendarCheck, Ticket, Footprints, FolderOpen } from "lucide-react";
 import type { NavItem } from "./types";
 import { ipdMenuItem } from "./ipd";
 
@@ -9,12 +9,10 @@ import { ipdMenuItem } from "./ipd";
 const B = "/front-office";
 export const receptionMenu: NavItem[] = [
   { icon: LayoutDashboard, label: "Dashboard", href: B },
-  { icon: Search, label: "Patient Search", href: `${B}/search` },
-  { icon: UserPlus, label: "Patient Registration", href: `${B}/registration`, tourId: "patients-nav" },
-  { icon: Stethoscope, label: "Doctor Scheduling", href: `${B}/scheduling` },
+  { icon: Users, label: "Patient List", href: `${B}/patients`, tourId: "patients-nav" },
+  { icon: Stethoscope, label: "Appointment Calendar", href: "/doctor/appointments/calendar" },
   { icon: CalendarCheck, label: "Appointment Booking", href: `${B}/appointments` },
   { icon: Ticket, label: "Token Management", href: `${B}/tokens` },
-  { icon: ListOrdered, label: "OPD Queue", href: `${B}/queue` },
   { icon: FolderOpen, label: "Patient Documents", href: `${B}/documents` },
   ipdMenuItem,
 ];

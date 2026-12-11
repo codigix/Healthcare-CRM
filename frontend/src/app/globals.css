@@ -1307,3 +1307,49 @@ body .ecl-ptable th { background: #cfe0f1; color: #3b4148; font-weight: 500; tex
 .evs-hosp .evs-crud-body th{background:#c9ddf1!important;color:#243a55!important;padding:6px 8px!important;font-weight:600;border:1px solid #bccde0;border-radius:0!important}
 .evs-hosp .evs-crud-body td{padding:6px 8px!important;border:1px solid #dbe3ec;background:#fff}
 .evs-hosp .evs-crud-body tbody tr:hover td{background:#eef5fc}
+
+/* Add New Patient dialog: compact eClinic form with a fixed action bar (scoped to this dialog only) */
+[data-testid="add-patient-dialog"] .evs-panel{padding:0!important}
+[data-testid="add-patient-dialog"] form.ecl{border:0;border-radius:0;display:flex;flex-direction:column}
+[data-testid="add-patient-dialog"] .ecl-band{order:99;position:sticky;bottom:0;z-index:6;border-radius:0;background:#eef3f9;border-top:1px solid #cfd8e3;justify-content:flex-end;padding:9px 20px;box-shadow:0 -4px 10px rgba(20,48,80,.06)}
+[data-testid="add-patient-dialog"] .ecl-band h1{display:none}
+[data-testid="add-patient-dialog"] .ecl-band .ecl-ibtn{width:auto;min-width:36px;padding:0 16px;gap:8px;height:34px;font-size:13px;font-weight:600}
+[data-testid="add-patient-dialog"] [data-testid="form-save"]::after{content:"Save"}
+[data-testid="add-patient-dialog"] [data-testid="save-new"]::after{content:"Save & New"}
+[data-testid="add-patient-dialog"] [data-testid="form-more"]{padding:0 8px;width:36px}
+[data-testid="add-patient-dialog"] .ecl-menu{top:auto;bottom:42px}
+[data-testid="add-patient-dialog"] .ecl-body{padding:16px 24px 10px}
+[data-testid="add-patient-dialog"] .ecl-body>.ecl-grid:first-child{background:#f5f8fc;border:1px solid #dbe3ec;padding:12px 16px;margin-bottom:4px}
+[data-testid="add-patient-dialog"] .ecl-sec{font-size:15px;font-weight:700;color:#0d3b6e;border-bottom:2px solid #bad7f2;padding:12px 0 6px;margin-bottom:14px}
+[data-testid="add-patient-dialog"] [data-testid="other-info-toggle"]{background:#eef5fc;border:1px solid #bad7f2;border-bottom:1px solid #bad7f2;padding:9px 14px;margin-top:20px;border-radius:3px}
+[data-testid="add-patient-dialog"] [data-testid="other-info-toggle"]:hover{background:#e3effb}
+[data-testid="add-patient-dialog"] .ecl-grid{row-gap:12px;column-gap:28px}
+[data-testid="add-patient-dialog"] .ecl-f>label.ecl-l{font-size:13px;font-weight:500;color:#33445a}
+[data-testid="add-patient-dialog"] .ecl-req>.ecl-l::after{content:" *";color:#c62828;font-weight:700}
+[data-testid="add-patient-dialog"] .ecl-err{font-weight:500}
+
+/* ERP shell: header stays fixed, only the page content and the side menu scroll (each with its own scrollbar). */
+html:has(.erp-shell), body:has(.erp-shell) { height: 100%; overflow: hidden; }
+.erp-shell { height: 100vh; height: 100dvh; }
+.erp-shell .ecl-sidebar { min-height: 0; }
+.erp-shell .ecl-sidebar nav { min-height: 0; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: #5f7ea6 transparent; }
+.erp-shell .ecl-sidebar nav::-webkit-scrollbar { width: 8px; }
+.erp-shell .ecl-sidebar nav::-webkit-scrollbar-thumb { background: #5f7ea6; border-radius: 8px; }
+.erp-shell .ecl-sidebar nav::-webkit-scrollbar-track { background: transparent; }
+.erp-shell main { overscroll-behavior: contain; }
+@media (min-width: 1024px) { .erp-shell .ecl-sidebar { height: 100%; max-height: 100%; overflow: hidden; } }
+
+/* ERP scrollbars: eClinic blue instead of green */
+body .erp-shell ::-webkit-scrollbar-thumb, body.light .erp-shell ::-webkit-scrollbar-thumb { background: #7fa9d6; border-radius: 6px; }
+body .erp-shell ::-webkit-scrollbar-thumb:hover, body.light .erp-shell ::-webkit-scrollbar-thumb:hover { background: #2f7cc4; }
+body .erp-shell ::-webkit-scrollbar-track, body.light .erp-shell ::-webkit-scrollbar-track { background: #e8f0f9; }
+body .erp-shell ::-webkit-scrollbar-button { display: none; }
+.erp-shell main, .erp-shell nav { scrollbar-color: #7fa9d6 #e8f0f9; }
+.erp-shell .ecl-sidebar nav { scrollbar-color: #5f7ea6 transparent; }
+
+/* Very small scrollbars inside the ERP shell (webkit styling, so the standard scrollbar-color/width must stay auto). */
+.erp-shell *, .erp-shell main, .erp-shell nav, .erp-shell .ecl-sidebar nav { scrollbar-width: auto !important; scrollbar-color: auto !important; }
+body .erp-shell ::-webkit-scrollbar, body.light .erp-shell ::-webkit-scrollbar { width: 4px !important; height: 4px !important; }
+body .erp-shell ::-webkit-scrollbar-thumb, body.light .erp-shell ::-webkit-scrollbar-thumb { border-radius: 4px; }
+body .erp-shell ::-webkit-scrollbar-track, body.light .erp-shell ::-webkit-scrollbar-track { background: transparent; }
+.erp-shell .ecl-sidebar nav::-webkit-scrollbar { width: 4px; }

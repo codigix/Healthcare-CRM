@@ -131,6 +131,11 @@ interface Rule {
 
 const digits = (v: any) => String(v ?? '').replace(/\D/g, '');
 const mobileOk = (v: any) => /^[6-9]\d{9}$/.test(digits(v)) && digits(v).length === 10;
+// Patient mobile numbers only need to be 10 digits (any starting digit).
+const needTenDigits = (label: string, v: any, optional = false) => {
+  if (blank(v)) { if (optional) return; throw new DbError(` is required`); }
+  if (digits(v).length !== 10) throw new DbError(` must be 10 digits`);
+};
 const needMobile = (label: string, v: any, optional = false) => {
   if (blank(v)) { if (optional) return; throw new DbError(`${label} is required`); }
   if (!mobileOk(v)) throw new DbError(`${label} must be a 10 digit mobile number starting with 6, 7, 8 or 9`);
@@ -245,7 +250,7 @@ const RULES: Partial<Record<CollectionName, Rule>> = {
       { fields: ['firstName', 'lastName', 'dob', 'phone'], message: 'A patient with the same name, date of birth and mobile number is already registered' },
     ],
     check: (d) => {
-      needMobile('Mobile number', d.phone); needMobile('Alternate mobile', d.altPhone, true); needMobile('Emergency contact mobile', d.emergencyPhone, true);
+      needTenDigits('Mobile number', d.phone); needTenDigits('Alternate mobile', d.altPhone, true); needTenDigits('Emergency contact mobile', d.emergencyPhone, true);
       if (d.dob > todayStr()) throw new DbError('Date of birth cannot be in the future');
       if (d.dob < '1900-01-01') throw new DbError('Enter a valid date of birth');
       if (!blank(d.email) && !/^\S+@\S+\.\S+$/.test(String(d.email))) throw new DbError('Enter a valid email address');
@@ -532,4 +537,11 @@ export function importJson(text: string): void {
 
 export function resetToStarterData() { commit({ ...emptyDb(), ...buildSeed() }); }
 export function clearAllData() { commit(emptyDb()); }
+/** Keeps only the first `keep` rows of every table and drops the rest. Returns how many rows were removed. */
+export function trimAllData(keep = 4): number {
+  const next = emptyDb(); let removed = 0;
+  for (const c of COLLECTIONS) { next[c] = state[c].slice(0, keep); removed += state[c].length - next[c].length; }
+  commit(next);
+  return removed;
+}
 export const countRows = (db: Db) => COLLECTIONS.reduce((a, c) => a + db[c].length, 0);

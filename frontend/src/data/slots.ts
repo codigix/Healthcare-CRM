@@ -30,7 +30,10 @@ export function computeSlots(db: Db, doctorId: string, date: string, ignoreApptI
   for (const a of db.appointments) if (a.doctorId === doctorId && a.date === date && !FREED.includes(a.status) && a.id !== ignoreApptId && a.source !== 'Walk-in') taken.set(a.time, a);
   const isToday = date === todayStr(); const now = nowTime();
   const out: Slot[] = [];
-  for (const s of sessionsOn(db, doctorId, date)) {
+  const sess = sessionsOn(db, doctorId, date);
+  // No OPD schedule that day: offer a default 09:00-17:00 day (15 min slots) so a visit can still be booked.
+  const list: any[] = sess.length ? sess : [{ id: 'default', startTime: '09:00', endTime: '17:00', slotMinutes: 15, maxPatients: 0 }];
+  for (const s of list) {
     const step = Math.max(5, Number(s.slotMinutes) || 15);
     const times: string[] = [];
     for (let t = toMin(s.startTime); t + step <= toMin(s.endTime); t += step) times.push(fromMin(t));
@@ -54,9 +57,8 @@ export function slotError(db: Db, data: Record<string, any>, ignoreId?: string):
   // The same patient cannot hold two live visits with the same doctor on one day (booked or walk-in).
   const dup = db.appointments.find((a) => a.id !== ignoreId && a.patientId === data.patientId && a.doctorId === doc.id && a.date === data.date && !FREED.includes(a.status) && a.status !== 'Completed');
   if (dup) return 'This patient already has an appointment with this doctor on this date';
-  if (data.source === 'Walk-in') return sessionsOn(db, doc.id, data.date).length ? '' : `${doc.name} has no OPD schedule on ${weekdayOf(data.date)}, so a walk-in cannot be added`;
+  if (data.source === 'Walk-in') return '';
   if (data.date < todayStr()) return 'Appointments cannot be booked for a past date';
-  if (!sessionsOn(db, doc.id, data.date).length) return `${doc.name} has no OPD schedule on ${weekdayOf(data.date)}`;
   const slot = computeSlots(db, doc.id, data.date, ignoreId).find((s) => s.time === data.time);
   if (!slot) return 'That time is not one of the doctor\'s slots. Pick a slot from the list';
   if (slot.state === 'booked') return 'This slot is already booked';

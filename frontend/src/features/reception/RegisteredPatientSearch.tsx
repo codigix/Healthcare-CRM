@@ -47,7 +47,6 @@ export default function RegisteredPatientSearch({ onClose, onSelect, onBook, inl
             <div className="ecl-f"><label className="ecl-l">Surburb</label><div className="ecl-c">{inp('suburb')}</div></div>
             <div className="ecl-f"><label className="ecl-l">Membership No.</label><div className="ecl-c">{inp('member')}</div></div>
             <div className="ecl-f"><label className="ecl-l">Serial No.</label><div className="ecl-c">{inp('serial')}</div></div>
-            <div className="ecl-f"><label className="ecl-l">Old OPD/Folder No.</label><div className="ecl-c">{inp('old')}</div></div>
             <div className="ecl-f"><label className="ecl-l">Page size</label><div className="ecl-c"><select value={size} onChange={(e) => { setSize(Number(e.target.value)); setPage(1); }} data-testid="rps-size">{[10, 25, 50].map((n) => <option key={n} value={n}>{n}</option>)}</select></div></div>
           </div>
           <div className="flex items-center justify-between flex-wrap gap-3" style={{ margin: '12px 0 8px' }}>
@@ -60,13 +59,13 @@ export default function RegisteredPatientSearch({ onClose, onSelect, onBook, inl
           </div>
           <div style={{ overflowX: 'auto', border: '1px solid #cfd8e3' }}>
             <table className="ecl-ptable" data-testid="rps-table">
-              <thead><tr>{['Reg. No.', 'Old OPD/Folder No.', 'Patient Name', 'Age/Gender', 'DOB', 'Mobile No.', 'Surburb', 'Payer', 'Serial No.', 'Membership No.', ''].map((h, i) => <th key={i}>{h}</th>)}</tr></thead>
+              <thead><tr>{['Reg. No.', 'Patient Name', 'Age/Gender', 'DOB', 'Mobile No.', 'Surburb', 'Serial No.', 'Membership No.', ''].map((h, i) => <th key={i}>{h}</th>)}</tr></thead>
               <tbody>
                 {shown.map((p) => { const fl = flag(p); return (
                   <tr key={p.id} data-patient={p.id} onDoubleClick={() => onSelect(p)}>
-                    <td className={fl ? `ecl-flag-${fl}` : ''} data-flag={fl}>{String(p.uhid).replace(/^UHID-0*/, '') || p.uhid}</td>
-                    <td>{p.mrn || ''}</td><td>{fullName(p)}</td><td>{ageText(p)}</td><td>{dobText(p.dob)}</td><td>{p.phone}</td><td>{p.suburb || p.city || ''}</td>
-                    <td>{String(p.payer || (p.hasInsurance === 'Yes' ? 'Insurance' : 'Private Cash')).toUpperCase()}</td><td>{p.idProofNumber || ''}</td><td>{p.policyNumber || ''}</td>
+                    <td className={fl ? `ecl-flag-${fl}` : ''} data-flag={fl}>{p.uhid}</td>
+                    <td>{fullName(p)}</td><td>{ageText(p)}</td><td>{dobText(p.dob)}</td><td>{p.phone}</td><td>{p.suburb || p.city || ''}</td>
+                    <td>{p.idProofNumber || ''}</td><td>{p.policyNumber || ''}</td>
                     <td style={{ whiteSpace: 'nowrap' }}>{onBook && <button type="button" className="ecl-pick" title="Book an appointment" onClick={() => onBook(p)} data-testid={`rps-book-${p.uhid}`}><CalendarPlus size={18} /></button>}<button type="button" className="ecl-pick" title="Select this patient" onClick={() => onSelect(p)} data-testid={`rps-pick-${p.uhid}`}><MousePointerClick size={18} /></button></td>
                   </tr>); })}
                 {!shown.length && <tr><td colSpan={11} style={{ textAlign: 'center', padding: '26px 0', color: '#7b8794' }}>No registered patient matches.</td></tr>}

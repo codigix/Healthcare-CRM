@@ -9,8 +9,6 @@ export const ipdMenuItem: NavItem = {
   href: "/ipd/patients",
   subItems: [
     { label: "Admitted / Discharged Patient List", href: "/ipd/patients" },
-    { label: "Patient Registration", href: "/front-office/registration" },
-    { label: "Patient Admission", href: "/ipd/admission" },
     { label: "Bed Transfer", href: "/ipd/bed-transfer" },
     { label: "Bed Status", href: "/ipd/bed-status" },
     { label: "Discharge", href: "/ipd/discharge" },

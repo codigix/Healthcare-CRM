@@ -7,6 +7,8 @@ import { useAuthStore } from '@/lib/store';
 import { useDb, type Row } from '@/data/db';
 import { doctorsOf, fullName, patientOf, tokenLabel } from '@/data/receptionActions';
 import { WEEKDAYS, addDays, leaveOn, sessionsOn, todayStr, weekdayOf } from '@/data/slots';
+// Every day counts as an OPD day: a day with no saved session shows the default 09:00-17:00 hours.
+const daySessions = (db: any, doctorId: string, d: string): any[] => { const s = sessionsOn(db, doctorId, d); return s.length ? s : [{ id: 'default', startTime: '09:00', endTime: '17:00' }]; };
 import { useMounted } from '@/features/admin/ui';
 import { SearchSelect } from '@/features/reception/parts';
 import { myDoctorId } from '@/features/doctor/DoctorAppointments';
@@ -108,7 +110,7 @@ export default function DoctorCalendar() {
         <div style={{ border: line, overflowX: 'auto' }} data-testid="cal-grid">
           <div className="min-w-[760px]">
             <div className="grid" style={{ ...head, gridTemplateColumns: `72px repeat(${shownDays.length}, minmax(0, 1fr))` }}>
-              <div />{shownDays.map((d) => { const leave = leaveOn(db, doctorId, d); const sess = sessionsOn(db, doctorId, d); return (
+              <div />{shownDays.map((d) => { const leave = leaveOn(db, doctorId, d); const sess = daySessions(db, doctorId, d); return (
                 <div key={d} className="px-3 py-2 text-center" style={{ borderLeft: line, background: d === t ? '#a9cdef' : undefined }}><p className="text-xs font-semibold">{weekdayOf(d).slice(0, 3).toUpperCase()}</p>
                   <p className="text-sm font-bold" style={d === t ? { display: 'inline-block', padding: '0 8px', borderRadius: 9999, background: '#1b7fc7', color: '#fff' } : undefined}>{Number(d.slice(8))}</p>
                   <p className="text-[10px]" style={{ color: leave ? '#c62828' : '#4a6280' }}>{leave ? 'On leave' : sess.length ? 'OPD day' : 'No OPD'}</p></div>); })}
@@ -116,7 +118,7 @@ export default function DoctorCalendar() {
             {hours.map((h) => { const hh = String(h).padStart(2, '0'); return (
               <div key={h} className="grid" style={{ borderTop: line, gridTemplateColumns: `72px repeat(${shownDays.length}, minmax(0, 1fr))` }}>
                 <div className="px-2 py-2 text-[11px] text-right" style={{ color: '#6b7480', background: '#f6f8fa' }}>{to12(`${hh}:00`)}</div>
-                {shownDays.map((d) => { const list = on(d).filter((a) => Number(String(a.time).slice(0, 2)) === h); const sess = sessionsOn(db, doctorId, d).some((s) => `${hh}:00` >= String(s.startTime).slice(0, 5) && `${hh}:00` < String(s.endTime)) && !leaveOn(db, doctorId, d);
+                {shownDays.map((d) => { const list = on(d).filter((a) => Number(String(a.time).slice(0, 2)) === h); const sess = daySessions(db, doctorId, d).some((s) => `${hh}:00` >= String(s.startTime).slice(0, 5) && `${hh}:00` < String(s.endTime)) && !leaveOn(db, doctorId, d);
                   return <div key={d} className="min-h-[52px] p-1 space-y-1" style={{ borderLeft: line, background: d === t ? '#f1f8fe' : sess ? '#f3fbf6' : '#fff' }}>{list.map((a) => <Chip key={a.id} a={a} />)}</div>; })}
               </div>); })}
           </div>

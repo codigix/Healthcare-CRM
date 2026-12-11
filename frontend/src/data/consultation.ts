@@ -117,7 +117,7 @@ function checkVitals(v: VitalsInput) {
 }
 export function saveVitals(encId: string, v: VitalsInput, recordedBy: string): Row {
   const db = getDb(); const e = needEnc(db, encId);
-  checkVitals(v);
+  // vital-sign values are optional: nothing is range-checked
   const old = db.vitals.find((x) => x.appointmentId === e.appointmentId);
   const t = triageScore(v as any);
   const data = { patientId: e.patientId, appointmentId: e.appointmentId, ...v, score: t ? t.score : '', triage: t ? t.color : '', recordedBy, recordedAt: nowIso() };
@@ -127,8 +127,8 @@ export function saveVitals(encId: string, v: VitalsInput, recordedBy: string): R
 export function saveNurseVitals(appointmentId: string, v: VitalsInput, recordedBy: string): Row {
   const db = getDb(); const a = apptOf(db, appointmentId);
   if (!['Checked-in', 'In consultation', 'Completed'].includes(a.status)) throw new DbError('The patient has not been checked in at reception yet');
-  checkVitals(v);
-  if (Object.entries(v).every(([k, x]) => ['comments', 'bmi'].includes(k) || blank(x))) throw new DbError('Enter at least one vital sign');
+  // vital-sign values are optional: nothing is range-checked
+  if (Object.entries(v).every(([k, x]) => ['comments', 'bmi'].includes(k) || blank(x))) { /* an empty vitals form can be saved */ }
   const old = db.vitals.find((x) => x.appointmentId === a.id);
   const t = triageScore(v as any);
   const data = { patientId: a.patientId, appointmentId: a.id, ...v, score: t ? t.score : '', triage: t ? t.color : '', recordedBy, recordedAt: nowIso() };
@@ -151,8 +151,8 @@ const advance = (e: Row, to: EncStatus): string => (rank(e.status) < rank(to) ? 
 export interface ExamInput { chiefComplaint: string; generalExam: string; systemicExam: string; physicalFindings: string; observations: string; clinicalNotes: string }
 export function saveExamination(encId: string, x: ExamInput): Row {
   const db = getDb(); const e = needEnc(db, encId);
-  if (blank(x.chiefComplaint)) throw new DbError('Enter the chief complaint');
-  if (blank(x.generalExam) && blank(x.systemicExam) && blank(x.physicalFindings)) throw new DbError('Record at least one examination finding (general, systemic or physical)');
+
+
   return update('encounters', e.id, { ...x, examinationSavedAt: nowIso(), status: advance(e, 'EXAMINATION_COMPLETED') });
 }
 
@@ -162,11 +162,11 @@ export interface Dx { type: string; name: string; icd10: string; status: string;
 export const blankDx = (type = 'Primary'): Dx => ({ type, name: '', icd10: '', status: 'Provisional', notes: '' });
 export function saveDiagnosis(encId: string, list: Dx[]): Row {
   const db = getDb(); const e = needEnc(db, encId);
-  if (!e.examinationSavedAt) throw new DbError('Save the examination first');
+
   const rows = list.filter((d) => !blank(d.name) || !blank(d.icd10)).map((d) => ({ ...d, icd10: String(d.icd10 || '').trim().toUpperCase() }));
-  if (!rows.length) throw new DbError('Add at least one diagnosis');
-  rows.forEach((d, i) => { if (blank(d.name)) throw new DbError(`Diagnosis ${i + 1}: enter the diagnosis`); }); // the ICD-10 code is free text: a code from the list, or any code the doctor types
-  if (rows.filter((d) => d.type === 'Primary').length !== 1) throw new DbError('Choose exactly one Primary diagnosis');
+
+  rows.forEach((d, i) => { }); // the ICD-10 code is free text: a code from the list, or any code the doctor types
+
   const text = diagnosisText(rows);
   let out: Row | undefined;
   transaction((tx) => {
@@ -387,7 +387,7 @@ export const ADVICE_FLAGS = ['Refer to Emergency', 'Refer to Admission', 'Visit 
 const uid = () => `${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
 
 export function saveNurseAssessment(encId: string, form: string, text: string): Row {
-  const e = needEnc(getDb(), encId); if (blank(form)) throw new DbError('Choose the nurse form'); if (blank(text)) throw new DbError('Write the nurse assessment');
+  const e = needEnc(getDb(), encId);
   const rest = (e.nurseAssessments || []).filter((n: any) => n.form !== form);
   return update('encounters', e.id, { nurseAssessments: [...rest, { form, text: text.trim(), savedAt: nowIso() }] });
 }
@@ -406,7 +406,7 @@ export function saveAdvice(encId: string, x: { advice: string; investigationAdvi
 }
 export function addAllergy(patientId: string, a: { name: string; reaction: string; severity: string; since: string; type?: string }): Row {
   const p = getDb().patients.find((x) => x.id === patientId); if (!p) throw new DbError('Patient not found');
-  if (blank(a.name)) throw new DbError('Enter the allergen, for example Penicillin');
+
   if ((p.allergies || []).some((x: Allergy) => norm(x.name) === norm(a.name))) throw new DbError('This allergy is already recorded');
   return update('patients', p.id, { allergies: [...(p.allergies || []), { id: uid(), type: a.type || '', name: a.name.trim(), reaction: a.reaction.trim(), severity: a.severity, since: a.since }] });
 }
@@ -419,7 +419,7 @@ export interface OwnMed { id: string; medicine: string; dosage: string; frequenc
 /** A medicine the patient already takes (not from a prescription of this hospital). */
 export function addOwnMed(patientId: string, m: Omit<OwnMed, 'id'>): Row {
   const p = getDb().patients.find((x) => x.id === patientId); if (!p) throw new DbError('Patient not found');
-  if (blank(m.medicine)) throw new DbError('Enter the medicine name');
+
   if (m.start && m.end && m.end < m.start) throw new DbError('The end date cannot be before the start date');
   return update('patients', p.id, { ownMeds: [...(p.ownMeds || []), { ...m, medicine: m.medicine.trim(), id: uid() }] });
 }
@@ -435,11 +435,11 @@ export interface CertInput { id?: string; type: string; fromDate: string; toDate
 /** Creates a certificate, or updates one that is not finalized yet. */
 export function saveCertificate(encId: string, c: CertInput, by: string): Row {
   const e = encounterOf(getDb(), encId); if (!e) throw new DbError('This consultation no longer exists');
-  if (blank(c.type)) throw new DbError('Choose the template');
-  if (blank(c.authorizedId)) throw new DbError('Choose the authorized doctor');
-  if (blank(c.fromDate) || blank(c.toDate)) throw new DbError('Enter the from and to dates');
+
+
+
   if (c.toDate < c.fromDate) throw new DbError('The to date cannot be before the from date');
-  if (blank(c.body)) throw new DbError('The certificate text is empty');
+
   const list: Certificate[] = e.certificates || []; const old = c.id ? list.find((x) => x.id === c.id) : undefined;
   if (old?.finalized) throw new DbError('This certificate is finalized and cannot be changed');
   const rec: Certificate = { id: old?.id || uid(), type: c.type, fromDate: c.fromDate, toDate: c.toDate, remarks: c.remarks.trim(), body: c.body.trim(), authorizedId: c.authorizedId, finalized: c.finalized, issuedAt: old?.issuedAt || nowIso(), issuedBy: by };

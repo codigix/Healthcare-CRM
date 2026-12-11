@@ -131,7 +131,6 @@ export function Vitals({ enc, patient, readOnly, notify, doctorName, save: saveF
   const live = triageScore({ bp: f.sys ? `${f.sys}/${f.dia}` : '', pulse: f.pulse, temperature: f.temperature, respiratoryRate: f.respiratoryRate, avpu: f.avpu, trauma: f.trauma, mobility: f.mobility });
   const save = () => {
     try {
-      if ((f.sys && !f.dia) || (!f.sys && f.dia)) throw new DbError('Enter both systolic and diastolic blood pressure');
       const v = { bp: f.sys && f.dia ? `${f.sys}/${f.dia}` : '', pulse: f.pulse, temperature: f.temperature, spo2: f.spo2, respiratoryRate: f.respiratoryRate, weight: f.weight, height: f.height, sugarF: f.sugarF, sugarR: f.sugarR, urineOutput: f.urineOutput, avpu: f.avpu, trauma: f.trauma, mobility: f.mobility, oxygen: f.oxygen, comments: f.comments, bmi };
       if (saveFn) saveFn(v, doctorName); else saveVitals(enc.id, v as any, doctorName);
       notify('Vital signs saved.');
@@ -158,7 +157,7 @@ export function Vitals({ enc, patient, readOnly, notify, doctorName, save: saveF
 export function Allergies({ patient, readOnly, notify }: P) {
   const db = useDb(); const p = patientOf(db, patient.id)!; const list: Allergy[] = p.allergies || [];
   const [f, setF] = useState({ type: '', name: '', reaction: '', severity: 'Mild', since: '' });
-  const add = () => { try { if (!f.type) throw new DbError('Choose the allergy type'); addAllergy(p.id, f); setF({ type: '', name: '', reaction: '', severity: 'Mild', since: '' }); notify('Allergy recorded.'); } catch (e) { notify(errText(e), true); } };
+  const add = () => { try { addAllergy(p.id, f); setF({ type: '', name: '', reaction: '', severity: 'Mild', since: '' }); notify('Allergy recorded.'); } catch (e) { notify(errText(e), true); } };
   return (<>
     <h3>Allergies</h3>
     {!readOnly && <div className="evs-grid3"><Row2 label="Allergy Type *"><select value={f.type} onChange={(e) => setF({ ...f, type: e.target.value })} data-testid="al-type"><option value="">Select</option>{['Drug', 'Food', 'Environmental', 'Insect', 'Other'].map((t) => <option key={t}>{t}</option>)}</select></Row2>
@@ -220,7 +219,6 @@ function Complaint({ enc, readOnly, notify }: P) {
 function History({ enc, readOnly, notify, onGo }: P & { onGo: (s: Section) => void }) {
   const [f, setF] = useState({ generalExam: enc.generalExam || '', systemicExam: enc.systemicExam || '', physicalFindings: enc.physicalFindings || '', observations: enc.observations || '', clinicalNotes: enc.clinicalNotes || '' });
   const save = () => {
-    if (!String(enc.chiefComplaint || '').trim()) { notify('Enter the presenting complaint first.', true); return onGo('complaint'); }
     try { saveExamination(enc.id, { chiefComplaint: enc.chiefComplaint, ...f }); notify('History and examination saved. Diagnosis is now open.'); } catch (e) { notify(errText(e), true); }
   };
   const ta = (k: keyof typeof f, label: string, rows = 3) => <Row2 label={label} wide><textarea rows={rows} value={f[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} disabled={readOnly} data-testid={`exam-${k}`} /></Row2>;
@@ -235,7 +233,7 @@ export function Diagnosis({ enc, readOnly, notify, doctorName }: P) {
   useEffect(() => { setF((x) => ({ ...x, category: list.length ? x.category : 'Primary' })); }, [list.length]);
   const toDx = (x: any): Dx & Record<string, any> => ({ ...blankDx(x.category), type: x.category, name: x.name, icd10: x.icd10, status: x.dxType === 'Principal' ? 'Confirmed' : 'Provisional', notes: '', attendance: x.attendance, dxType: x.dxType, drg: x.drg, dxStatus: x.dxStatus, adverse: x.adverse, by: doctorName });
   const persist = (next: Dx[], ok: string) => { try { saveDiagnosis(enc.id, next); notify(ok); return true; } catch (e) { notify(errText(e), true); return false; } };
-  const add = () => { if (!f.name.trim()) return notify('Enter the diagnosis.', true); if (!enc.id) return notify('The diagnosis can be saved once the doctor starts this visit.', true); if (persist([...list, toDx(f)], 'Diagnosis saved.')) setF({ ...blank(), category: 'Secondary' }); };
+  const add = () => { if (!enc.id) return notify('The diagnosis can be saved once the doctor starts this visit.', true); if (persist([...list, toDx(f)], 'Diagnosis saved.')) setF({ ...blank(), category: 'Secondary' }); };
   const del = (i: number) => persist(list.filter((_, j) => j !== i), 'Diagnosis removed.');
   const sel = (k: string, opts: string[], blankOpt = false) => <select value={(f as any)[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} disabled={readOnly} data-testid={`dx-${k}`}>{blankOpt && <option value="">Select</option>}{opts.map((o) => <option key={o}>{o}</option>)}</select>;
   return (<>

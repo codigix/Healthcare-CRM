@@ -8,7 +8,7 @@ import { useMounted } from '@/features/admin/ui';
 import { Stat } from '@/features/ipd/parts';
 import { SearchSelect, doctorOptions, errMsg } from '@/features/reception/parts';
 
-const GROUPS = [['waiting', 'Waiting room'], ['expected', 'Not arrived yet'], ['done', 'Finished'], ['all', 'All today']] as const;
+const GROUPS = [['waiting', 'Waiting room'], ['done', 'Finished'], ['all', 'All today']] as const;
 const STATUS_COLOR: Record<string, string> = { Booked: '#1e9bea', 'Checked-in': '#d98a3a', 'In consultation': '#6a1b9a', Completed: '#1d7a43', Cancelled: '#c62828', 'No-show': '#9aa3ad' };
 
 export default function OpdQueuePage() {
@@ -22,9 +22,9 @@ export default function OpdQueuePage() {
   if (!mounted) return <div className="evs"><p className="evs-hint">Loading...</p></div>;
   const waiting = today.filter((a) => a.status === 'Checked-in'), withDoctor = today.filter((a) => a.status === 'In consultation'), expected = today.filter((a) => a.status === 'Booked');
   const done = today.filter((a) => ['Completed', 'Cancelled', 'No-show'].includes(a.status));
-  const list = (group === 'waiting' ? [...withDoctor.sort(queueOrder), ...waiting.sort(queueOrder)] : group === 'expected' ? expected.sort(queueOrder) : group === 'done' ? done.sort(queueOrder) : [...today].sort(queueOrder));
+  const list = (group === 'waiting' ? [...withDoctor.sort(queueOrder), ...waiting.sort(queueOrder)] : group === 'done' ? done.sort(queueOrder) : [...today].sort(queueOrder));
   const run = (fn: () => any, ok: string) => { try { fn(); setMsg({ k: 'ok', t: ok }); } catch (e) { setMsg({ k: 'err', t: errMsg(e) }); } };
-  const count = (g: string) => (g === 'waiting' ? waiting.length + withDoctor.length : g === 'expected' ? expected.length : g === 'done' ? done.length : today.length);
+  const count = (g: string) => (g === 'waiting' ? waiting.length + withDoctor.length : g === 'done' ? done.length : today.length);
   const avg = (() => { const w = today.filter((a) => a.calledAt && a.checkedInAt).map((a) => (new Date(a.calledAt).getTime() - new Date(a.checkedInAt).getTime()) / 60000); return w.length ? Math.round(w.reduce((s, x) => s + x, 0) / w.length) : 0; })();
 
   return (
@@ -34,7 +34,6 @@ export default function OpdQueuePage() {
         <span style={{ marginRight: 'auto', fontWeight: 700, fontSize: 13 }}>OPD Queue · today&apos;s patients by doctor</span>
         <Stat label="Waiting" value={waiting.length} color="#d98a3a" />
         <Stat label="With doctor" value={withDoctor.length} color="#6a1b9a" />
-        <Stat label="Not arrived" value={expected.length} color="#1e9bea" />
         <Stat label="Completed" value={today.filter((a) => a.status === 'Completed').length} color="#1d7a43" />
         <Stat label="Average wait" value={`${avg} min` as any} color="#6b7480" />
       </div>
@@ -46,7 +45,6 @@ export default function OpdQueuePage() {
         <SearchSelect className="w-56" value={doctor} onChange={setDoctor} allLabel="All doctors" testId="queue-doctor" options={doctorOptions(db, dept).map((d) => ({ value: d.id, label: d.name }))} />
         <span style={{ marginLeft: 'auto', fontSize: 11, color: '#6b7480' }}>{list.length} shown</span>
       </div>
-      {expected.length > 0 && group !== 'expected' && <p className="evs-note">{expected.length} booked patient{expected.length === 1 ? '' : 's'} not arrived yet. When one arrives, open <button type="button" className="evs-link" onClick={() => setGroup('expected')}>Not arrived yet</button> and press <b>Check in</b>. The patient then shows as Waiting for the doctor.</p>}
       {msg && <p className={`evs-note ${msg.k === 'err' ? 'bad' : 'ok'}`} role={msg.k === 'err' ? 'alert' : 'status'}>{msg.t}</p>}
       <div className="evs-panel" style={{ padding: '10px 14px 18px' }}>
         <h3>{GROUPS.find((g) => g[0] === group)![1]}</h3>

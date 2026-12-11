@@ -3,7 +3,7 @@
 import React, { useRef, useState } from 'react';
 import Link from 'next/link';
 import { Building2, CheckCircle2, Circle, Lock, ArrowRight, Download, Upload, RotateCcw, Trash2, GitBranch, Network, Wallet, Layers, DoorOpen, BedDouble, Users, Receipt, FileText, ClipboardCheck, BarChart3, Database } from 'lucide-react';
-import { useDb, exportJson, importJson, resetToStarterData, clearAllData, countRows, DbError } from '@/data/db';
+import { useDb, exportJson, importJson, resetToStarterData, clearAllData, trimAllData, countRows, DbError } from '@/data/db';
 import { computeWorkflow, type StepStatus } from '@/data/workflow';
 import { ADMIN_ROLES } from '@/data/actions';
 import { PageHeader, Panel, useMounted } from '@/features/admin/ui';
@@ -119,7 +119,8 @@ export default function HospitalAdministrationHome() {
           <button onClick={() => fileRef.current?.click()} className="flex items-center gap-2 px-4 py-2 bg-dark-tertiary border border-gray-700 rounded-lg text-sm text-white hover:bg-gray-800"><Upload size={16} /> Restore from file</button>
           <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" onChange={upload} />
           <button onClick={() => { if (window.confirm('Replace everything with the starter hospital data?')) { resetToStarterData(); setMsg({ t: 'ok', text: 'Starter data loaded.' }); } }} className="flex items-center gap-2 px-4 py-2 bg-dark-tertiary border border-gray-700 rounded-lg text-sm text-white hover:bg-gray-800"><RotateCcw size={16} /> Load starter data</button>
-          <button onClick={() => { if (window.confirm('Delete ALL hospital administration data? You can then build the hospital from step 1.')) { clearAllData(); setMsg({ t: 'ok', text: 'All data cleared. Start with step 1.' }); } }} className="flex items-center gap-2 px-4 py-2 bg-red-500/10 border border-red-500/30 rounded-lg text-sm text-red-500 hover:bg-red-500/20"><Trash2 size={16} /> Clear all data</button>
+          <button onClick={() => { if (window.confirm('Keep only the first 4 rows of every table and delete all the other rows? Download a backup first, this cannot be undone.')) { const n = trimAllData(4); setMsg({ t: 'ok', text: `${n} rows deleted. Every table now has at most 4 rows.` }); } }} className="flex items-center gap-2 px-4 py-2 bg-amber-500/10 border border-amber-500/30 rounded-lg text-sm text-amber-600 hover:bg-amber-500/20" data-testid="trim-data"><Trash2 size={16} /> Keep only 4 rows per table</button>
+        <button onClick={() => { if (window.confirm('Delete ALL hospital administration data? You can then build the hospital from step 1.')) { clearAllData(); setMsg({ t: 'ok', text: 'All data cleared. Start with step 1.' }); } }} className="flex items-center gap-2 px-4 py-2 bg-red-500/10 border border-red-500/30 rounded-lg text-sm text-red-500 hover:bg-red-500/20"><Trash2 size={16} /> Clear all data</button>
         </div>
       </Panel>
     </div>

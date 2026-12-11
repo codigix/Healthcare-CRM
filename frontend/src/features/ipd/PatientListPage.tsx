@@ -10,6 +10,8 @@ import { RELATIONS } from '@/data/lists';
 import { todayStr } from '@/data/slots';
 import { ADMISSION_TYPES, EDITABLE, PAYER_CATEGORIES, admissionNoOf, billingCategories, editAdmission, eventsOf } from '@/data/ipd';
 import { useMounted } from '@/features/admin/ui';
+import PatientRegistrationPage from '@/app/(reception-front-office)/front-office/registration/page';
+import AdmissionPage from './AdmissionPage';
 import { AdmissionCard, Btn, Dialog, F, IpdPage, Note, Section, Stat, errText, fmtD, money, useIpdUser } from './parts';
 
 const statusColor = (s: string) => (s === 'Admitted' ? '#d98a3a' : s === 'Discharged' ? '#1d7a43' : '#6b7480');
@@ -67,6 +69,7 @@ function AdmissionEdit({ a, onClose, onDone }: { a: Row; onClose: () => void; on
 export default function PatientListPage() {
   const db = useDb(); const mounted = useMounted(); const sp = useSearchParams();
   const [tab, setTab] = useState('Admitted'); const [q, setQ] = useState(''); const [ward, setWard] = useState(''); const [doc, setDoc] = useState(''); const [payer, setPayer] = useState(''); const [from, setFrom] = useState(''); const [to, setTo] = useState('');
+  const [form, setForm] = useState<'' | 'reg' | 'adm'>('');
   const [view, setView] = useState<Row | null>(null); const [edit, setEdit] = useState<Row | null>(null); const [msg, setMsg] = useState<{ t: string; bad?: boolean } | null>(null);
   const openId = sp.get('open') || '';
   React.useEffect(() => { if (mounted && openId) { const a = db.admissions.find((x) => x.id === openId); if (a) setView(a); } /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [mounted, openId]);
@@ -93,7 +96,7 @@ export default function PatientListPage() {
           <span className="evs-sub">Admitted from</span><input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /><span className="evs-sub">to</span><input type="date" value={to} onChange={(e) => setTo(e.target.value)} />
           {filtered && <button type="button" className="ecl-ibtn" style={{ width: 34, height: 28 }} title="Clear filters" onClick={() => { setQ(''); setWard(''); setDoc(''); setPayer(''); setFrom(''); setTo(''); }}><Eraser size={15} /></button>}
         </span>
-        <Link href="/ipd/admission" className="ecl-ibtn evs-save" data-testid="ipd-list-admit"><span>+ Patient Admission</span></Link>
+        <span className="flex gap-2" style={{ marginLeft: 'auto' }}><button type="button" className="ecl-ibtn evs-save" style={{ background: '#2e7d32' }} onClick={() => setForm('reg')} data-testid="ipd-list-register"><span>+ Patient Registration</span></button><button type="button" className="ecl-ibtn evs-save" onClick={() => setForm('adm')} data-testid="ipd-list-admit"><span>+ Patient Admission</span></button></span>
       </div>
       <Note msg={msg} testid="ipd-list" />
       <div style={{ overflowX: 'auto', padding: '8px 10px 12px' }}>
@@ -118,6 +121,8 @@ export default function PatientListPage() {
             {!list.length && <tr><td colSpan={12} className="evs-none">{db.admissions.length ? 'No admission matches.' : 'No admission yet. Use Patient Admission.'}</td></tr>}</tbody>
         </table>
       </div>
+      {form === 'reg' && <Dialog title="Patient Registration" onClose={() => setForm('')} testid="add-patient-dialog" width={1000}><PatientRegistrationPage /></Dialog>}
+      {form === 'adm' && <Dialog title="Patient Admission" onClose={() => setForm('')} testid="ipd-admit-dialog" width={1100}><AdmissionPage /></Dialog>}
       {view && <AdmissionView a={view} onClose={() => setView(null)} />}
       {edit && <AdmissionEdit a={edit} onClose={() => setEdit(null)} onDone={(m) => { setEdit(null); setMsg({ t: m }); }} />}
     </IpdPage>
