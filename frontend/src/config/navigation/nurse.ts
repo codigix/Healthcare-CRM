@@ -1,4 +1,4 @@
-import { Stethoscope, Activity, AlertCircle, BarChart3, Clipboard, ClipboardList, Clock, FlaskConical, HeartPulse, LayoutDashboard, Pill, Users } from "lucide-react";
+import { Stethoscope, Activity, BarChart3, ClipboardList, Clock, FlaskConical, HeartPulse, LayoutDashboard, Users } from "lucide-react";
 import type { NavItem } from "./types";
 import { ipdNurseMenuItem } from "./ipd";
 
@@ -57,20 +57,6 @@ export const nurseMenu: NavItem[] = [
       ],
     },
     {
-      icon: Pill,
-      label: "Medication Administration",
-      href: "/nurse/medication",
-      subItems: [
-        { label: "Medication Schedule", href: "/nurse/medication/schedule" },
-        { label: "MAR (Medication Administration Record)", href: "/nurse/medication/mar" },
-        { label: "IV Fluids", href: "/nurse/medication/iv-fluids" },
-        { label: "Injections", href: "/nurse/medication/injections" },
-        { label: "Blood Transfusion", href: "/nurse/medication/blood" },
-        { label: "Medication History", href: "/nurse/medication/history" },
-        { label: "Missed Medications", href: "/nurse/medication/missed" },
-      ],
-    },
-    {
       icon: ClipboardList,
       label: "Doctor Orders",
       href: "/nurse/orders",
@@ -90,28 +76,6 @@ export const nurseMenu: NavItem[] = [
         { label: "Sample Collection", href: "/nurse/specimen/collection" },
         { label: "Sample Dispatch", href: "/nurse/specimen/dispatch" },
         { label: "Pending Collections", href: "/nurse/specimen/pending" },
-      ],
-    },
-    {
-      icon: Clipboard,
-      label: "Clinical Documentation",
-      href: "/nurse/documentation",
-      subItems: [
-        { label: "Nursing Assessment", href: "/nurse/documentation/assessment" },
-        { label: "Nursing Care Plan", href: "/nurse/documentation/care-plan" },
-        { label: "Shift Handover Notes", href: "/nurse/documentation/handover" },
-        { label: "Incident Reports", href: "/nurse/documentation/incident" },
-      ],
-    },
-    {
-      icon: AlertCircle,
-      label: "Emergency & Code Blue",
-      href: "/nurse/emergency",
-      subItems: [
-        { label: "Emergency Patients", href: "/nurse/emergency/patients" },
-        { label: "Code Blue Events", href: "/nurse/emergency/code-blue" },
-        { label: "CPR Documentation", href: "/nurse/emergency/cpr" },
-        { label: "Emergency Medication", href: "/nurse/emergency/medication" },
       ],
     },
     {
