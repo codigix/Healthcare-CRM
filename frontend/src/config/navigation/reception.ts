@@ -10,7 +10,7 @@ const B = "/front-office";
 export const receptionMenu: NavItem[] = [
   { icon: LayoutDashboard, label: "Dashboard", href: B },
   { icon: Users, label: "Patient List", href: `${B}/patients`, tourId: "patients-nav" },
-  { icon: Stethoscope, label: "Appointment Calendar", href: "/doctor/appointments/calendar" },
+  { icon: Stethoscope, label: "Doctor Calendar", href: "/doctor/appointments/calendar" },
   { icon: CalendarCheck, label: "Appointment Booking", href: `${B}/appointments` },
   { icon: Ticket, label: "Token Management", href: `${B}/tokens` },
   { icon: FolderOpen, label: "Patient Documents", href: `${B}/documents` },

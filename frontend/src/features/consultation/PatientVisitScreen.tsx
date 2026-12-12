@@ -5,18 +5,20 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Plus, Save, Trash2, Eraser, UserRound } from 'lucide-react';
 import { useAuthStore } from '@/lib/store';
-import { useDb, update, DbError, type Row } from '@/data/db';
+import { useDb, update, create, DbError, type Row } from '@/data/db';
 import { ageOf, dateTimeOf, doctorsOf, fullName, patientOf, staffName } from '@/data/receptionActions';
 import { todayStr } from '@/data/slots';
-import { FREQUENCIES } from '@/data/clinical';
+import { FREQUENCIES, LAB_TESTS, RADIOLOGY_TESTS, orderTest } from '@/data/clinical';
 import {
   ATTENDANCE, AVPU, isNurseUser, MOBILITY, NURSE_FORMS, triageScore, addAllergy, blankDx, completeConsultation, encounterOf, isActive, latestVitals, medKey, prescriptionOfEncounter, removeAllergy,
   saveComplaint, saveDiagnosis, saveExamination, saveNurseAssessment, saveVitals, stopMedication, addOwnMed, removeOwnMed, FOOD, ROUTES, ICD10, type Allergy, type Dx,
 } from '@/data/consultation';
-import { OrderTestModal } from '@/features/clinical/ClinicalForms';
 import { myDoctorId } from '@/features/doctor/DoctorAppointments';
 import { CompleteStep, PharmacyStep } from '@/features/consultation/ConsultationWorkspace';
 import { AdvicePanel, CertificatePanel, InvestigationPanel, RxPanel } from '@/features/consultation/VisitPanels';
+import { Dialog } from '@/features/ipd/parts';
+import ConsultationList from '@/features/consultation/ConsultationList';
+import QuickCheckup, { OrderTestDialog } from '@/features/consultation/QuickCheckup';
 import TriageDialog from '@/features/consultation/TriageDialog';
 import MedicalRecords, { REC_MENU, type RecSection } from '@/features/consultation/MedicalRecords';
 
@@ -40,6 +42,7 @@ export default function PatientVisitScreen({ id }: { id: string }) {
   const [msg, setMsg] = useState<{ t: string; bad: boolean } | null>(null);
   const [release, setRelease] = useState(false);
   const [orderOpen, setOrderOpen] = useState(false);
+  const [detailed, setDetailed] = useState(false); // the old detailed screen is hidden: only the Quick Checkup form is shown
   useEffect(() => { if (!msg) return; const t = setTimeout(() => setMsg(null), 6000); return () => clearTimeout(t); }, [msg]);
 
   const isNurse = isNurseUser(user);
@@ -58,6 +61,14 @@ export default function PatientVisitScreen({ id }: { id: string }) {
     if (!release) return notify('Everything you enter is saved as you go. Tick Release to complete the visit.');
     try { completeConsultation(enc.id, { summaryNotes: enc.summaryNotes || enc.clinicalNotes || '', followUpDate: enc.followUpDate || rx?.followUpDate || '' }); router.push('/patients'); } catch (e) { notify(errText(e), true); }
   };
+
+  if (tab === 'consult' && !detailed) return (<>
+    <ConsultationList />
+    <Dialog title="Quick Checkup" onClose={() => router.push('/doctor/consultations')} testid="quick-dialog" width={880} center>
+      {msg && <p className={`evs-note ${msg.bad ? 'bad' : 'ok'}`} role={msg.bad ? 'alert' : 'status'} data-testid={msg.bad ? 'visit-error' : 'visit-flash'}>{msg.t}</p>}
+      <QuickCheckup embedded {...p} onDone={() => router.push('/doctor/consultations')} />
+    </Dialog>
+  </>);
 
   return (
     <div className="evs" data-testid="visit-screen">
@@ -78,9 +89,11 @@ export default function PatientVisitScreen({ id }: { id: string }) {
           <nav className="evs-menu" data-testid="records-menu">{REC_MENU.filter(([k]) => !['medhist', 'social', 'clinical', 'documents'].includes(k)).map(([k, l]) => <button key={k} type="button" className={rsec === k ? 'on' : ''} onClick={() => setRsec(k)} data-testid={`rec-${k}`}>{l}</button>)}</nav>
           <section className="evs-panel" data-testid={`rpanel-${rsec}`}><MedicalRecords section={rsec} patient={patient} readOnly={readOnly} notify={notify} currentEncId={enc.id} allergies={<Allergies {...p} />} meds={<Meds {...p} />} diagnosis={<Diagnosis {...p} />} /></section>
         </div>
+      ) : !detailed ? (
+        null
       ) : (
         <div className="evs-body">
-          <nav className="evs-menu" data-testid="visit-menu">{MENU.filter(([k]) => k !== 'pharmacy' && k !== 'nurse' && k !== 'complaint' && k !== 'history' && k !== 'advice').map(([k, l]) => <button key={k} type="button" className={sec === k ? 'on' : ''} onClick={() => setSec(k)} data-testid={`menu-${k}`}>{l}</button>)}</nav>
+          <nav className="evs-menu" data-testid="visit-menu"><button type="button" onClick={() => setDetailed(false)} data-testid="menu-quick" style={{ fontWeight: 700 }}>← QUICK CHECKUP</button>{MENU.filter(([k]) => k !== 'pharmacy' && k !== 'nurse' && k !== 'complaint' && k !== 'history' && k !== 'advice').map(([k, l]) => <button key={k} type="button" className={sec === k ? 'on' : ''} onClick={() => setSec(k)} data-testid={`menu-${k}`}>{l}</button>)}</nav>
           <section className="evs-panel" data-testid={`panel-${sec}`}>
             {sec === 'nurse' && <Nurse {...p} />}
             {sec === 'vitals' && <Vitals {...p} />}
@@ -98,7 +111,7 @@ export default function PatientVisitScreen({ id }: { id: string }) {
           </section>
         </div>
       )}
-      {orderOpen && <OrderTestModal open onClose={() => setOrderOpen(false)} ctx={{ patientId: enc.patientId, doctorId: enc.doctorId, doctors: doctorsOf(db).map((d) => ({ id: d.id, name: d.name })), appointmentId: enc.appointmentId }} onDone={(m) => notify(m)} />}
+      {orderOpen && <OrderTestDialog enc={enc} onClose={() => setOrderOpen(false)} notify={(m, bad) => notify(m, bad)} />}
     </div>
   );
 }

@@ -40,9 +40,9 @@ export const Section = ({ title, children, right }: { title: string; children: R
   <div style={{ marginBottom: 12 }}><h4 className="flex items-center justify-between" style={{ fontSize: 13, fontWeight: 700, color: '#0d3b6e', borderBottom: '2px solid #bad7f2', padding: '4px 0', margin: '8px 0 10px' }}><span>{title}</span>{right}</h4>{children}</div>
 );
 
-export function Dialog({ title, onClose, testid, width = 820, children }: { title: string; onClose: () => void; testid: string; width?: number; children: React.ReactNode }) {
+export function Dialog({ title, onClose, testid, width = 820, center = false, children }: { title: string; onClose: () => void; testid: string; width?: number; center?: boolean; children: React.ReactNode }) {
   return (
-    <div className="fixed inset-0 z-[95] flex items-start justify-center bg-black/40 p-4 pt-10 overflow-auto" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+    <div className={`fixed inset-0 z-[95] flex ${center ? 'items-center' : 'items-start pt-10'} justify-center bg-black/40 p-4 overflow-auto`} onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div role="dialog" aria-label={title} className="ecl ecl-opv" style={{ width, maxWidth: '100%' }} data-testid={testid}>
         <div className="ecl-rps-head"><h2 style={{ fontSize: 14 }}>{title}</h2><button type="button" onClick={onClose} className="ecl-rps-close" aria-label="Close" data-testid={`${testid}-close`}><X size={14} strokeWidth={3} /></button></div>
         <div className="evs evs-panel" style={{ margin: 0, minHeight: 0, padding: '12px 16px 16px', border: 0 }}>{children}</div>

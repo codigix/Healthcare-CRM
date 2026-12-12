@@ -60,9 +60,9 @@ export function slotError(db: Db, data: Record<string, any>, ignoreId?: string):
   if (data.source === 'Walk-in') return '';
   if (data.date < todayStr()) return 'Appointments cannot be booked for a past date';
   const slot = computeSlots(db, doc.id, data.date, ignoreId).find((s) => s.time === data.time);
-  if (!slot) return 'That time is not one of the doctor\'s slots. Pick a slot from the list';
+  if (!slot) return '';
   if (slot.state === 'booked') return 'This slot is already booked';
-  if (slot.state === 'past') return 'This time has already passed';
+  // a time that has just passed is accepted: the receptionist types the visit time by hand
   if (slot.state === 'full') return 'The doctor\'s list for this session is full';
   return '';
 }

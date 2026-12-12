@@ -167,7 +167,7 @@ export default function ConsultationList() {
                     }}
                     data-testid={`open-${e.encounterNo}`}
                   >
-                    {isActive(e) ? 'Resume' : 'Open'}
+                    {isActive(e) ? 'Quick Checkup' : 'View'}
                   </Link>
                 </td>
               </tr>

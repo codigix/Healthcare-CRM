@@ -56,6 +56,9 @@ export function registerPatient(data: Record<string, any>, docs: NewDoc[] = []):
 }
 
 // ---------------------------------------------------------------- appointments, tokens, queue
+/** A walk-in visit: the patient arrived without a booking. It belongs to the visit workflow, not to the appointment lists. */
+export const isWalkIn = (a: any) => a?.source === 'Walk-in';
+
 export interface BookingInput { patientId: string; doctorId: string; date: string; time?: string; visitType: string; source: string; reason?: string; status?: string }
 
 /** Step 6 to 8: pick the doctor, book the slot, and the system issues the token. */

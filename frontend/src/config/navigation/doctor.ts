@@ -14,10 +14,9 @@ export const doctorMenu: NavItem[] = [
       {
         icon: Stethoscope,
         label: "Clinical Management",
-        href: "/patients",
+        href: "/doctor/consultations",
         tourId: "patients-nav",
         subItems: [
-          { label: "Visit Dashboard", href: "/patients" },
           { label: "Patient Visits", href: "/doctor/consultations" },
           { label: "Visit History", href: "/doctor/visit-history" },
         ]
@@ -27,8 +26,8 @@ export const doctorMenu: NavItem[] = [
         label: "Appointments",
         href: "/doctor/appointments/today",
         subItems: [
-          { label: "Today's Appointments", href: "/doctor/appointments/today" },
-          { label: "Appointment Calendar", href: "/doctor/appointments/calendar" },
+          { label: "Appointments", href: "/doctor/appointments/today" },
+          { label: "Doctor Calendar", href: "/doctor/appointments/calendar" },
         ]
       },
       {

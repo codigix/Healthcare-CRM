@@ -69,18 +69,20 @@ export default function VisitDashboard() {
       {err && <p className="evs-note bad" role="alert" data-testid="vd-error">{err}</p>}
       <div style={{ overflowX: 'auto' }}>
         <table className="evs-table evd-table" data-testid="vd-table">
-          <thead><tr>{['SN', 'Visit No.', 'Date & Time', 'Clinic/Department', 'Reg. No.', 'Patient Name', 'Age', 'Assigned User', 'Status', 'Visit Complete Date time', 'Remarks', 'Acknowledge'].map((h) => <th key={h}>{h}</th>)}</tr></thead>
+          <thead><tr>{['SN', 'Visit No.', 'Date & Time', 'Clinic/Department', 'Reg. No.', 'Patient Name', 'Age', 'Assigned User', 'Diagnosis', 'Prescription', 'Status', 'Visit Complete Date time', 'Remarks', 'Acknowledge'].map((h) => <th key={h}>{h}</th>)}</tr></thead>
           <tbody>
             {shown.map((r, i) => (
               <tr key={r.a.id} data-visit={r.a.id} data-stage={r.st}>
                 <td>{i + 1}</td><td className={r.st !== 'Visit Complete' ? 'evd-vno' : ''}>{r.a.visitNo || String(r.a.id).slice(-4).toUpperCase()}</td>
                 <td>{dmy(r.a.date)} {hm(r.a.checkedInAt) || r.a.time}</td><td>{deptName(db, r.a.departmentId).toUpperCase()}</td><td>{String(r.p!.uhid).replace(/^UHID-0*/, '')}</td>
                 <td><Link href={`/front-office/profile/${r.p!.id}`} className="evd-link">{fullName(r.p!)}</Link></td><td>{ageOf(r.p!.dob)}/{String(r.p!.gender || '?')[0]}</td><td>{staffName(db, r.a.doctorId)}</td>
+                <td style={{ minWidth: 130 }}>{(r.enc?.diagnoses || []).length ? (r.enc!.diagnoses as any[]).map((d: any) => d.name).filter(Boolean).join(', ') : <span style={{ color: '#9aa5b1' }}>-</span>}</td>
+                <td style={{ whiteSpace: 'nowrap' }}>{(() => { const rx = r.enc ? db.prescriptions.find((x) => x.encounterId === r.enc!.id && x.status !== 'Cancelled') : undefined; return rx ? <><b style={{ fontSize: 11, color: rx.status === 'Draft' ? '#d98a3a' : '#1d7a43' }}>{rx.status === 'Generated' ? 'Sent' : rx.status}</b><div style={{ fontSize: 10.5, color: '#6b7480' }}>{rx.rxNo || 'draft'}</div></> : <span style={{ color: '#9aa5b1' }}>-</span>; })()}</td>
                 <td>{r.st === 'Booked' ? <span className="evd-booked" style={{ color: '#b26a00', fontWeight: 600 }} data-testid={`vd-booked-${r.a.id}`}>Booked · not arrived</span> : r.st === 'Doctor Seen' ? 'Doctor Seen' : r.st === 'Nurse Seen' ? 'Nurse Seen' : r.st === 'Visit Complete' ? 'Visit Complete' : 'New Patient'}</td>
                 <td>{r.enc?.completedAt ? `${dmy(r.enc.completedAt)} ${hm(r.enc.completedAt)}` : ''}</td><td>{r.a.reason || ''}</td>
                 <td>{r.st === 'Booked' ? (r.a.date === todayStr() ? <button type="button" className="evd-ack" onClick={() => arrived(r.a.id)} title="The patient is here: check in and move to New Patient" data-testid={`arrive-${r.a.id}`}>Mark Arrived</button> : <span style={{ color: '#6b7480' }}>Appointment</span>) : <>{isNurse && <span style={{ marginRight: 8 }} data-testid={`ackstate-${r.a.id}`}>{r.a.nurseAckAt ? 'Acknowledged' : 'Unacknowledged'}</span>}{!isNurse && !r.enc && r.st === 'Visit Complete' ? <Link href={`/front-office/profile/${r.p!.id}`} className="evd-ack" data-testid={`ack-${r.a.id}`}>View</Link> : <button type="button" className="evd-ack" onClick={() => open(r)} data-testid={`ack-${r.a.id}`}>{isNurse ? (r.a.nurseAckAt ? 'Open' : 'Acknowledge') : r.enc ? (r.st === 'Visit Complete' ? 'View' : 'Open') : 'Acknowledge'}</button>}</>}</td>
               </tr>))}
-            {!shown.length && <tr><td colSpan={12} className="evs-none">{mine || doctor ? 'No visit for this day. Reception adds a visit from Registration, Out-Patient Visit.' : 'No visit for this day.'}</td></tr>}
+            {!shown.length && <tr><td colSpan={14} className="evs-none">{mine || doctor ? 'No visit for this day. Reception adds a visit from Registration, Out-Patient Visit.' : 'No visit for this day.'}</td></tr>}
           </tbody>
         </table>
       </div>

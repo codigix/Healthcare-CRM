@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import InlineVisitFields, { blankVisit, type VisitDraft } from '@/features/reception/InlineVisitFields';
 import { Camera, CheckCheck, ChevronDown, MoreVertical, Pencil, Printer, RefreshCw, Save, Search, UserRound, X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import PdfViewerDialog from './PdfViewerDialog';
@@ -82,6 +83,7 @@ export default function RegistrationForm({ initial, submitLabel, onSubmit, onVal
   const page = showDocuments;
   const start = useMemo(() => { const m: Record<string, any> = { ...emptyPatient(), ...(initial || {}) }; if (!m.branchId) m.branchId = db.branches[0]?.id || ''; if (!m.payer) m.payer = m.hasInsurance === 'Yes' || m.insuranceProvider ? 'Insurance' : 'Private Cash'; return m; }, []); // eslint-disable-line react-hooks/exhaustive-deps
   const [v, setV] = useState<Record<string, any>>(start);
+  const [addVisit, setAddVisit] = useState(true); const [visit, setVisit] = useState<VisitDraft>(blankVisit());
   const [other, setOther] = useState(!!initial?.uhid); const [errs, setErrs] = useState<Errs>({}); const [error, setError] = useState(''); const [photoErr, setPhotoErr] = useState(''); const [menu, setMenu] = useState(false);
   const photoRef = useRef<HTMLInputElement>(null);
   const [proof, setProof] = useState<{ fileName: string; fileSize: number; fileData: string } | null>(null); const [proofErr, setProofErr] = useState(''); const proofRef = useRef<HTMLInputElement>(null);
@@ -117,9 +119,10 @@ export default function RegistrationForm({ initial, submitLabel, onSubmit, onVal
   const run = (andNew: boolean | 'visit') => {
     setMenu(false);
     const e: Errs = validatePatient(v); if (hasProof && v.fileRequired === 'Yes' && !proof && !initial?.hasIdProofFile) e.proofFile = 'Attach the ID proof file'; setErrs(e);
-    if (Object.keys(e).length) { if (['middleName','email','pincode','idProofType','idProofNumber','proofFile','altPhone','emergencyPhone','kinCode','insuranceProvider','policyNumber'].some((k) => e[k])) setOther(true); setError('Please correct the highlighted fields.'); setTimeout(() => { const el = document.querySelector('[data-field-error]') as HTMLElement | null; const m = document.querySelector('main'); if (el && m) m.scrollTo({ top: m.scrollTop + el.getBoundingClientRect().top - m.getBoundingClientRect().top - 140, behavior: 'smooth' }); }, 50); return; }
+    if (Object.keys(e).length) { if (['middleName','email','pincode','idProofType','idProofNumber','proofFile','altPhone','kinCode','insuranceProvider','policyNumber'].some((k) => e[k])) setOther(true); setError('Please correct the highlighted fields.'); setTimeout(() => { const el = document.querySelector('[data-field-error]') as HTMLElement | null; const m = document.querySelector('main'); if (el && m) m.scrollTo({ top: m.scrollTop + el.getBoundingClientRect().top - m.getBoundingClientRect().top - 140, behavior: 'smooth' }); }, 50); return; }
     const values: Record<string, any> = { ...v, hasInsurance: insured || String(v.insuranceProvider || '').trim() ? 'Yes' : 'No' };
     if (isNew) values.registeredBy = userName;
+    if (isNew && addVisit) { if (!visit.doctor) { setError('Choose the doctor for the visit, or untick Add Patient Visit.'); return; } if (!visit.time) { setError('Enter the visit time.'); return; } values.__visit = visit; }
     const docs: NewDoc[] = hasProof && proof ? [{ docType: 'Identity Proof', title: `${v.idProofType}${v.idProofNumber ? ' - ' + v.idProofNumber : ''}`, fileName: proof.fileName, fileSize: proof.fileSize, fileData: proof.fileData }] : [];
     const msg = onSubmit(values, docs, andNew); setError(msg || '');
     if (!msg && andNew === true) { setProof(null); setV({ ...emptyPatient(), branchId: db.branches[0]?.id || '', registrationType: start.registrationType }); setErrs({}); document.querySelector('main')?.scrollTo?.({ top: 0 }); }
@@ -151,7 +154,10 @@ export default function RegistrationForm({ initial, submitLabel, onSubmit, onVal
           <F label="Registration Number"><input readOnly value={initial?.uhid || previewUhid(db)} data-testid="reg-uhid" />{onSearchExisting && <button type="button" className="ecl-ibtn ecl-fixed" style={{ width: 40, height: 32 }} onClick={onSearchExisting} title="Search an existing patient" data-testid="reg-search"><Search size={16} /></button>}</F>
           <F label="Reg. Date"><input readOnly value={initial?.registeredAt ? fmtDate(initial.registeredAt) : fmtDate(todayStr())} /></F>
           <div className="ecl-f" style={{ justifyContent: 'space-between' }}>
+            <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             <label className="ecl-chk"><input type="checkbox" checked={v.newBorn === 'Yes'} onChange={flag('newBorn')} data-testid="newborn" /> New Born</label>
+            {isNew && <label className="ecl-chk" title="After saving, the Out-Patient Visit form opens for this patient"><input type="checkbox" checked={addVisit} onChange={(e) => setAddVisit(e.target.checked)} data-testid="add-visit" /> Add Patient Visit</label>}
+            </div>
             <div>
               <div className="ecl-avatar" onClick={() => setPhotoOpen(true)} title={v.photo ? 'Change photo' : 'Add photo'} data-testid="photo-box">
                 {v.photo ? <img src={v.photo} alt="Patient" className="w-full h-full object-cover" data-testid="photo-preview" /> : <UserRound size={44} color="#1f4e8c" data-testid="photo-default" />}
@@ -176,8 +182,10 @@ export default function RegistrationForm({ initial, submitLabel, onSubmit, onVal
 
           <F label="Address">{text('address', 'Address')}</F>
           <F label="City">{text('city', 'City')}</F>
+          <F label="Emergency No." err={errs.emergencyPhone}>{text('emergencyPhone', 'Emergency contact number', 'tel', { maxLength: 10 })}</F>
         </div>
 
+        {isNew && addVisit && <InlineVisitFields value={visit} onChange={setVisit} />}
         <h2 className="ecl-sec" role="button" tabIndex={0} onClick={() => setOther((o) => !o)} onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); setOther((o) => !o); } }} aria-expanded={other} data-testid="other-info-toggle" style={{ cursor: 'pointer', display: 'flex', alignItems: 'center', justifyContent: 'space-between', userSelect: 'none' }}>
           <span>Other Info <span style={{ fontSize: 12, color: '#6b7480' }}>(optional details: personal, address, next of kin, payer, registration)</span></span>
           <ChevronDown size={20} style={{ transform: other ? 'rotate(180deg)' : 'none', transition: 'transform .2s' }} />
@@ -225,7 +233,6 @@ export default function RegistrationForm({ initial, submitLabel, onSubmit, onVal
           <div className="ecl-f xl:col-span-3 md:col-span-2"><label className="ecl-chk"><input type="checkbox" checked={kinLocked} onChange={flag('kinSame')} data-testid="kin-same" /> Same address as patient</label></div>
           <F label="Next of Kin Name">{text('emergencyName', 'Next of Kin Name')}</F>
           <F label="Relation">{sel('emergencyRelation', RELATIONS, 'Select')}</F>
-          <F label="Telephone" err={errs.emergencyPhone}>{text('emergencyPhone', 'Telephone', 'tel', { maxLength: 10 })}</F>
 
           <F label="Address"><input value={v.kinAddress ?? ''} onChange={set('kinAddress')} placeholder="Address" disabled={kinLocked} /></F>
           <F label="Suburb"><input value={v.kinSuburb ?? ''} onChange={set('kinSuburb')} disabled={kinLocked} /></F>

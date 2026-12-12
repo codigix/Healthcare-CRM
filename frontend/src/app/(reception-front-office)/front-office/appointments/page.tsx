@@ -4,7 +4,7 @@ import React, { Suspense, useEffect, useMemo, useState } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { CalendarCheck, Search } from 'lucide-react';
 import { useDb, type Row } from '@/data/db';
-import { cancelAppointment, checkIn, deptName, fullName, markNoShow, patientOf, rescheduleAppointment, staffName, tokenLabel } from '@/data/receptionActions';
+import { cancelAppointment, checkIn, deptName, fullName, isWalkIn, markNoShow, patientOf, rescheduleAppointment, staffName, tokenLabel } from '@/data/receptionActions';
 import { FREED, todayStr } from '@/data/slots';
 import { fmtDate } from '@/data/actions';
 import { useMounted } from '@/features/admin/ui';
@@ -21,13 +21,13 @@ function AppointmentList({ onSlip }: { onSlip: (a: Row) => void }) {
   const [msg, setMsg] = useState<{ k: 'ok' | 'err'; t: string } | null>(null);
   const [cancelling, setCancelling] = useState<Row | null>(null); const [reason, setReason] = useState(''); const [cancelErr, setCancelErr] = useState('');
   const [moving, setMoving] = useState<Row | null>(null); const [newDate, setNewDate] = useState(''); const [newTime, setNewTime] = useState(''); const [moveErr, setMoveErr] = useState('');
-  const rows = useMemo(() => db.appointments.filter((a) => (!date || a.date === date) && (!doctor || a.doctorId === doctor) && (!status || a.status === status)
+  const rows = useMemo(() => db.appointments.filter((a) => !isWalkIn(a) && (!date || a.date === date) && (!doctor || a.doctorId === doctor) && (!status || a.status === status)
     && (!q.trim() || `${fullName(patientOf(db, a.patientId))} ${patientOf(db, a.patientId)?.uhid} ${tokenLabel(a.tokenNo)}`.toLowerCase().includes(q.trim().toLowerCase())))
     .sort((a, b) => `${b.date}${b.time}`.localeCompare(`${a.date}${a.time}`)), [db, date, doctor, status, q]);
   const run = (fn: () => any, ok: string) => { try { fn(); setMsg({ k: 'ok', t: ok }); } catch (e) { setMsg({ k: 'err', t: errMsg(e) }); } };
   const stats: [string, number, string][] = [
-    ['Today', db.appointments.filter((a) => a.date === todayStr() && !FREED.includes(a.status)).length, '#1e9bea'],
-    ['Upcoming', db.appointments.filter((a) => a.date > todayStr() && a.status === 'Booked').length, '#d98a3a'],
+    ['Today', db.appointments.filter((a) => !isWalkIn(a) && a.date === todayStr() && !FREED.includes(a.status)).length, '#1e9bea'],
+    ['Upcoming', db.appointments.filter((a) => !isWalkIn(a) && a.date > todayStr() && a.status === 'Booked').length, '#d98a3a'],
     ['Completed', db.appointments.filter((a) => a.status === 'Completed').length, '#1d7a43'],
     ['Cancelled / no-show', db.appointments.filter((a) => FREED.includes(a.status)).length, '#c62828'],
   ];
@@ -131,7 +131,7 @@ function Inner() {
       <AppointmentList onSlip={setSlip} />
       <TokenSlip appt={slip} onClose={() => setSlip(null)} actions={slipActions} />
       {searching && <RegisteredPatientSearch onClose={() => setSearching(false)} onSelect={(p) => { setSearching(false); setVisitFor(p); setVisitOpen(true); }} />}
-      {visitOpen && <OutPatientVisitDialog key={visitFor?.id || 'none'} patient={visitFor} onSearch={() => setSearching(true)} onClose={closeVisit} initialDoctor={params.get('doctor') || ''} initialType={params.get('type') || 'New'} />}
+      {visitOpen && <OutPatientVisitDialog key={visitFor?.id || 'none'} patient={visitFor} onSearch={() => setSearching(true)} onClose={closeVisit} initialDoctor={params.get('doctor') || ''} initialType={params.get('type') || 'New'} defaultType="New" />}
     </div>
   );
 }

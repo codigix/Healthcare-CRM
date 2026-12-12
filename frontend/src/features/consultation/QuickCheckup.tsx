@@ -1,0 +1,153 @@
+"use client";
+
+import React, { useState } from 'react';
+import { Save } from 'lucide-react';
+import { useDb, update, create, DbError, type Row } from '@/data/db';
+import { todayStr } from '@/data/slots';
+import { LAB_TESTS, RADIOLOGY_TESTS, orderTest } from '@/data/clinical';
+import { blankDx, completeConsultation, discardDraft, prescriptionOfEncounter, saveDiagnosis, saveVitals, type Dx } from '@/data/consultation';
+import { CertificatePanel, RxPanel } from '@/features/consultation/VisitPanels';
+import { Dialog } from '@/features/ipd/parts';
+
+const errText = (e: unknown) => (e instanceof DbError ? e.message : e instanceof Error ? e.message : 'Something went wrong. Please try again.');
+
+interface Props { enc: Row; patient: Row; readOnly: boolean; notify: (m: string, bad?: boolean) => void; doctorName: string; onDone: () => void; renderVitals?: () => React.ReactNode; embedded?: boolean }
+
+const OUTLINE: React.CSSProperties = { display: 'inline-block', width: 'auto', minWidth: 160, height: 34, padding: '0 18px', background: '#fff', border: '1px solid #1f8ee3', borderRadius: 3, color: '#1f8ee3', fontSize: 13, fontWeight: 600, whiteSpace: 'nowrap', cursor: 'pointer' };
+/** A titled block of the form: light-blue header, white body. */
+const Block = ({ title, children }: { title: string; children: React.ReactNode }) => (
+  <div style={{ border: '1px solid #cfe3f5', borderRadius: 4, marginBottom: 14, background: '#fff' }}>
+    <div style={{ background: '#e8f3fc', padding: '7px 14px', fontWeight: 700, fontSize: 13, color: '#0f4c81', borderBottom: '1px solid #cfe3f5' }}>{title}</div>
+    <div style={{ padding: '16px 16px 6px' }}>{children}</div>
+  </div>
+);
+/** One aligned row: fixed-width label on the left, field on the right. */
+const Line = ({ label, children }: { label: string; children: React.ReactNode }) => (
+  <div style={{ display: 'grid', gridTemplateColumns: '170px 1fr', alignItems: 'start', columnGap: 12, marginBottom: 12 }}>
+    <span style={{ fontSize: 13, paddingTop: 7, color: '#334155' }}>{label}</span><div style={{ minWidth: 0 }}>{children}</div>
+  </div>
+);
+
+export default function QuickCheckup({ enc, patient, readOnly, notify, doctorName, onDone, renderVitals, embedded = false }: Props) {
+  const db = useDb(); const rx = prescriptionOfEncounter(db, enc.id);
+  const initial = String(enc.summaryNotes || (enc.diagnoses || []).map((d: Dx) => d.name).filter(Boolean).join(', ') || '');
+  const [notes, setNotes] = useState(initial);
+  const [vit, setVit] = useState(false); const [cert, setCert] = useState(false); const [order, setOrder] = useState(false);
+  const [mode, setMode] = useState<'none' | 'upload' | 'type'>(readOnly ? (rx ? 'type' : enc.uploadedRx ? 'upload' : 'none') : 'none'); // new checkups open on No Prescription; a finished visit shows what was saved
+  const [file, setFile] = useState<{ name: string; data: string; size: number; type: string } | null>(null);
+  const [fu, setFu] = useState<string>(String(enc.followUpDate || rx?.followUpDate || ''));
+  const nTests = ((db as any).diagnosticOrders || []).filter((o: any) => o.appointmentId === enc.appointmentId).length;
+  const saveDx = () => { if (!(enc.diagnoses || []).length || notes.trim() !== initial) saveDiagnosis(enc.id, notes.trim() ? [{ ...blankDx(), name: notes.trim().slice(0, 300), status: 'Final' }] : []); };
+  const pickMode = (m: 'none' | 'upload' | 'type') => { setMode(m); if (m === 'type') { try { saveDx(); } catch (e) { notify(errText(e), true); } } };
+  const onFile = (f?: File) => {
+    if (!f) return setFile(null);
+    if (f.size > 3 * 1024 * 1024) { notify('The file is larger than 3 MB. Choose a smaller photo or PDF.', true); return; }
+    const r = new FileReader(); r.onload = () => setFile({ name: f.name, data: String(r.result), size: f.size, type: f.type || 'application/octet-stream' }); r.readAsDataURL(f);
+  };
+  const send = () => {
+    if (readOnly) return notify('This visit is read-only.', true);
+    try {
+      saveDx();
+      const draft = prescriptionOfEncounter(db, enc.id);
+      if (draft && draft.status === 'Draft' && mode !== 'type') {
+        if ((draft.items || []).some((m: any) => String(m?.medicine || '').trim())) throw new DbError('This visit has medicines typed but not approved. Choose Type Medicines to approve them, or remove them first.');
+        discardDraft(draft.id); // an empty draft is only leftover: it should not block the checkup
+      }
+      if (mode === 'upload' && file) {
+        create('patientDocuments', { patientId: enc.patientId, docType: 'Previous Prescriptions', title: `Prescription - ${enc.encounterNo}`, fileName: file.name, fileSize: file.size, fileData: file.data, fileType: file.type, verified: 'Yes', notes: `Encounter ${enc.encounterNo}` });
+        update('encounters', enc.id, { uploadedRx: file.name });
+      }
+      completeConsultation(enc.id, { summaryNotes: notes.trim(), followUpDate: fu });
+      notify('Checkup saved and sent to reception.'); onDone();
+    } catch (e) { notify(errText(e), true); }
+  };
+  const p = { enc, patient, readOnly, notify, doctorName };
+
+  return (
+    <section className={embedded ? '' : 'evs-panel'} data-testid="quick-checkup" style={embedded ? undefined : { maxWidth: 860, margin: '0 auto' }}>
+      <div className="flex items-baseline justify-between" style={{ marginBottom: 12 }}>{embedded ? <span /> : <h3 style={{ margin: 0 }}>Quick Checkup</h3>}<span className="text-xs" style={{ color: '#64748b' }}>All fields are optional</span></div>
+
+      <Block title="1. Consultation">
+        <Line label="Diagnosis / Checkup Notes"><textarea rows={4} value={notes} onChange={(e) => setNotes(e.target.value)} disabled={readOnly} placeholder="Type the diagnosis or checkup notes" data-testid="qc-notes" style={{ width: '100%', minHeight: 84 }} /></Line>
+        <Line label="Vitals"><button type="button" style={OUTLINE} onClick={() => setVit(true)} data-testid="qc-vitals">Add vitals</button></Line>
+      </Block>
+
+      <Block title="2. Prescription & Tests">
+        <Line label="Prescription">
+          <div className="flex gap-6 flex-wrap text-sm" style={{ paddingTop: 6 }}>{([['upload', 'Upload Photo/PDF'], ['type', 'Type Medicines'], ['none', 'No Prescription']] as const).map(([k, l]) => <label key={k} className="flex items-center gap-1.5" style={{ whiteSpace: 'nowrap' }}><input type="radio" name="qc-rx" checked={mode === k} onChange={() => pickMode(k)} disabled={readOnly} data-testid={`qc-rx-${k}`} />{l}</label>)}</div>
+          {mode === 'upload' && readOnly && <div style={{ marginTop: 8, fontSize: 13 }}>{enc.uploadedRx ? (() => { const d: any = db.patientDocuments.find((x) => x.patientId === enc.patientId && x.fileName === enc.uploadedRx); return d?.fileData ? <a href={d.fileData} download={d.fileName} style={{ color: '#1f8ee3', textDecoration: 'underline' }}>{enc.uploadedRx}</a> : <span>{enc.uploadedRx}</span>; })() : 'No file was uploaded.'}</div>}
+          {mode === 'upload' && !readOnly && <div style={{ marginTop: 8 }}><input type="file" accept="image/*,application/pdf" onChange={(e) => onFile(e.target.files?.[0])} disabled={readOnly} data-testid="qc-file" /></div>}
+          {mode === 'type' && <div style={{ marginTop: 8 }}><RxPanel {...p} onOrder={() => setOrder(true)} /></div>}
+        </Line>
+        <Line label="Tests"><label className="flex items-center gap-1.5 text-sm" style={{ paddingTop: 6 }}><input type="checkbox" checked={nTests > 0} onChange={(e) => { if (e.target.checked) setOrder(true); }} disabled={readOnly} data-testid="qc-tests" />Order lab / radiology test{nTests > 0 && <span className="text-xs" style={{ color: '#1f8ee3', marginLeft: 6 }}>({nTests} ordered)</span>}</label></Line>
+      </Block>
+
+      <Block title="3. Follow-up & Certificate">
+        <Line label="Follow-up Date"><input type="date" value={fu} min={todayStr()} onChange={(e) => setFu(e.target.value)} disabled={readOnly} data-testid="qc-followup" style={{ width: 200 }} /></Line>
+        <Line label="Medical Certificate"><button type="button" style={OUTLINE} onClick={() => setCert(true)} data-testid="qc-cert">Issue a certificate</button></Line>
+      </Block>
+
+      {!readOnly && <div style={{ textAlign: 'right' }}><button type="button" className="ecl-ibtn evs-save" onClick={send} data-testid="qc-send"><Save size={16} /><span>Save &amp; Send to Reception</span></button></div>}
+
+      {vit && <Dialog title="Vital Signs" onClose={() => setVit(false)} testid="qc-vitals-dialog" width={560} center><SimpleVitals enc={enc} readOnly={readOnly} notify={notify} doctorName={doctorName} onClose={() => setVit(false)} /></Dialog>}
+      {cert && <Dialog title="Medical Certificate" onClose={() => setCert(false)} testid="qc-cert-dialog" width={900} center><CertificatePanel {...p} /></Dialog>}
+      {order && <OrderTestDialog enc={enc} onClose={() => setOrder(false)} notify={notify} />}
+    </section>
+  );
+}
+
+/** Simple vitals for a normal checkup: BP, temperature, pulse, SpO2, weight, height. All optional. */
+function SimpleVitals({ enc, readOnly, notify, doctorName, onClose }: { enc: Row; readOnly: boolean; notify: (m: string, bad?: boolean) => void; doctorName: string; onClose: () => void }) {
+  const db = useDb(); const old: any = db.vitals.find((v) => v.appointmentId === enc.appointmentId) || {};
+  const [sys, dia] = String(old.bp || '').split('/');
+  const [f, setF] = useState({ sys: sys || '', dia: dia || '', temperature: String(old.temperature ?? ''), pulse: String(old.pulse ?? ''), spo2: String(old.spo2 ?? ''), weight: String(old.weight ?? ''), height: String(old.height ?? '') });
+  const set = (k: string, v: string) => setF((x) => ({ ...x, [k]: v }));
+  const num = (k: keyof typeof f, label: string, unit: string) => (
+    <Line label={`${label} (${unit})`}><input type="number" inputMode="decimal" value={f[k]} onChange={(e) => set(k, e.target.value)} disabled={readOnly} data-testid={`sv-${k}`} style={{ width: 160 }} /></Line>
+  );
+  const save = () => {
+    if ((f.sys && !f.dia) || (!f.sys && f.dia)) return notify('Enter both blood pressure values (top and bottom).', true);
+    try {
+      saveVitals(enc.id, { bp: f.sys && f.dia ? `${f.sys}/${f.dia}` : '', pulse: f.pulse, temperature: f.temperature, spo2: f.spo2, respiratoryRate: String(old.respiratoryRate ?? ''), weight: f.weight, height: f.height } as any, doctorName);
+      notify('Vitals saved.'); onClose();
+    } catch (e) { notify(errText(e), true); }
+  };
+  return (
+    <div data-testid="simple-vitals">
+      <Line label="Blood Pressure (mmHg)"><span className="flex items-center gap-2"><input type="number" placeholder="Top" value={f.sys} onChange={(e) => set('sys', e.target.value)} disabled={readOnly} data-testid="sv-sys" style={{ width: 80 }} />/<input type="number" placeholder="Bottom" value={f.dia} onChange={(e) => set('dia', e.target.value)} disabled={readOnly} data-testid="sv-dia" style={{ width: 80 }} /></span></Line>
+      {num('temperature', 'Temperature', '°F')}
+      {num('pulse', 'Pulse', 'per min')}
+      {num('spo2', 'SpO2', '%')}
+      {num('weight', 'Weight', 'kg')}
+      {num('height', 'Height', 'cm')}
+      {!readOnly && <div style={{ textAlign: 'right', marginTop: 8 }}><button type="button" className="ecl-ibtn evs-save" onClick={save} data-testid="sv-save"><Save size={16} /><span>Save Vitals</span></button></div>}
+    </div>
+  );
+}
+/** Order a lab or radiology test: eClinic-style pop-up with a searchable test list that also accepts typed text. */
+export function OrderTestDialog({ enc, onClose, notify }: { enc: Row; onClose: () => void; notify: (m: string, bad?: boolean) => void }) {
+  const [category, setCategory] = useState('Laboratory'); const [priority, setPriority] = useState('Routine'); const [test, setTest] = useState(''); const [notes, setNotes] = useState(''); const [err, setErr] = useState(''); const [openL, setOpenL] = useState(false);
+  const list: string[] = category === 'Laboratory' ? LAB_TESTS : RADIOLOGY_TESTS;
+  const save = () => {
+    if (!test.trim()) return setErr('Choose or type the test');
+    try { orderTest({ patientId: enc.patientId, doctorId: enc.doctorId, appointmentId: enc.appointmentId, category, testName: test.trim(), priority, notes }); notify(`${category} test ordered: ${test.trim()}`); onClose(); } catch (e) { setErr(errText(e)); }
+  };
+  return (
+    <Dialog title="Order Lab / Radiology Test" onClose={onClose} testid="order-dialog" width={720} center>
+      {err && <p className="evs-note bad" role="alert">{err}</p>}
+      <Line label="Category"><select value={category} onChange={(e) => { setCategory(e.target.value); setTest(''); }} data-testid="order-category" style={{ width: '100%' }}><option>Laboratory</option><option>Radiology</option></select></Line>
+      <Line label="Priority"><select value={priority} onChange={(e) => setPriority(e.target.value)} style={{ width: '100%' }}><option>Routine</option><option>Urgent</option><option>Emergency</option></select></Line>
+      <Line label="Test">
+        <div style={{ position: 'relative' }}>
+          <input value={test} onChange={(e) => { setTest(e.target.value); setOpenL(true); }} onFocus={() => setOpenL(true)} onBlur={() => setTimeout(() => setOpenL(false), 150)} placeholder="Search, select or type a test" autoComplete="off" data-testid="order-test-pick" style={{ width: '100%' }} />
+          {openL && <div style={{ position: 'absolute', zIndex: 20, left: 0, right: 0, top: '100%', maxHeight: 200, overflowY: 'auto', background: '#fff', border: '1px solid #1f8ee3', boxShadow: '0 4px 10px rgba(0,0,0,.15)' }}>
+            {list.filter((x) => x.toLowerCase().includes(test.trim().toLowerCase())).slice(0, 60).map((x) => <div key={x} onMouseDown={(e) => { e.preventDefault(); setTest(x); setOpenL(false); }} style={{ padding: '6px 10px', fontSize: 13, cursor: 'pointer', background: x === test ? '#e6f2fc' : undefined }}>{x}</div>)}
+            {test.trim() && !list.some((x) => x.toLowerCase() === test.trim().toLowerCase()) && <div onMouseDown={(e) => { e.preventDefault(); setOpenL(false); }} style={{ padding: '6px 10px', fontSize: 13, cursor: 'pointer', color: '#1f8ee3' }}>Use &quot;{test.trim()}&quot;</div>}
+          </div>}
+        </div>
+      </Line>
+      <Line label="Clinical notes"><input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Why the test is needed" style={{ width: '100%' }} /></Line>
+      <div style={{ textAlign: 'right', marginTop: 8 }}><button type="button" className="ecl-ibtn evs-save" onClick={save} data-testid="order-save"><Save size={16} /><span>Order Test</span></button></div>
+    </Dialog>
+  );
+}

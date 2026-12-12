@@ -1353,3 +1353,21 @@ body .erp-shell ::-webkit-scrollbar, body.light .erp-shell ::-webkit-scrollbar {
 body .erp-shell ::-webkit-scrollbar-thumb, body.light .erp-shell ::-webkit-scrollbar-thumb { border-radius: 4px; }
 body .erp-shell ::-webkit-scrollbar-track, body.light .erp-shell ::-webkit-scrollbar-track { background: transparent; }
 .erp-shell .ecl-sidebar nav::-webkit-scrollbar { width: 4px; }
+
+/* Registration-complete card inside the Add New Patient dialog keeps its padding. */
+[data-testid="add-patient-dialog"] .evs-panel[data-testid="registration-done"] { padding: 22px 24px 26px !important; }
+
+/* Add New Patient dialog: the three-dot button becomes a labelled "More" button and its menu is tidied. */
+[data-testid="add-patient-dialog"] [data-testid="form-more"] { width: auto !important; min-width: 84px; padding: 0 14px !important; gap: 6px; background: #fff !important; color: #0d59a0 !important; border: 1px solid #0d59a0 !important; font-weight: 600; font-size: 13px; }
+[data-testid="add-patient-dialog"] [data-testid="form-more"] svg { flex: none; width: 16px; height: 16px; color: #0d59a0; transform: rotate(90deg); }
+[data-testid="add-patient-dialog"] [data-testid="form-more"]::after { content: "More"; }
+[data-testid="add-patient-dialog"] [data-testid="form-more"]:hover { background: #eef5fc !important; }
+[data-testid="add-patient-dialog"] .ecl-menu { right: 0; min-width: 230px; padding: 6px 0; border: 1px solid #bad7f2; border-radius: 4px; box-shadow: 0 8px 22px rgba(13, 59, 110, .18); background: #fff; }
+[data-testid="add-patient-dialog"] .ecl-menu button { display: flex; align-items: center; gap: 10px; width: 100%; padding: 8px 16px; font-size: 13px; color: #1f3a5c; background: #fff; text-align: left; border-radius: 0; }
+[data-testid="add-patient-dialog"] .ecl-menu button:hover { background: #eef5fc; color: #0d59a0; }
+[data-testid="add-patient-dialog"] .ecl-menu button svg { flex: none; color: #0d59a0; }
+
+/* Outlined action buttons on the registration-complete card keep a visible blue label. */
+[data-testid="registration-done"] a.ecl-ibtn[style*="border"] span { color: #0d59a0 !important; }
+[data-testid="registration-done"] a.ecl-ibtn:not([style*="border"]) span { color: #fff !important; }
+[data-testid="registration-done"] button.ecl-ibtn span { color: #fff !important; }

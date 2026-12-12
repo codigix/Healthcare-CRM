@@ -11,6 +11,7 @@ import { WEEKDAYS, addDays, leaveOn, sessionsOn, todayStr, weekdayOf } from '@/d
 const daySessions = (db: any, doctorId: string, d: string): any[] => { const s = sessionsOn(db, doctorId, d); return s.length ? s : [{ id: 'default', startTime: '09:00', endTime: '17:00' }]; };
 import { useMounted } from '@/features/admin/ui';
 import { SearchSelect } from '@/features/reception/parts';
+import { Dialog } from '@/features/ipd/parts';
 import { myDoctorId } from '@/features/doctor/DoctorAppointments';
 import { visitProgress } from '@/data/visitLink';
 import { workspaceHref } from './VisitLinkParts';
@@ -28,13 +29,15 @@ export default function DoctorCalendar() {
   const [view, setView] = useState<'day' | 'week' | 'month'>('week');
   const [cursor, setCursor] = useState(todayStr());
   const [pick, setPick] = useState('');
+  const [detail, setDetail] = useState<Row | null>(null); // the visit shown in the view-only pop-up
   if (!mounted) return <div className="evs"><p className="evs-hint">Loading...</p></div>;
 
   const t = todayStr();
   const mine = myDoctorId(db, user);
   const doctorId = mine || pick;
   const doc = db.staff.find((s) => s.id === doctorId);
-  const appts = db.appointments.filter((a) => a.doctorId === doctorId);
+  const all = !doctorId; // no doctor picked: every doctor's visits are shown together
+  const appts = all ? db.appointments : db.appointments.filter((a) => a.doctorId === doctorId);
   const on = (d: string) => appts.filter((a) => a.date === d).sort((a, b) => String(a.time).localeCompare(String(b.time)));
   const idx = WEEKDAYS.indexOf(weekdayOf(cursor) as any);
   const weekStart = addDays(cursor, -idx);
@@ -61,11 +64,11 @@ export default function DoctorCalendar() {
     const v = visitProgress(db, a); const open = v.enc ? workspaceHref(v) : '';
     const left = v.done.filter(Boolean).length;
     return (
-      <Link href={open || `/front-office/profile/${a.patientId}`} data-appt={a.id} data-incomplete={v.incomplete || v.missed ? '1' : undefined}
-        title={`${fullName(patientOf(db, a.patientId))} · ${a.reason || a.visitType} · ${a.status}${v.enc ? ` · ${left}/5 steps done${v.tests.total ? ` · ${v.tests.ready}/${v.tests.total} test reports ready` : ''}` : ''}${v.incomplete ? ' · NOT COMPLETED' : v.missed ? ' · patient never arrived' : ''}${open ? ' (opens the consultation)' : ''}`}
-        className={`block px-2 py-1 rounded-lg border text-[11px] leading-tight font-medium truncate ${chipCls(a.status)} ${v.incomplete || v.missed ? 'ring-2 ring-amber-400' : ''}`}>
-        {v.incomplete || v.missed ? <b className="text-amber-500">! </b> : null}{compact ? '' : `${to12(a.time)} `}{fullName(patientOf(db, a.patientId))}{v.tests.total > 0 && <span className="ml-1 opacity-70">· {v.tests.ready}/{v.tests.total} tests</span>}
-      </Link>
+      <button type="button" onClick={() => setDetail(a)} data-appt={a.id} data-incomplete={v.incomplete || v.missed ? '1' : undefined}
+        title={`${fullName(patientOf(db, a.patientId))} · ${a.reason || a.visitType} · ${a.status}${v.enc ? ` · ${left}/5 steps done${v.tests.total ? ` · ${v.tests.ready}/${v.tests.total} test reports ready` : ''}` : ''}${v.incomplete ? ' · NOT COMPLETED' : v.missed ? ' · patient never arrived' : ''}`}
+        className={`block w-full text-left px-2 py-1 rounded-lg border text-[11px] leading-tight font-medium ${chipCls(a.status)} ${v.incomplete || v.missed ? 'ring-2 ring-amber-400' : ''}`}>
+        {v.incomplete || v.missed ? <b className="text-amber-500">! </b> : null}{compact ? '' : `${to12(a.time)} `}{fullName(patientOf(db, a.patientId))}{all && <span className="block text-[10px] opacity-80">{String(db.staff.find((s) => s.id === a.doctorId)?.name || '')}</span>}{v.tests.total > 0 && <span className="ml-1 opacity-70">· {v.tests.ready}/{v.tests.total} tests</span>}
+      </button>
     );
   };
   const incompleteCount = appts.filter((a) => { const v = visitProgress(db, a); return v.incomplete || v.missed; }).length;
@@ -74,9 +77,9 @@ export default function DoctorCalendar() {
   const VIEWS = ['day', 'week', 'month'] as const;
   return (
     <div className="evs" data-testid="doctor-calendar">
-      <h1 className="evs-h1">Appointment Calendar</h1>
+      <h1 className="evs-h1">Doctor Calendar</h1>
       <div className="evs-info">
-        <span style={{ marginRight: 'auto', fontWeight: 700, fontSize: 13 }} className="flex items-center gap-2"><CalendarDays size={16} />Appointment Calendar <span className="evs-sub" style={{ fontWeight: 400 }}>{doc ? `${doc.name}${doc.specialization ? `, ${doc.specialization}` : ''} · other doctors' bookings are not shown` : 'choose a doctor'}</span></span>
+        <span style={{ marginRight: 'auto', fontWeight: 700, fontSize: 13 }} className="flex items-center gap-2"><CalendarDays size={16} />Doctor Calendar <span className="evs-sub" style={{ fontWeight: 400 }}>{doc ? `${doc.name}${doc.specialization ? `, ${doc.specialization}` : ''} · other doctors' bookings are not shown` : 'all doctors'}</span></span>
         <span style={{ borderLeft: '4px solid #1e9bea', paddingLeft: 8 }}>In view: <b>{view === 'month' ? monthDays.filter((d) => monthOf(d) === monthOf(cursor)).reduce((n, d) => n + on(d).length, 0) : inRange.length}</b></span>
         <span style={{ borderLeft: '4px solid #f5b942', paddingLeft: 8 }}>Not completed: <b>{incompleteCount}</b></span>
       </div>
@@ -90,10 +93,9 @@ export default function DoctorCalendar() {
           <button type="button" onClick={() => step(1)} className="ecl-ibtn" style={{ width: 30, height: 28 }} aria-label="Next" data-testid="cal-next"><ChevronRight size={15} /></button>
           <b style={{ fontSize: 14, color: '#0d3b6e', marginLeft: 4 }} data-testid="cal-title">{title}</b>
         </span>
-        {!mine && <div style={{ width: 240 }}><SearchSelect value={pick} onChange={setPick} placeholder="Select doctor" testId="cal-doctor" options={doctorsOf(db).map((d) => ({ value: d.id, label: d.name }))} /></div>}
+        {!mine && <div style={{ width: 240 }}><SearchSelect value={pick || '__all'} onChange={(v: string) => setPick(v === '__all' ? '' : v)} placeholder="All doctors" testId="cal-doctor" options={[{ value: '__all', label: 'All doctors' }, ...doctorsOf(db).map((d) => ({ value: d.id, label: d.name }))]} /></div>}
       </div>
       <div className="flex flex-wrap gap-x-5 gap-y-1 evs-sub" style={{ padding: '6px 14px' }}>{LEGEND.map(([l, , col]) => <span key={l} className="flex items-center gap-1.5"><i className="w-2.5 h-2.5 rounded-full" style={{ background: col }} />{l}</span>)}<span className="flex items-center gap-1.5" data-testid="cal-incomplete-legend"><i className="w-2.5 h-2.5 rounded-full ring-2 ring-amber-400" />Not completed{incompleteCount ? ` (${incompleteCount})` : ''}{incompleteCount ? <Link href="/doctor/appointments/today?view=incomplete" className="evs-link">review</Link> : null}</span><span className="flex items-center gap-1.5"><i className="w-2.5 h-2.5" style={{ background: '#e3f6ec' }} />OPD session hours</span></div>
-      {!mine && !pick && <p className="evs-note" role="status">This login is not linked to a doctor in Staff master. Pick a doctor above, or ask the administrator to link it.</p>}
 
       <div style={{ padding: '6px 10px 14px' }}>
       {view === 'month' ? (
@@ -113,7 +115,8 @@ export default function DoctorCalendar() {
               <div />{shownDays.map((d) => { const leave = leaveOn(db, doctorId, d); const sess = daySessions(db, doctorId, d); return (
                 <div key={d} className="px-3 py-2 text-center" style={{ borderLeft: line, background: d === t ? '#a9cdef' : undefined }}><p className="text-xs font-semibold">{weekdayOf(d).slice(0, 3).toUpperCase()}</p>
                   <p className="text-sm font-bold" style={d === t ? { display: 'inline-block', padding: '0 8px', borderRadius: 9999, background: '#1b7fc7', color: '#fff' } : undefined}>{Number(d.slice(8))}</p>
-                  <p className="text-[10px]" style={{ color: leave ? '#c62828' : '#4a6280' }}>{leave ? 'On leave' : sess.length ? 'OPD day' : 'No OPD'}</p></div>); })}
+                  <p className="text-[10px]" style={{ color: leave ? '#c62828' : '#4a6280' }}>{leave ? 'On leave' : sess.length ? 'OPD day' : 'No OPD'}</p>
+                  <p className="text-[11px] font-semibold" style={{ color: '#0d59a0', marginTop: 2 }} data-testid={`cal-count-${d}`}>{(() => { const k = on(d).filter((a) => !['Cancelled', 'No-show'].includes(a.status)).length; return k ? `${k} visit${k === 1 ? '' : 's'}` : 'No visits'; })()}</p></div>); })}
             </div>
             {hours.map((h) => { const hh = String(h).padStart(2, '0'); return (
               <div key={h} className="grid" style={{ borderTop: line, gridTemplateColumns: `72px repeat(${shownDays.length}, minmax(0, 1fr))` }}>
@@ -126,6 +129,8 @@ export default function DoctorCalendar() {
       )}
       {view === 'day' && !on(cursor).length && <p className="evs-none">No appointments on this day.</p>}
       </div>
+      {detail && (() => { const a = detail; const p = patientOf(db, a.patientId); const rows: [string, string][] = [['Patient', `${fullName(p)}${p?.uhid ? ` · ${p.uhid}` : ''}`], ['Doctor', String(db.staff.find((s) => s.id === a.doctorId)?.name || '-')], ['Date', String(a.date || '').split('-').reverse().join('/')], ['Time', a.time ? to12(a.time) : '-'], ['Token', tokenLabel(a.tokenNo)], ['Visit', String(a.reason || a.visitType || '-')], ['Type', a.source === 'Walk-in' ? 'Walk-in' : String(a.visitType || '-')], ['Status', String(a.status || '-')]];
+        return <Dialog title="Visit Details" onClose={() => setDetail(null)} testid="cal-detail" width={520} center><table className="evs-table" data-testid="cal-detail-table"><tbody>{rows.map(([k, val]) => <tr key={k}><th style={{ width: 130, textAlign: 'left' }}>{k}</th><td>{val}</td></tr>)}</tbody></table></Dialog>; })()}
     </div>
   );
 }

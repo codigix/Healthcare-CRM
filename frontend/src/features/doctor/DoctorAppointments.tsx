@@ -6,8 +6,10 @@ import { CalendarCheck, CheckCircle2, ChevronLeft, ChevronRight, Clock, PlayCirc
 import { useAuthStore } from '@/lib/store';
 import { useDb, type Db, type Row } from '@/data/db';
 import { useRouter, useSearchParams } from 'next/navigation';
-import { doctorsOf, fullName, patientOf, queueOrder, tokenLabel } from '@/data/receptionActions';
-import { encounterForAppointment, startConsultation } from '@/data/consultation';
+import { doctorsOf, fullName, isWalkIn, patientOf, queueOrder, tokenLabel } from '@/data/receptionActions';
+import { encounterForAppointment, encounterOf, isActive, startConsultation } from '@/data/consultation';
+import { Dialog } from '@/features/ipd/parts';
+import QuickCheckup from '@/features/consultation/QuickCheckup';
 import { addDays, todayStr } from '@/data/slots';
 import { fmtDate } from '@/data/actions';
 import { useMounted } from '@/features/admin/ui';
@@ -28,7 +30,7 @@ export function myDoctorId(db: Db, user?: { doctorId?: string; name?: string } |
 /** Appointments reception has booked for the signed-in doctor. 'today' lets the doctor call the next patient and finish visits. */
 export default function DoctorAppointments({ mode: initialMode }: { mode: 'today' | 'upcoming' }) {
   const sp = useSearchParams();
-  const [mode, setMode] = useState<'today' | 'upcoming' | 'incomplete'>(() => (sp.get('view') === 'incomplete' ? 'incomplete' : initialMode));
+  const [mode, setMode] = useState<'today' | 'upcoming' | 'incomplete'>(initialMode) // the Incomplete visits tab is hidden;
   const db = useDb();
   const mounted = useMounted();
   const user = useAuthStore((s) => s.user);
@@ -37,6 +39,7 @@ export default function DoctorAppointments({ mode: initialMode }: { mode: 'today
   const [status, setStatus] = useState('');
   const [pickDoctor, setPickDoctor] = useState('');
   const [msg, setMsg] = useState<{ k: 'ok' | 'err'; t: string } | null>(null);
+  const [qcEnc, setQcEnc] = useState(''); const [qcMsg, setQcMsg] = useState<{ bad: boolean; t: string } | null>(null);
   const router = useRouter();
   if (!mounted) return <div className="evs"><p className="evs-hint">Loading...</p></div>;
 
@@ -47,7 +50,8 @@ export default function DoctorAppointments({ mode: initialMode }: { mode: 'today
   const isToday = day === today;
   const shift = (n: number) => setDate(addDays(day, n));
 
-  const base = db.appointments.filter((a) => (!doctorId || a.doctorId === doctorId));
+  const base = db.appointments.filter((a) => (!doctorId || a.doctorId === doctorId) && !isWalkIn(a)); // walk-in visits are on the Visit Dashboard
+  const walkInsToday = db.appointments.filter((a) => a.date === today && isWalkIn(a) && (!doctorId || a.doctorId === doctorId) && !['Cancelled', 'No-show'].includes(a.status)).length;
   const list = (mode === 'today' ? base.filter((a) => a.date === day) : base.filter((a) => a.date > today && (!date || a.date === date)))
     .filter((a) => !status || a.status === status)
     .sort((a, b) => (mode === 'today' ? 0 : a.date.localeCompare(b.date)) || (a.status === 'Checked-in' && b.status === 'Checked-in' ? queueOrder(a, b) : 0) || String(a.time).localeCompare(String(b.time)));
@@ -61,13 +65,13 @@ export default function DoctorAppointments({ mode: initialMode }: { mode: 'today
   const nextUp = base.filter((a) => a.date === today && a.status === 'Checked-in').sort(queueOrder)[0];
 
   /** Starts (or reopens) the connected consultation for this appointment and opens its workspace. */
-  const call = (a: Row) => { try { const enc = startConsultation(a.id); router.push(`/doctor/consultation/workspace/${enc.id}`); } catch (e) { setMsg({ k: 'err', t: errMsg(e) }); } };
+  const call = (a: Row) => { try { const enc = startConsultation(a.id); setQcEnc(enc.id); } catch (e) { setMsg({ k: 'err', t: errMsg(e) }); } };
   const tile = (icon: any, label: string, value: number, note: string, color = '#1e9bea') => { const Icon = icon; return <span style={{ borderLeft: `4px solid ${color}`, paddingLeft: 8 }} title={note} className="inline-flex items-center gap-1.5"><Icon size={13} />{label}: <b>{value}</b> <span className="evs-sub">{note}</span></span>; };
   const Btn = ({ children, onClick, color, title, disabled, testId }: { children: React.ReactNode; onClick: () => void; color?: string; title?: string; disabled?: boolean; testId?: string }) => (
     <button type="button" className="ecl-ibtn evs-save" style={{ height: 26, fontSize: 11.5, background: color, opacity: disabled ? 0.45 : 1 }} onClick={onClick} title={title} disabled={disabled} data-testid={testId}>{children}</button>
   );
   const heading = mode === 'today' ? "Today's Appointments" : mode === 'upcoming' ? 'Upcoming Appointments' : 'Incomplete Visits';
-  const TABS = [['today', "Today's appointments"], ['upcoming', 'Upcoming appointments'], ['incomplete', `Incomplete visits (${unfinished.length})`]] as const;
+  const TABS = [['today', "Today's appointments"], ['upcoming', 'Upcoming appointments']] as const; // Incomplete visits tab hidden
 
   return (
     <div className="evs" data-testid="doctor-appointments">
@@ -106,6 +110,7 @@ export default function DoctorAppointments({ mode: initialMode }: { mode: 'today
       </div>
 
       {msg && <p className={`evs-note ${msg.k === 'err' ? 'bad' : 'ok'}`} role={msg.k === 'err' ? 'alert' : 'status'}>{msg.t}</p>}
+      {mode === 'today' && walkInsToday > 0 && <p className="evs-note" data-testid="walkin-note">{walkInsToday} walk-in patient{walkInsToday === 1 ? '' : 's'} today {walkInsToday === 1 ? 'is' : 'are'} on the <Link href="/patients" className="evs-link">Visit Dashboard</Link>.</p>}
       {mode === 'today' && isToday && (
         <div className="evs-note flex flex-wrap items-center justify-between gap-3" data-testid="now-bar" style={{ background: inRoom ? '#efeafc' : nextUp ? '#fff6e5' : undefined, borderColor: inRoom ? '#cfc3f3' : nextUp ? '#f1d39c' : undefined }}>
           <span>{inRoom ? <>Now with you: <b>{tokenLabel(inRoom.tokenNo)} {fullName(patientOf(db, inRoom.patientId))}</b></> : nextUp ? <>Next in the queue: <b>{tokenLabel(nextUp.tokenNo)} {fullName(patientOf(db, nextUp.patientId))}</b></> : (count(['Booked']) > 0 ? `${count(['Booked'])} booked patient${count(['Booked']) === 1 ? ' has' : 's have'} not been checked in at reception yet. They show as Waiting here once reception checks them in.` : 'Nobody is waiting right now.')}</span>
@@ -132,7 +137,7 @@ export default function DoctorAppointments({ mode: initialMode }: { mode: 'today
                 <td><Pill value={a.status} />{v.missed && <div className="evs-sub">patient never arrived</div>}</td>
                 <td style={{ minWidth: 150 }}>{v.missed ? <span className="evs-sub">Not started</span> : <ProgressStrip v={v} />}</td>
                 <td style={{ whiteSpace: 'nowrap' }}><span className="inline-flex items-center gap-1.5">
-                  {!v.missed && (v.enc ? <ResumeLink v={v} /> : <Btn onClick={() => call(a)} testId={`resume-${a.id}`}>Start consultation</Btn>)}
+                  {!v.missed && (v.enc ? <ResumeLink v={v} /> : <Btn onClick={() => call(a)} testId={`resume-${a.id}`}>Quick Checkup</Btn>)}
                   {!v.missed && <ReportActions encId={v.enc?.id} by={String(user?.name || 'Doctor')} onMsg={say} />}
                   {v.missed && <Btn onClick={() => closeIt(a.id)} color="#6b7480" testId={`close-${a.id}`}>Close as no-show</Btn>}
                 </span></td>
@@ -154,12 +159,13 @@ export default function DoctorAppointments({ mode: initialMode }: { mode: 'today
                 <td>{db.staff.find((s) => s.id === a.doctorId)?.name}</td>
                 <td>{a.reason || a.visitType}<div className="evs-sub">{a.source === 'Walk-in' ? 'Walk-in' : a.visitType}</div></td>
                 <td><Pill value={a.status} /></td>
-                <td style={{ minWidth: 150 }}>{v.enc ? <ProgressStrip v={v} compact /> : <span className="evs-sub">{['Booked'].includes(String(a.status)) ? 'Not arrived' : '-'}</span>}</td>
+                <td style={{ minWidth: 150 }}>{v.enc ? <span className="inline-flex items-center gap-2 text-[11px] text-gray-500" data-testid={`progress-${a.id}`}><span style={{ width: 28, height: 8, borderRadius: 4, background: v.done[4] ? '#5fd6d0' : '#fbbf24' }} />{v.done[4] ? 'Quick Checkup done' : 'Quick Checkup pending'}</span> : <span className="evs-sub">{['Booked'].includes(String(a.status)) ? 'Not arrived' : '-'}</span>}</td>
                 <td style={{ whiteSpace: 'nowrap' }}><span className="inline-flex items-center gap-1.5">
-                  {mode === 'today' && isToday && a.status === 'Checked-in' && <Btn onClick={() => call(a)} disabled={!!inRoom} title={inRoom ? 'Finish the current consultation first' : 'Start the consultation'} testId={`start-${a.id}`}>Start consultation</Btn>}
-                  {mode === 'today' && isToday && a.status === 'In consultation' && <Btn onClick={() => call(a)} color="#2e7d32" testId={`open-${a.id}`}>{encounterForAppointment(db, a.id) ? 'Open consultation' : 'Start consultation'}</Btn>}
-                  {mode === 'today' && !isToday && v.incomplete && (v.enc ? <ResumeLink v={v} /> : <Btn onClick={() => call(a)} testId={`resume-${a.id}`}>Start consultation</Btn>)}
+                  {mode === 'today' && isToday && a.status === 'Checked-in' && <Btn onClick={() => call(a)} disabled={!!inRoom} title={inRoom ? 'Finish the current consultation first' : 'Start the consultation'} testId={`start-${a.id}`}>Quick Checkup</Btn>}
+                  {mode === 'today' && isToday && a.status === 'In consultation' && <Btn onClick={() => call(a)} color="#2e7d32" testId={`open-${a.id}`}>Quick Checkup</Btn>}
+                  {mode === 'today' && !isToday && v.incomplete && (v.enc ? <ResumeLink v={v} /> : <Btn onClick={() => call(a)} testId={`resume-${a.id}`}>Quick Checkup</Btn>)}
                   {mode === 'today' && isToday && a.status === 'Booked' && <span className="evs-sub" title="Reception checks the patient in when they arrive">Not checked in yet</span>}
+                  {a.status === 'Completed' && v.enc && <button type="button" onClick={() => setQcEnc(v.enc.id)} className="ecl-ibtn" style={{ background: '#1d7a43', borderColor: '#155f32', display: 'inline-flex', alignItems: 'center', fontSize: 11, padding: '3px 14px', width: 'auto' }} data-testid={`view-${a.id}`}>View</button>}
                   {v.enc && <ReportActions encId={v.enc.id} by={String(user?.name || 'Doctor')} onMsg={say} />}
                   {a.status === 'Cancelled' || a.status === 'No-show' ? <XCircle size={15} className="inline text-gray-400" /> : null}
                 </span></td>
@@ -169,6 +175,7 @@ export default function DoctorAppointments({ mode: initialMode }: { mode: 'today
         </table>
         )}
       </div>
+      {qcEnc && (() => { const e = encounterOf(db, qcEnc); const pt = e ? patientOf(db, e.patientId) : null; if (!e || !pt) return null; return <Dialog title="Quick Checkup" onClose={() => { setQcEnc(''); setQcMsg(null); }} testid="quick-dialog" width={880} center>{qcMsg && <p className={`evs-note ${qcMsg.bad ? 'bad' : 'ok'}`} role={qcMsg.bad ? 'alert' : 'status'}>{qcMsg.t}</p>}<QuickCheckup embedded enc={e} patient={pt} readOnly={!isActive(e)} notify={(m, bad) => setQcMsg({ bad: !!bad, t: m })} doctorName={String(user?.name || 'Doctor')} onDone={() => { setQcEnc(''); setQcMsg(null); say('Checkup saved and sent to reception.'); }} /></Dialog>; })()}
     </div>
   );
 }

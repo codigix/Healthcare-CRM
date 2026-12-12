@@ -13,15 +13,16 @@ import { toast } from '@/lib/toast';
 const dmy = (d?: string) => (d ? String(d).slice(0, 10).split('-').reverse().join('/') : '');
 
 /** eClinic "Out-Patient Visit": add today's visit for a registered patient, see today's visits and the earlier ones. */
-export default function OutPatientVisitDialog({ patient: given, onSearch, onClose, initialDoctor = '', initialType = 'New', inline = false }: { patient: Row | null; onSearch?: () => void; onClose: () => void; initialDoctor?: string; initialType?: string; inline?: boolean }) {
+const nowHM = () => { const d = new Date(); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
+export default function OutPatientVisitDialog({ patient: given, onSearch, onClose, initialDoctor = '', initialType = 'New', inline = false, defaultType = 'Walk-in' }: { defaultType?: string; patient: Row | null; onSearch?: () => void; onClose: () => void; initialDoctor?: string; initialType?: string; inline?: boolean }) {
   const db = useDb();
   const today = todayStr();
   // The patient can be given by the caller or searched and picked here.
   const [patient, setPatient] = useState<Row | null>(given);
   useEffect(() => { setPatient(given); }, [given]);
-  const [type, setType] = useState(VISIT_TYPES.includes(initialType) ? initialType : 'New'); const [desc, setDesc] = useState('');
+  const [type, setType] = useState(defaultType); const [desc, setDesc] = useState('');
   const [dept, setDept] = useState(() => (initialDoctor ? String(db.staff.find((s) => s.id === initialDoctor)?.departmentId || '') : '')); const [doctor, setDoctor] = useState(initialDoctor);
-  const [date, setDate] = useState(todayStr()); const [time, setTime] = useState('');
+  const [date, setDate] = useState(todayStr()); const [time, setTime] = useState(nowHM);
   const [err, setErr] = useState(''); const [prevOpen, setPrevOpen] = useState(false);
   useEffect(() => { const k = (e: KeyboardEvent) => { if (e.key === 'Escape' && !e.defaultPrevented && !inline) onClose(); }; window.addEventListener('keydown', k); return () => window.removeEventListener('keydown', k); }, [onClose, inline]);
 
@@ -35,7 +36,7 @@ export default function OutPatientVisitDialog({ patient: given, onSearch, onClos
 
   const pickDept = (id: string) => { setDept(id); if (doctor && !doctorOptions(db, id || undefined).some((d) => d.id === doctor)) setDoctor(''); };
   const pickDoctor = (id: string) => { setDoctor(id); const d = db.staff.find((s) => s.id === id); if (d?.departmentId) setDept(d.departmentId); };
-  const clear = () => { setType('New'); setDesc(''); setDept(''); setDoctor(''); setDate(today); setTime(''); setErr(''); };
+  const clear = () => { setType(defaultType); setDesc(''); setDept(''); setDoctor(''); setDate(today); setTime(nowHM()); setErr(''); };
   const pname = patient ? fullName(patient) : '';
   // The doctor's slots on the chosen date, by the same rule that checks the booking (schedule, leave, booked, passed, full).
   const slotInfo = useMemo(() => {
@@ -46,22 +47,20 @@ export default function OutPatientVisitDialog({ patient: given, onSearch, onClos
     const slots = computeSlots(db, doc.id, date);
     return { slots, free: slots.filter((x) => x.state === 'free').length, blocked: '' };
   }, [db, doctor, date]);
-  // A chosen slot that is no longer free (doctor or date changed, or just booked) is cleared.
-  useEffect(() => { if (time && !slotInfo.slots.some((x) => x.time === time && x.state === 'free')) setTime(''); }, [slotInfo, time]);
   const save = () => {
     setErr('');
     if (!patient) return setErr('Select the patient: type the name, UHID or mobile number in the Patient box and pick from the list.');
     if (!doctor) return setErr('Choose the doctor for this visit.');
     if (!date || date < today) return setErr('Choose today or a later date.');
     // Today with no time = walk-in now (token, checked in). A time (today later, or any later date) = booked appointment.
-    const later = date > today || !!time;
+    const later = date > today || (date === today && !!time && time > nowHM());
     if (slotInfo.blocked) return setErr(`The doctor cannot see patients on this date: ${slotInfo.blocked}. Choose another date or doctor.`);
-    if (date > today && !time) return setErr(slotInfo.free ? 'Choose a free slot in Time for a later date.' : 'The doctor has no free slot on this date. Choose another date or doctor.');
+    if (date > today && !time) return setErr('Enter the visit time.');
     if (todays.some((a) => a.date === date && a.doctorId === doctor && !['Completed', 'Cancelled'].includes(a.status))) return setErr('This patient already has an open visit with this doctor on this date.');
     try {
       const no = Math.max(0, ...db.appointments.map((a) => Number(a.visitNo) || 0)) + 1;
-      const a = bookAppointment({ patientId: patient.id, doctorId: doctor, date, time: later ? time : undefined, visitType: type, source: later ? 'Counter' : 'Walk-in', reason: desc.trim() } as any);
-      update('appointments', a.id, { visitNo: no }); // the visit number shown in the lists
+      const a = bookAppointment({ patientId: patient.id, doctorId: doctor, date, time: later || type === 'New' ? time : undefined, visitType: type, source: later || type === 'New' ? 'Counter' : 'Walk-in', reason: desc.trim() } as any);
+      update('appointments', a.id, { visitNo: no, ...(type === 'New' && !later && time ? { time } : {}) }); // an appointment always keeps the time that was typed // the visit number shown in the lists
       const tok = tokenLabel(a.tokenNo);
       toast.success(a.status === 'Checked-in' ? `Visit saved successfully. Visit No. ${no} · Token ${tok}` : `Appointment booked successfully. Visit No. ${no} · Token ${tok} · ${dmy(date)} ${time}`);
       clear();
@@ -82,16 +81,13 @@ export default function OutPatientVisitDialog({ patient: given, onSearch, onClos
           {err && <p role="alert" data-testid="opv-error" style={{ color: '#c62828', fontSize: 12, marginBottom: 6 }}>{err}</p>}
           <table className="ecl-ptable ecl-opv-form"><thead><tr><th>Visit Type</th><th>Description</th><th>Clinic/Department</th><th>Doctor/Nurse</th><th>Date</th><th>Time</th></tr></thead>
             <tbody><tr>
-              <td><select value={type} onChange={(e) => setType(e.target.value)} data-testid="opv-type">{VISIT_TYPES.map((v) => <option key={v} value={v}>{v === 'New' ? 'General Visit' : v}</option>)}</select></td>
+              <td><select value={type === 'Walk-in' || type === 'Emergency' ? type : 'New'} onChange={(e) => setType(e.target.value)} data-testid="opv-type">{[['Walk-in', 'Walk-in'], ['New', 'Appointment'], ['Emergency', 'Emergency']].map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></td>
               <td><input value={desc} onChange={(e) => setDesc(e.target.value)} data-testid="opv-desc" /></td>
               <td><select value={dept} onChange={(e) => pickDept(e.target.value)} data-testid="opv-dept"><option value="">Select</option>{depts.map((d) => <option key={d.id} value={d.id}>{String(d.name).toUpperCase()}</option>)}</select></td>
               <td><select value={doctor} onChange={(e) => pickDoctor(e.target.value)} data-testid="opv-doctor"><option value="">Select</option>{doctors.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select></td>
               <td><input type="date" min={today} value={date} onChange={(e) => setDate(e.target.value)} data-testid="opv-date" /></td>
-              <td><select value={time} onChange={(e) => setTime(e.target.value)} disabled={!doctor || !!slotInfo.blocked} title={slotInfo.blocked || (!doctor ? 'Choose the doctor first' : 'The doctor\'s slots on this date')} data-testid="opv-time">
-                  <option value="">{date === today ? 'Walk-in now (token)' : doctor ? 'Select slot' : 'Choose doctor'}</option>
-                  {slotInfo.slots.map((sl) => <option key={`${sl.sessionId}-${sl.time}`} value={sl.time} disabled={sl.state !== 'free'}>{sl.time}{sl.state === 'free' ? '' : sl.state === 'booked' ? ' · booked' : sl.state === 'past' ? ' · passed' : ' · list full'}</option>)}
-                </select>
-                <div style={{ fontSize: 10.5, color: slotInfo.blocked ? '#c62828' : date === today && !time ? '#1d7a43' : '#0d59a0', marginTop: 2 }} data-testid="opv-time-hint">{!doctor ? 'Choose the doctor to see slots' : slotInfo.blocked ? slotInfo.blocked : date === today && !time ? `Walk-in now · ${slotInfo.free} free slot(s) left today` : time ? (date === today ? 'Appointment later today' : 'Appointment slot') : `${slotInfo.free} free slot(s) · pick one *`}</div></td>
+              <td><input type="time" value={time} onChange={(e) => setTime(e.target.value)} data-testid="opv-time" />
+                <div style={{ fontSize: 10.5, color: slotInfo.blocked ? '#c62828' : '#0d59a0', marginTop: 2 }} data-testid="opv-time-hint">{slotInfo.blocked ? slotInfo.blocked : date > today || (date === today && time > nowHM()) ? 'Appointment at this time' : 'Walk-in now (token)'}</div></td>
             </tr></tbody></table>
 
           <p style={{ fontSize: 14, margin: '14px 0 4px' }}>Today&apos;s and Upcoming Visits</p>
