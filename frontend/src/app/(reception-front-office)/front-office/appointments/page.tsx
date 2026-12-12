@@ -51,7 +51,7 @@ function AppointmentList({ onSlip }: { onSlip: (a: Row) => void }) {
       {msg && <p className={`evs-note ${msg.k === 'err' ? 'bad' : 'ok'}`} role={msg.k === 'err' ? 'alert' : 'status'}>{msg.t}</p>}
       <div className="evs-panel" style={{ padding: '10px 14px 18px' }}>
         <table className="evs-table" data-testid="appt-table">
-          <thead><tr>{['Date', 'Time', 'Token', 'Patient', 'Doctor', 'Type', 'Status', 'Action'].map((h) => <th key={h}>{h}</th>)}</tr></thead>
+          <thead><tr>{['Date', 'Time', 'Token', 'Patient', 'Doctor', 'Type', 'Fee', 'Status', 'Action'].map((h) => <th key={h}>{h}</th>)}</tr></thead>
           <tbody>
             {rows.map((a) => (
               <tr key={a.id}>
@@ -59,6 +59,7 @@ function AppointmentList({ onSlip }: { onSlip: (a: Row) => void }) {
                 <td>{fullName(patientOf(db, a.patientId))}<div className="evs-sub">{patientOf(db, a.patientId)?.uhid}</div></td>
                 <td>{staffName(db, a.doctorId)}<div className="evs-sub">{deptName(db, a.departmentId)}</div></td>
                 <td>{a.source === 'Walk-in' ? 'Walk-in' : a.visitType}</td>
+                <td style={{ whiteSpace: 'nowrap' }} data-testid={`fee-${a.id}`}>{Number(a.fee) ? `Rs. ${Number(a.fee).toLocaleString('en-IN')}` : '-'}</td>
                 <td><b style={{ color: STATUS_COLOR[a.status] || '#6b7480', fontSize: 11 }}>{a.status}</b></td>
                 <td style={{ whiteSpace: 'nowrap' }}>
                   <button type="button" className="inv-act" onClick={() => onSlip(a)}>Token</button>
@@ -69,7 +70,7 @@ function AppointmentList({ onSlip }: { onSlip: (a: Row) => void }) {
                 </td>
               </tr>
             ))}
-            {!rows.length && <tr><td colSpan={8} className="evs-none">No appointments match.</td></tr>}
+            {!rows.length && <tr><td colSpan={9} className="evs-none">No appointments match.</td></tr>}
           </tbody>
         </table>
       </div>

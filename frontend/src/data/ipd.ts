@@ -118,8 +118,8 @@ export function admitIpd(i: AdmitInput, user: IpdUser): Row {
     const dept = db.departments.find((d) => d.id === i.departmentId); need(!!dept, 'Choose the clinic / department');
     need(!!i.billingCategory, 'Choose the billing category'); need(PAYER_CATEGORIES.includes(i.payer), 'Choose the payer category');
     need(i.diagnosis.trim().length >= 3, 'Enter the reason for admission / provisional diagnosis');
-    checkKin(i);
-    const no = nextAdmissionNo(db, Number(i.admissionDate.slice(0, 4)));
+    // Next of kin is no longer asked or validated on the admission form; it is only copied from registration.
+    const no =nextAdmissionNo(db, Number(i.admissionDate.slice(0, 4)));
     tx.update('beds', b!.bed.id, { status: 'Occupied', reservedFor: '' });
     tx.update('patients', p!.id, { patientType: 'IPD' });
     out = tx.create('admissions', {

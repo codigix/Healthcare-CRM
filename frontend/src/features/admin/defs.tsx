@@ -200,7 +200,7 @@ const STAFF_TYPES = ['Doctor', 'Nurse', 'Technician', 'Administrative', 'Support
 export const staffDef: Def = {
   columns: [
     { header: 'Employee ID', key: 'employeeId' }, { header: 'Name', key: 'name' }, { header: 'Type', key: 'staffType' }, { header: 'Department', value: (r, db) => nameOf(db, 'departments', r.departmentId) },
-    { header: 'Designation', key: 'designation' }, { header: 'Role', key: 'role' }, { header: 'Phone', key: 'phone' }, { header: 'Login', value: (r) => (r.loginEnabled === 'Yes' ? 'Enabled' : r.passwordHash ? 'Switched off' : '-') }, status(),
+    { header: 'Designation', key: 'designation' }, { header: 'Role', key: 'role' }, { header: 'Consultation Fee', value: (r) => (r.staffType === 'Doctor' ? (r.consultationFee !== '' && r.consultationFee != null ? `Rs. ${r.consultationFee}` : 'Not set') : '-') }, { header: 'Phone', key: 'phone' }, { header: 'Login', value: (r) => (r.loginEnabled === 'Yes' ? 'Enabled' : r.passwordHash ? 'Switched off' : '-') }, status(),
   ],
   fields: [
     { name: 'h1', label: 'Identity', type: 'heading' },
@@ -211,7 +211,7 @@ export const staffDef: Def = {
     { name: 'designation', label: 'Designation', required: true, half: true, placeholder: 'e.g. Senior Consultant' },
     { name: 'role', label: 'Role in the system', type: 'select', options: STAFF_ROLES, required: true, half: true, help: 'The four administration roles approve requests and run the hospital.' },
     { name: 'joiningDate', label: 'Joining date', type: 'date', half: true },
-    { name: 'h3', label: 'Doctors only', type: 'heading' },
+    { name: 'h3', label: 'Doctor details (Consultation fee is used for appointments)', type: 'heading' },
     { name: 'specialization', label: 'Specialisation', half: true }, { name: 'consultationFee', label: 'Consultation fee (Rs.)', type: 'number', half: true, min: 0 },
     { name: 'registrationNo', label: 'Medical registration no.', half: true, placeholder: 'Printed on prescriptions' },
     { name: 'h4', label: 'Contact', type: 'heading' },

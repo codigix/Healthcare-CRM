@@ -7,6 +7,7 @@ import { useDb } from '@/data/db';
 import { deptName, fullName, patientOf, staffName } from '@/data/receptionActions';
 import { processAdmissionRequest } from '@/data/ipdRequests';
 import { useMounted } from '@/features/admin/ui';
+import AdmissionPage from './AdmissionPage';
 import { IpdPage, Btn, Dialog, Note, Section, Stat, errText, useIpdUser } from './parts';
 import type { Row } from '@/data/db';
 
@@ -70,6 +71,7 @@ export default function AdmissionRequestsPage() {
   const user = useIpdUser();
   const [tab, setTab] = useState('Pending');
   const [process, setProcess] = useState<Row | null>(null);
+  const [admit, setAdmit] = useState<Row | null>(null);
   const [msg, setMsg] = useState<{ t: string; bad?: boolean } | null>(null);
 
   if (!mounted) return <div className="evs"><p className="evs-hint">Loading...</p></div>;
@@ -127,9 +129,9 @@ export default function AdmissionRequestsPage() {
                       </Btn>
                     )}
                     {r.status === 'Accepted' && (
-                      <Link href={`/ipd/admission?patient=${r.patientId}`} className="ecl-ibtn evs-save" style={{ height: 26, fontSize: 11.5, background: '#1d7a43' }}>
+                      <button type="button" onClick={() => setAdmit(r)} className="ecl-ibtn evs-save" style={{ height: 26, fontSize: 11.5, background: '#1d7a43' }} data-testid={`adm-req-admit-${r.id}`}>
                         <span>Admit now</span>
-                      </Link>
+                      </button>
                     )}
                   </td>
                 </tr>
@@ -139,6 +141,8 @@ export default function AdmissionRequestsPage() {
           </tbody>
         </table>
       </div>
+
+      {admit && <Dialog title="Patient Admission" onClose={() => setAdmit(null)} testid="adm-req-admit-dialog" width={1100}><AdmissionPage patientId={String(admit.patientId)} /></Dialog>}
 
       {process && (
         <ProcessDialog req={process} db={db} user={user}

@@ -18,6 +18,7 @@ export default function DischargeRequestPage({ role }: { role?: string }) {
   const [admId, setAdmId] = useState('');
   const [f, setF] = useState(blank);
   const [msg, setMsg] = useState<{ t: string; bad?: boolean } | null>(null);
+  const [toast, setToast] = useState('');
 
   if (!mounted) return <div className="evs"><p className="evs-hint">Loading...</p></div>;
 
@@ -31,14 +32,16 @@ export default function DischargeRequestPage({ role }: { role?: string }) {
     setMsg(null);
     try {
       createDischargeRequest({ admissionId: admId, ...f }, user);
-      setMsg({ t: `Discharge request sent to reception for ${fullName(p!)} (${admissionNoOf(a!)}). The receptionist will process it.` });
+      setMsg(null);
+      setToast(`Discharge request sent to reception for ${fullName(p!)} (${admissionNoOf(a!)}). The receptionist will process it.`);
+      setTimeout(() => setToast(''), 6000);
       setAdmId('');
       setF(blank());
     } catch (e) { setMsg({ t: errText(e), bad: true }); }
   };
 
   const cancel = (id: string) => {
-    try { cancelDischargeRequest(id, user); setMsg({ t: 'Discharge request cancelled.' }); } catch (e) { setMsg({ t: errText(e), bad: true }); }
+    try { cancelDischargeRequest(id, user); setToast('Discharge request cancelled.'); setTimeout(() => setToast(''), 6000); } catch (e) { setMsg({ t: errText(e), bad: true }); }
   };
 
   const myRequests = [...db.ipdDischargeRequests].sort((a, b) => String(b.requestedAt).localeCompare(String(a.requestedAt))).slice(0, 20);
@@ -55,6 +58,7 @@ export default function DischargeRequestPage({ role }: { role?: string }) {
         </span>
       </div>
 
+      {toast && <div className="fixed top-20 right-6 z-[1000] max-w-md px-4 py-3 rounded-lg text-sm border shadow-xl bg-emerald-50 border-emerald-300 text-emerald-800" role="status" data-testid="dis-req-toast">✓ {toast} <button onClick={() => setToast('')} className="ml-2 underline text-xs">Dismiss</button></div>}
       <Note msg={msg} testid="dis-req" />
 
       {existingPending && (

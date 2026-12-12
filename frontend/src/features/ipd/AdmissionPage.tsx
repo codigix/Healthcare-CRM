@@ -10,29 +10,47 @@ import { RELATIONS } from '@/data/lists';
 import { ADMISSION_TYPES, PAYER_CATEGORIES, admissionNoOf, admitIpd, bedInfo, billingCategories, nextAdmissionNo, nowParts, type AdmitInput } from '@/data/ipd';
 import { useMounted } from '@/features/admin/ui';
 import { PatientSearchBox } from '@/features/reception/parts';
-import { BedPicker, Btn, F, IpdPage, Note, Section, Stat, ageOf, errText, useIpdUser } from './parts';
+import BedStatusPage from './BedStatusPage';
+import { BedPicker, Btn, Dialog, F, IpdPage, Note, Section, Stat, ageOf, errText, useIpdUser } from './parts';
 
 const blank = (): Omit<AdmitInput, 'patientId'> => ({ ...(() => { const n = nowParts(); return { admissionDate: n.date, admissionTime: n.time }; })(), admissionType: 'Planned', bedId: '', departmentId: '', doctorId: '', billingCategory: '', payer: 'Private Cash', diagnosis: '', kinName: '', kinRelation: '', kinMobile: '', kinAddress: '', kinSuburb: '', kinPostalCode: '', kinCity: '', notes: '' });
 
 /** Kin and payer come from the registration record, so the desk only checks them. */
 const fromPatient = (p: Row) => ({ kinName: String(p.emergencyName || ''), kinRelation: String(p.emergencyRelation || ''), kinMobile: String(p.emergencyPhone || ''), kinAddress: String(p.kinAddress || (p.kinSame === 'Yes' ? p.address : '') || ''), kinSuburb: String(p.kinSuburb || (p.kinSame === 'Yes' ? p.suburb : '') || ''), kinPostalCode: String(p.kinCode || (p.kinSame === 'Yes' ? p.pincode : '') || ''), kinCity: String(p.kinCity || (p.kinSame === 'Yes' ? p.city : '') || ''), payer: PAYER_CATEGORIES.includes(String(p.payer)) ? String(p.payer) : 'Private Cash' });
 
-export default function AdmissionPage() {
+/** The doctor's open admission request (Pending, or Accepted and not yet admitted) fills diagnosis, type, department and doctor. */
+function fromRequest(db: any, patientId: string): Record<string, string> {
+  const r = (db.ipdAdmissionRequests || [])
+    .filter((x: Row) => x.patientId === patientId && (x.status === 'Pending' || x.status === 'Accepted')
+      && !db.admissions.some((a: Row) => a.patientId === patientId && String(a.admittedAt || '') > String(x.requestedAt || '')))
+    .sort((a: Row, b: Row) => String(b.requestedAt).localeCompare(String(a.requestedAt)))[0];
+  if (!r) return {};
+  const out: Record<string, string> = {};
+  if (r.provisionalDiagnosis) out.diagnosis = String(r.provisionalDiagnosis);
+  if (r.admissionType) out.admissionType = String(r.admissionType);
+  if (r.departmentId) out.departmentId = String(r.departmentId);
+  if (r.doctorId) out.doctorId = String(r.doctorId);
+  return out;
+}
+
+export default function AdmissionPage({ patientId }: { patientId?: string } = {}) {
   const db = useDb(); const mounted = useMounted(); const user = useIpdUser(); const sp = useSearchParams();
   const [patient, setPatient] = useState<Row | null>(null);
   const [f, setF] = useState(blank);
   const [msg, setMsg] = useState<{ t: string; bad?: boolean } | null>(null);
   const [done, setDone] = useState<Row | null>(null);
-  const pid = sp.get('patient') || ''; const pbed = sp.get('bed') || '';
+  const [toast, setToast] = useState('');
+  const [mapOpen, setMapOpen] = useState(false);
+  const pid = patientId || sp.get('patient') || ''; const pbed = sp.get('bed') || '';
   React.useEffect(() => { // ?patient= from registration / profile, ?bed= from the bed map
     if (!mounted) return;
-    const p = patientOf(db, pid); if (p) { setPatient(p); setF((x) => ({ ...x, ...fromPatient(p) })); }
+    const p = patientOf(db, pid); if (p) { setPatient(p); setF((x) => ({ ...x, ...fromPatient(p), ...fromRequest(db, p.id) })); }
     if (pbed) setF((x) => ({ ...x, bedId: pbed }));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [mounted, pid, pbed]);
   if (!mounted) return <div className="evs"><p className="evs-hint">Loading...</p></div>;
   const set = (k: keyof ReturnType<typeof blank>) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => setF((x) => ({ ...x, [k]: e.target.value }));
-  const pick = (p: Row | null) => { setPatient(p); setMsg(null); setF((x) => ({ ...x, ...(p ? fromPatient(p) : {}) })); };
+  const pick = (p: Row | null) => { setPatient(p); setMsg(null); setF((x) => ({ ...x, ...(p ? { ...fromPatient(p), ...fromRequest(db, p.id) } : {}) })); };
   const bi = bedInfo(db, f.bedId);
   const docs = doctorsOf(db).filter((d) => !f.departmentId || d.departmentId === f.departmentId);
   const cats = billingCategories(db);
@@ -42,7 +60,9 @@ export default function AdmissionPage() {
     setMsg(null);
     try {
       const r = admitIpd({ ...f, patientId: patient?.id || '', departmentId: f.departmentId || bi?.ward?.departmentId || '', billingCategory: f.billingCategory || cats[0] }, user);
-      setDone(r); setMsg({ t: `${admissionNoOf(r)}: ${fullName(patient!)} admitted to bed ${r.bedNumber} (${r.wardName}). The bed is now Occupied.` });
+      setDone(r); setMsg(null);
+      setToast(`${admissionNoOf(r)}: ${fullName(patient!)} admitted to bed ${r.bedNumber} (${r.wardName}). The bed is now Occupied.`);
+      setTimeout(() => setToast(''), 6000);
       setPatient(null); setF(blank());
     } catch (e) { setMsg({ t: errText(e), bad: true }); }
   };
@@ -53,6 +73,7 @@ export default function AdmissionPage() {
         <span className="flex items-center gap-2" style={{ minWidth: 520 }}><b style={{ whiteSpace: 'nowrap' }}>Patient Reg. No. <span style={{ color: '#c62828' }}>*</span></b><div style={{ flex: 1 }} data-testid="adm-patient"><PatientSearchBox value={patient} onChange={pick} placeholder="Search registered patient: name, UHID, MRN or mobile" /></div></span>
         <span className="flex gap-2"><Link href="/front-office/registration" className="ecl-ibtn evs-save" style={{ background: '#2e7d32' }} data-testid="adm-register-new"><UserPlus size={14} /><span>Register new patient</span></Link><Link href="/ipd/patients" className="ecl-ibtn evs-save" style={{ background: '#6b7480' }}><span>Admitted list</span></Link></span>
       </div>
+      {toast && <div className="fixed top-20 right-6 z-[1000] max-w-md px-4 py-3 rounded-lg text-sm border shadow-xl bg-emerald-50 border-emerald-300 text-emerald-800" role="status" data-testid="adm-toast">✓ {toast} <button onClick={() => setToast('')} className="ml-2 underline text-xs">Dismiss</button></div>}
       <Note msg={msg} testid="adm" />
       {done && <p className="evs-note ok flex gap-4"><Link className="evs-link" href={`/ipd/patients?open=${done.id}`} data-testid="adm-done-view">View admission {admissionNoOf(done)}</Link><Link className="evs-link" href="/ipd/bed-status">Bed status</Link></p>}
       {already && <p className="evs-note bad" data-testid="adm-already">{fullName(patient!)} is already admitted ({admissionNoOf(already)}, bed {already.bedNumber}). Use <Link href={`/ipd/bed-transfer?adm=${already.id}`} className="evs-link">Bed Transfer</Link> to move the patient.</p>}
@@ -72,26 +93,8 @@ export default function AdmissionPage() {
           </div>
           <F label="Reason / provisional diagnosis" req wide><input value={f.diagnosis} onChange={set('diagnosis')} placeholder="e.g. Acute gastroenteritis with dehydration" data-testid="adm-diagnosis" /></F>
         </Section>
-        <Section title="Bed Allocation" right={<Link href="/ipd/bed-status" className="evs-link">open bed map</Link>}>
+        <Section title="Bed Allocation" right={<button type="button" className="evs-link" onClick={() => setMapOpen(true)} data-testid="adm-open-map">open bed map</button>}>
           <BedPicker db={db} value={f.bedId} onChange={(id) => setF((x) => ({ ...x, bedId: id }))} testid="adm-bed" />
-        </Section>
-        <Section title="Next of Kin" right={<span className="evs-sub">filled from registration; correct it here if needed</span>}>
-          <div className="evs-grid3">
-            <F label="Kin Name" req><input value={f.kinName} onChange={set('kinName')} data-testid="adm-kin-name" /></F>
-            <F label="Relation"><select value={f.kinRelation} onChange={set('kinRelation')}><option value="">Select</option>{RELATIONS.map((r) => <option key={r}>{r}</option>)}</select></F>
-            <F label="Kin Mobile No." req><input value={f.kinMobile} onChange={set('kinMobile')} maxLength={10} data-testid="adm-kin-mobile" /></F>
-            <F label="Address"><input value={f.kinAddress} onChange={set('kinAddress')} /></F>
-            <F label="Suburb"><input value={f.kinSuburb} onChange={set('kinSuburb')} /></F>
-            <F label="City"><input value={f.kinCity} onChange={set('kinCity')} /></F>
-            <F label="Post Code"><input value={f.kinPostalCode} onChange={set('kinPostalCode')} maxLength={6} data-testid="adm-kin-pin" /></F>
-          </div>
-        </Section>
-        <Section title="Payer Information">
-          <div className="evs-grid3">
-            <F label="Payer Category" req><select value={f.payer} onChange={set('payer')} data-testid="adm-payer">{PAYER_CATEGORIES.map((c) => <option key={c}>{c}</option>)}</select></F>
-            {patient?.insuranceProvider && <F label="Insurance"><input readOnly className="evs-ro" value={`${patient.insuranceProvider} ${patient.policyNumber || ''}`} /></F>}
-            <F label="Notes"><input value={f.notes} onChange={set('notes')} /></F>
-          </div>
         </Section>
         <div className="flex justify-end gap-2">
           <Btn color="#6b7480" onClick={() => { setPatient(null); setF(blank()); setMsg(null); }}><Eraser size={14} /><span>Clear</span></Btn>
@@ -99,6 +102,7 @@ export default function AdmissionPage() {
         </div>
         {bi && <p className="evs-sub" style={{ textAlign: 'right', marginTop: 4 }}><BedDouble size={12} style={{ display: 'inline' }} /> Bed {bi.bed.bedNumber} will be marked Occupied on save.</p>}
       </div>
+      {mapOpen && <Dialog title="Bed Map" onClose={() => setMapOpen(false)} testid="adm-bed-map" width={1100}><BedStatusPage onAdmitHere={(id) => { setF((x) => ({ ...x, bedId: id })); setMapOpen(false); }} /></Dialog>}
     </IpdPage>
   );
 }

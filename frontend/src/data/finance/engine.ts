@@ -117,7 +117,8 @@ export function chargeSuggestions(db: Db, o: { patientId: string; type: 'OPD' | 
     const apt = db.appointments.find((a) => a.id === o.appointmentId);
     if (apt) {
       const svc = consultationService(db, String(apt.departmentId));
-      const rate = num(apt.fee) || (svc ? tariffPrice(db, svc.id, o.payerType) : 0);
+      const doc = db.staff.find((s) => s.id === apt.doctorId);
+      const rate = num(doc?.consultationFee) || num(apt.fee) || (svc ? tariffPrice(db, svc.id, o.payerType) : 0);
       push({ serviceId: svc?.id || '', name: svc?.name || 'OPD Consultation', category: 'Consultation', qty: 1, rate, gstPct: 0, source: `Visit ${apt.date} ${apt.time}`, notes: `Dr. ${staffName(db, String(apt.doctorId))}`, ref: `apt:${apt.id}` });
     }
   }

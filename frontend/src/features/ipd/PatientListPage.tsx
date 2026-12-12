@@ -92,7 +92,6 @@ export default function PatientListPage() {
           <span className="relative"><Search size={13} style={{ position: 'absolute', left: 7, top: 8, color: '#7a8592' }} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Admission no., patient, UHID, mobile, bed" style={{ paddingLeft: 24, width: 250 }} data-testid="ipd-list-q" /></span>
           <select value={ward} onChange={(e) => setWard(e.target.value)} data-testid="ipd-list-ward"><option value="">All wards</option>{wards.map((w) => <option key={w}>{w}</option>)}</select>
           <select value={doc} onChange={(e) => setDoc(e.target.value)}><option value="">All doctors</option>{doctorsOf(db).map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select>
-          <select value={payer} onChange={(e) => setPayer(e.target.value)}><option value="">All payers</option>{PAYER_CATEGORIES.map((c) => <option key={c}>{c}</option>)}</select>
           <span className="evs-sub">Admitted from</span><input type="date" value={from} onChange={(e) => setFrom(e.target.value)} /><span className="evs-sub">to</span><input type="date" value={to} onChange={(e) => setTo(e.target.value)} />
           {filtered && <button type="button" className="ecl-ibtn" style={{ width: 34, height: 28 }} title="Clear filters" onClick={() => { setQ(''); setWard(''); setDoc(''); setPayer(''); setFrom(''); setTo(''); }}><Eraser size={15} /></button>}
         </span>
@@ -101,14 +100,13 @@ export default function PatientListPage() {
       <Note msg={msg} testid="ipd-list" />
       <div style={{ overflowX: 'auto', padding: '8px 10px 12px' }}>
         <table className="evs-table" data-testid="ipd-list-table">
-          <thead><tr>{['SN', 'Admission No.', 'Patient ID', 'Patient Name', 'Admission Date', 'Ward', 'Bed', 'Doctor', 'Payer', 'Status', 'Discharge Date', 'Action'].map((h) => <th key={h}>{h}</th>)}</tr></thead>
+          <thead><tr>{['SN', 'Admission No.', 'Patient ID', 'Patient Name', 'Admission Date', 'Ward', 'Bed', 'Doctor', 'Status', 'Discharge Date', 'Action'].map((h) => <th key={h}>{h}</th>)}</tr></thead>
           <tbody>{list.map((a, i) => { const p = patientOf(db, a.patientId); const d = disOf(a); return (
             <tr key={a.id} data-adm={admissionNoOf(a)}>
               <td>{i + 1}</td><td><b>{admissionNoOf(a)}</b><div className="evs-sub">{a.admissionType}</div></td><td>{p?.uhid}</td>
               <td><Link href={`/front-office/profile/${a.patientId}`} className="evs-link" style={{ fontSize: 12, fontWeight: 600, textDecoration: 'none' }}>{fullName(p)}</Link><div className="evs-sub">{p?.gender} · {p?.phone}</div></td>
               <td style={{ whiteSpace: 'nowrap' }}>{dateTimeOf(a.admittedAt)}</td><td>{a.wardName || '-'}</td><td><b>{a.bedNumber}</b></td>
-              <td>{staffName(db, a.doctorId)}<div className="evs-sub">{deptName(db, a.departmentId)}</div></td><td>{a.payer || p?.payer || '-'}<div className="evs-sub">{a.billingCategory || ''}</div></td>
-              <td><b style={{ color: statusColor(String(a.status)) }}>{a.status}</b>{d && <div className="evs-sub">{d.dischargeType}</div>}</td>
+              <td>{staffName(db, a.doctorId)}<div className="evs-sub">{deptName(db, a.departmentId)}</div></td>              <td><b style={{ color: statusColor(String(a.status)) }}>{a.status}</b>{d && <div className="evs-sub">{d.dischargeType}</div>}</td>
               <td style={{ whiteSpace: 'nowrap' }}>{d ? `${fmtD(d.dischargeDate)} ${d.dischargeTime || ''}` : a.dischargedAt ? dateTimeOf(a.dischargedAt) : '-'}</td>
               <td style={{ whiteSpace: 'nowrap' }}><span className="inline-flex items-center gap-1.5">
                 <button type="button" className="ipd-ico" style={{ color: '#1b7fc7' }} onClick={() => setView(a)} title="View admission" aria-label="View admission" data-testid={`ipd-view-${admissionNoOf(a)}`}><Eye size={15} /></button>

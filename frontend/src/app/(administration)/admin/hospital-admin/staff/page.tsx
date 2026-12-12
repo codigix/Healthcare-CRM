@@ -24,7 +24,7 @@ function LoginAccessModal({ staff, onClose, onSaved }: { staff: Row | null; onCl
     catch (x) { setErr(x instanceof DbError ? x.message : 'Could not save the login'); }
   };
   return (
-    <Modal isOpen onClose={onClose} title={`Login access: ${staff.name}`} size="lg">
+    <Modal isOpen onClose={onClose} title={`Login access: ${staff.name}`} size="lg" className="ecl-crud">
       <form onSubmit={submit} noValidate className="space-y-4" data-testid="login-form">
         <p className="text-sm text-gray-400">{staff.staffType} · {staff.designation}. With this login they open their own {staff.staffType === 'Nurse' ? 'nursing' : 'doctor'} dashboard. {hasLogin ? 'Leave the password empty to keep the current one.' : 'Set a password for the first time.'}</p>
         <div className="grid grid-cols-2 gap-4">

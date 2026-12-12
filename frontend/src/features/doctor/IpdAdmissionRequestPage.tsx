@@ -26,6 +26,7 @@ export default function IpdAdmissionRequestPage() {
   const [patient, setPatient] = useState<Row | null>(null);
   const [f, setF] = useState(blank);
   const [msg, setMsg] = useState<{ t: string; bad?: boolean } | null>(null);
+  const [toast, setToast] = useState('');
 
   if (!mounted) return <div className="evs"><p className="evs-hint">Loading...</p></div>;
 
@@ -40,14 +41,16 @@ export default function IpdAdmissionRequestPage() {
     setMsg(null);
     try {
       createAdmissionRequest({ patientId: patient?.id || '', ...f }, user);
-      setMsg({ t: `Admission request sent to reception for ${fullName(patient!)}. The receptionist will process it.` });
+      setMsg(null);
+      setToast(`Admission request sent to reception for ${fullName(patient!)}. The receptionist will process it.`);
+      setTimeout(() => setToast(''), 6000);
       setPatient(null);
       setF(blank());
     } catch (e) { setMsg({ t: errText(e), bad: true }); }
   };
 
   const cancel = (id: string) => {
-    try { cancelAdmissionRequest(id, user); setMsg({ t: 'Request cancelled.' }); } catch (e) { setMsg({ t: errText(e), bad: true }); }
+    try { cancelAdmissionRequest(id, user); setToast('Request cancelled.'); setTimeout(() => setToast(''), 6000); } catch (e) { setMsg({ t: errText(e), bad: true }); }
   };
 
   const myRequests = [...db.ipdAdmissionRequests].sort((a, b) => String(b.requestedAt).localeCompare(String(a.requestedAt))).slice(0, 20);
@@ -64,6 +67,7 @@ export default function IpdAdmissionRequestPage() {
         <Link href="/front-office/registration" className="ecl-ibtn evs-save" style={{ background: '#2e7d32' }}>+ Register new patient</Link>
       </div>
 
+      {toast && <div className="fixed top-20 right-6 z-[1000] max-w-md px-4 py-3 rounded-lg text-sm border shadow-xl bg-emerald-50 border-emerald-300 text-emerald-800" role="status" data-testid="dr-adm-toast">✓ {toast} <button onClick={() => setToast('')} className="ml-2 underline text-xs">Dismiss</button></div>}
       <Note msg={msg} testid="dr-adm-req" />
 
       {already && (

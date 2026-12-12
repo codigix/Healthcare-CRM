@@ -1371,3 +1371,29 @@ body .erp-shell ::-webkit-scrollbar-track, body.light .erp-shell ::-webkit-scrol
 [data-testid="registration-done"] a.ecl-ibtn[style*="border"] span { color: #0d59a0 !important; }
 [data-testid="registration-done"] a.ecl-ibtn:not([style*="border"]) span { color: #fff !important; }
 [data-testid="registration-done"] button.ecl-ibtn span { color: #fff !important; }
+
+/* ===== Add / Edit Staff member form: eClinic style (scoped to .ecl-crud) ===== */
+.ecl-crud.card { padding: 0 !important; background: #fff !important; color: #1f2d3d !important; border-radius: 6px !important; border: 1px solid #b9d3ec !important; overflow-y: auto; }
+.ecl-crud > div:first-child { position: sticky; top: 0; z-index: 5; margin: 0 !important; padding: 0 16px !important; height: 46px; background: #2b9af0 !important; border: 0 !important; display: flex; align-items: center; justify-content: space-between; border-radius: 6px 6px 0 0; }
+.ecl-crud > div:first-child h2 { font-size: 14px !important; font-weight: 700 !important; color: #fff !important; }
+.ecl-crud > div:first-child button { width: 24px; height: 24px; padding: 0 !important; border-radius: 50%; background: #e53935 !important; color: #fff !important; display: inline-flex; align-items: center; justify-content: center; }
+.ecl-crud > div:first-child button svg { width: 14px; height: 14px; stroke-width: 3; }
+.ecl-crud form { padding: 14px 18px 0 !important; }
+.ecl-crud form > .grid { gap: 10px 18px !important; }
+.ecl-crud form h3 { background: #e8f3fc !important; color: #0f4c81 !important; font-size: 13px !important; font-weight: 700 !important; padding: 6px 12px !important; border: 1px solid #cfe3f5 !important; border-radius: 3px; margin-top: 8px !important; }
+.ecl-crud form label > span:first-child { font-size: 12px !important; font-weight: 600 !important; color: #0d3b6e !important; margin-bottom: 3px !important; }
+.ecl-crud form input:not([type="file"]):not([type="checkbox"]):not([type="radio"]), .ecl-crud form select { height: 34px; background: #fff !important; color: #1f2d3d !important; border: 1px solid #b9d3ec !important; border-radius: 3px !important; font-size: 13px !important; padding: 0 10px !important; box-shadow: none !important; }
+.ecl-crud form textarea { background: #fff !important; color: #1f2d3d !important; border: 1px solid #b9d3ec !important; border-radius: 3px !important; font-size: 13px !important; }
+.ecl-crud form input:focus, .ecl-crud form select:focus, .ecl-crud form textarea:focus { border-color: #1f8ee3 !important; outline: none; box-shadow: 0 0 0 2px rgba(31,142,227,.15) !important; }
+.ecl-crud form label > span.text-xs { color: #64748b !important; font-size: 11px !important; }
+.ecl-crud form > div:last-child { position: sticky; bottom: 0; z-index: 5; background: #fff; border-top: 1px solid #dbe3ec; margin: 14px -18px 0 !important; padding: 10px 18px !important; }
+.ecl-crud form > div:last-child button { height: 34px; padding: 0 18px !important; border-radius: 3px !important; font-size: 13px !important; font-weight: 600; }
+.ecl-crud form > div:last-child button[type="button"] { background: #fff !important; color: #1f8ee3 !important; border: 1px solid #1f8ee3 !important; }
+.ecl-crud form > div:last-child button[type="submit"] { background: #1f8ee3 !important; color: #fff !important; border: 1px solid #1f8ee3 !important; }
+
+/* Hospital Administration forms: small blue scrollbar like the ERP shell */
+.ecl-crud { scrollbar-width: auto !important; scrollbar-color: auto !important; }
+.ecl-crud::-webkit-scrollbar { width: 4px; height: 4px; }
+.ecl-crud::-webkit-scrollbar-track { background: transparent; }
+.ecl-crud::-webkit-scrollbar-thumb { background: #1f8ee3; border-radius: 4px; }
+.ecl-crud::-webkit-scrollbar-button { display: none; width: 0; height: 0; }

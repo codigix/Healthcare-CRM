@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useEffect, useMemo, useState } from 'react';
+import { usePathname } from 'next/navigation';
 import { Plus, Search, Download, Pencil, Trash2, Inbox } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { SearchSelect } from '@/features/reception/parts';
@@ -91,6 +92,7 @@ export { downloadCsv };
 // ----------------------------------------------------------------------------- component
 export default function AdminCrud(p: AdminCrudProps) {
   const db = useDb();
+  const pathname = usePathname() || ''; // the eClinic form style is used on the Hospital Administration pages only
   const rows = db[p.collection];
   const [ready, setReady] = useState(false);
   useEffect(() => setReady(true), []);
@@ -256,7 +258,7 @@ export default function AdminCrud(p: AdminCrudProps) {
         )}
       </div>
 
-      <Modal isOpen={editing !== undefined} onClose={() => setEditing(undefined)} title={`${editing ? 'Edit' : 'Add'} ${p.singular}`} size="3xl">
+      <Modal isOpen={editing !== undefined} onClose={() => setEditing(undefined)} title={`${editing ? 'Edit' : 'Add'} ${p.singular}`} size="3xl" className={pathname.startsWith('/admin/hospital-admin') ? 'ecl-crud' : ''}>
         <form onSubmit={save} className="space-y-4" noValidate>
           <div className="grid grid-cols-2 gap-4">
             {p.fields.map((f) => f.type === 'heading' ? (

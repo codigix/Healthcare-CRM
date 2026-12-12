@@ -28,6 +28,7 @@ export const doctorMenu: NavItem[] = [
         subItems: [
           { label: "Appointments", href: "/doctor/appointments/today" },
           { label: "Doctor Calendar", href: "/doctor/appointments/calendar" },
+          { label: "Consultation Fee", href: "/doctor/consultation-fee" },
         ]
       },
       {

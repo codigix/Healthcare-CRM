@@ -42,7 +42,7 @@ export default function ApprovalManagementPage() {
                   <button title="Reject" onClick={() => open(r, 'Rejected', notify)} className="p-1.5 rounded text-gray-400 hover:text-red-500 hover:bg-red-500/10"><X size={16} /></button>
                 </>
               ) : null)} />
-            <Modal isOpen={!!deciding} onClose={() => setDeciding(null)} title={deciding ? `${deciding.decision === 'Approved' ? 'Approve' : 'Reject'} ${deciding.req.requestNo}` : ''} size="lg">
+            <Modal isOpen={!!deciding} onClose={() => setDeciding(null)} title={deciding ? `${deciding.decision === 'Approved' ? 'Approve' : 'Reject'} ${deciding.req.requestNo}` : ''} size="lg" className="ecl-crud">
               {deciding && (
                 <form onSubmit={submit} className="space-y-4" noValidate>
                   <p className="text-sm text-gray-300">{deciding.req.title}</p>

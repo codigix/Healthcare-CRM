@@ -15,7 +15,7 @@ export const BED_COLORS: Record<string, { bg: string; fg: string; head: string }
 };
 const stateOf = (db: ReturnType<typeof useDb>, i: BedInfo) => (occupantOf(db, i.bed.id) ? 'Occupied' : String(i.bed.status || 'Available'));
 
-function BedDialog({ bedId, onClose, onMsg }: { bedId: string; onClose: () => void; onMsg: (m: { t: string; bad?: boolean }) => void }) {
+function BedDialog({ bedId, onClose, onMsg, onAdmitHere }: { bedId: string; onClose: () => void; onMsg: (m: { t: string; bad?: boolean }) => void; onAdmitHere?: (bedId: string) => void }) {
   const db = useDb(); const user = useIpdUser(); const i = bedInfo(db, bedId)!; const occ = occupantOf(db, bedId); const st = stateOf(db, i);
   const [note, setNote] = useState(''); const [err, setErr] = useState('');
   const go = (s: string) => { setErr(''); try { setBedStatus(bedId, s, note, user); onMsg({ t: `Bed ${i.bed.bedNumber} is now ${s}.` }); onClose(); } catch (e) { setErr(errText(e)); } };
@@ -33,14 +33,16 @@ function BedDialog({ bedId, onClose, onMsg }: { bedId: string; onClose: () => vo
         <F label="Note / reserved for"><input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Reserved for whom, or the maintenance reason" data-testid="bed-note" /></F>
         <div className="flex flex-wrap gap-2 justify-end">
           {(['Available', 'Reserved', 'Cleaning', 'Maintenance'] as const).filter((s) => s !== st).map((s) => <Btn key={s} small color={BED_COLORS[s].head} onClick={() => go(s)} testid={`bed-set-${s}`}><span>{s === 'Available' ? (st === 'Cleaning' ? 'Cleaned - mark Available' : 'Mark Available') : `Mark ${s}`}</span></Btn>)}
-          {['Available', 'Reserved'].includes(st) && <Link href={`/ipd/admission?bed=${bedId}`} className="ecl-ibtn evs-save" style={{ height: 26, fontSize: 11.5 }} data-testid="bed-admit-here">Admit here</Link>}
+          {['Available', 'Reserved'].includes(st) && (onAdmitHere
+            ? <button type="button" onClick={() => onAdmitHere(bedId)} className="ecl-ibtn evs-save" style={{ height: 26, fontSize: 11.5 }} data-testid="bed-admit-here">Select this bed</button>
+            : <Link href={`/ipd/admission?bed=${bedId}`} className="ecl-ibtn evs-save" style={{ height: 26, fontSize: 11.5 }} data-testid="bed-admit-here">Admit here</Link>)}
         </div>
       </>}
     </Dialog>
   );
 }
 
-export default function BedStatusPage() {
+export default function BedStatusPage({ onAdmitHere }: { onAdmitHere?: (bedId: string) => void } = {}) {
   const db = useDb(); const mounted = useMounted();
   const [on, setOn] = useState<'Ward' | 'Floor'>('Ward'); const [pick, setPick] = useState(''); const [st, setSt] = useState('');
   const [open, setOpen] = useState(''); const [msg, setMsg] = useState<{ t: string; bad?: boolean } | null>(null);
@@ -83,7 +85,7 @@ export default function BedStatusPage() {
         ))}
         {!ordered.length && <p className="evs-hint">{beds.length ? 'No bed matches.' : 'No beds are set up. Add wards, rooms and beds in Hospital Administration.'}</p>}
       </div>
-      {open && <BedDialog bedId={open} onClose={() => setOpen('')} onMsg={setMsg} />}
+      {open && <BedDialog bedId={open} onClose={() => setOpen('')} onMsg={setMsg} onAdmitHere={onAdmitHere} />}
     </IpdPage>
   );
 }
