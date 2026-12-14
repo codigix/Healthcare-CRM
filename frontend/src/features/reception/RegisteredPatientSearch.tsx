@@ -59,16 +59,16 @@ export default function RegisteredPatientSearch({ onClose, onSelect, onBook, inl
           </div>
           <div style={{ overflowX: 'auto', border: '1px solid #cfd8e3' }}>
             <table className="ecl-ptable" data-testid="rps-table">
-              <thead><tr>{['Reg. No.', 'Patient Name', 'Age/Gender', 'DOB', 'Mobile No.', 'Surburb', 'Serial No.', 'Membership No.', ''].map((h, i) => <th key={i}>{h}</th>)}</tr></thead>
+              <thead><tr>{['Reg. No.', 'Patient Name', 'Age/Gender', 'DOB', 'Mobile No.', 'Surburb', 'Membership No.', ''].map((h, i) => <th key={i}>{h}</th>)}</tr></thead>
               <tbody>
                 {shown.map((p) => { const fl = flag(p); return (
                   <tr key={p.id} data-patient={p.id} onDoubleClick={() => onSelect(p)}>
                     <td className={fl ? `ecl-flag-${fl}` : ''} data-flag={fl}>{p.uhid}</td>
                     <td>{fullName(p)}</td><td>{ageText(p)}</td><td>{dobText(p.dob)}</td><td>{p.phone}</td><td>{p.suburb || p.city || ''}</td>
-                    <td>{p.idProofNumber || ''}</td><td>{p.policyNumber || ''}</td>
+                    <td>{p.policyNumber || ''}</td>
                     <td style={{ whiteSpace: 'nowrap' }}>{onBook && <button type="button" className="ecl-pick" title="Book an appointment" onClick={() => onBook(p)} data-testid={`rps-book-${p.uhid}`}><CalendarPlus size={18} /></button>}<button type="button" className="ecl-pick" title="Select this patient" onClick={() => onSelect(p)} data-testid={`rps-pick-${p.uhid}`}><MousePointerClick size={18} /></button></td>
                   </tr>); })}
-                {!shown.length && <tr><td colSpan={11} style={{ textAlign: 'center', padding: '26px 0', color: '#7b8794' }}>No registered patient matches.</td></tr>}
+                {!shown.length && <tr><td colSpan={8} style={{ textAlign: 'center', padding: '26px 0', color: '#7b8794' }}>No registered patient matches.</td></tr>}
               </tbody>
             </table>
           </div>
