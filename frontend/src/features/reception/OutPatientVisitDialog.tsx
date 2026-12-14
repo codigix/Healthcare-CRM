@@ -29,7 +29,7 @@ export default function OutPatientVisitDialog({ patient: given, onSearch, onClos
   const mine = useMemo(() => db.appointments.filter((a) => patient && a.patientId === patient.id).sort((x, y) => String(y.bookedAt || y.date).localeCompare(String(x.bookedAt || x.date))), [db.appointments, patient]);
   const todays = mine.filter((a) => a.date >= today && a.status !== 'Cancelled');
   const previous = mine.filter((a) => a.date < today || a.status === 'Cancelled');
-  const depts = db.departments.filter((d) => String(d.status || 'Active') === 'Active'); // every active department, also a new one that has no doctor yet
+  const depts = db.departments.filter((d) => String(d.status || 'Active') === 'Active' && !['Administrative', 'Support'].includes(String(d.type))); // medical departments only (not Administration / Support), also a new one without a doctor yet
   const doctors = doctorOptions(db, dept || undefined);
   const visitNo = (a: Row) => a.visitNo || String(a.id).slice(-4).toUpperCase();
   const deptOf = (a: Row) => String(db.departments.find((d) => d.id === a.departmentId)?.name || '').toUpperCase();

@@ -13,7 +13,7 @@ export const blankVisit = (): VisitDraft => ({ type: 'Walk-in', desc: '', dept: 
 export default function InlineVisitFields({ value, onChange }: { value: VisitDraft; onChange: (v: VisitDraft) => void }) {
   const db = useDb(); const today = todayStr();
   const set = (p: Partial<VisitDraft>) => onChange({ ...value, ...p });
-  const depts = db.departments.filter((d) => String(d.status || 'Active') === 'Active'); // every active department, also a new one that has no doctor yet
+  const depts = db.departments.filter((d) => String(d.status || 'Active') === 'Active' && !['Administrative', 'Support'].includes(String(d.type))); // medical departments only (not Administration / Support), also a new one without a doctor yet
   const doctors = doctorOptions(db, value.dept || undefined);
   const leave = value.doctor && value.date ? leaveOn(db, value.doctor, value.date) : null;
   return (
