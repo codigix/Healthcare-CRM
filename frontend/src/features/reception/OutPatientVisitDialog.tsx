@@ -64,6 +64,7 @@ export default function OutPatientVisitDialog({ patient: given, onSearch, onClos
       const tok = tokenLabel(a.tokenNo);
       toast.success(a.status === 'Checked-in' ? `Visit saved successfully. Visit No. ${no} · Token ${tok}` : `Appointment booked successfully. Visit No. ${no} · Token ${tok} · ${dmy(date)} ${time}`);
       clear();
+      if (!inline) onClose(); // the visit is saved: close the module and show the list
     } catch (e) { const m = e instanceof DbError ? e.message : 'The visit could not be saved.'; setErr(m); toast.error(m); }
   };
   const remove = (a: Row) => { try { cancelAppointment(a.id, 'Visit removed from the registration screen'); } catch (e) { setErr(e instanceof DbError ? e.message : 'Could not remove the visit.'); } };

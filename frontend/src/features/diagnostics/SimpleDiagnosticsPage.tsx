@@ -312,6 +312,7 @@ export default function SimpleDiagnosticsPage({ category }: { category: Category
   const [tab, setTab] = useState<SimpleStage | 'All'>('Pending');
   const [q, setQ] = useState('');
   const [flash, setFlash] = useState<{ k: 'ok' | 'bad'; t: string } | null>(null);
+  React.useEffect(() => { if (flash?.k !== 'ok') return; const t = setTimeout(() => setFlash(null), 6000); return () => clearTimeout(t); }, [flash]);
   const [schedule, setSchedule] = useState<Row | null>(null);
   const [upload, setUpload] = useState<Row | null>(null);
   const [viewing, setViewing] = useState<Row | null>(null);
@@ -386,7 +387,8 @@ export default function SimpleDiagnosticsPage({ category }: { category: Category
         </div>
       </div>
 
-      {flash && <p className={`evs-note ${flash.k}`} role={flash.k === 'bad' ? 'alert' : 'status'} style={{ margin: '8px 12px 0' }}>{flash.t}</p>}
+      {flash && flash.k === 'bad' && <p className="evs-note bad" role="alert" style={{ margin: '8px 12px 0' }}>{flash.t}</p>}
+      {flash && flash.k === 'ok' && <div className="fixed top-20 right-6 z-[1000] max-w-md px-4 py-3 rounded-lg text-sm border shadow-xl bg-emerald-50 border-emerald-300 text-emerald-800" role="status" data-testid="diag-toast">✓ {flash.t} <button onClick={() => setFlash(null)} className="ml-2 underline text-xs">Dismiss</button></div>}
 
       <div style={{ overflowX: 'auto', padding: '8px 12px 14px' }}>
         <table className="evs-table" data-testid="diag-simple-table">

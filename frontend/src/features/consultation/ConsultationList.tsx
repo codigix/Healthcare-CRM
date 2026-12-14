@@ -5,8 +5,9 @@ import Link from 'next/link';
 import { Search } from 'lucide-react';
 import { useAuthStore } from '@/lib/store';
 import { useDb } from '@/data/db';
-import { ageOf, dateTimeOf, fullName, patientOf, tokenLabel } from '@/data/receptionActions';
-import { isActive } from '@/data/consultation';
+import { useRouter } from 'next/navigation';
+import { ageOf, dateTimeOf, fullName, isWalkIn, patientOf, tokenLabel } from '@/data/receptionActions';
+import { isActive, startConsultation } from '@/data/consultation';
 import { todayStr } from '@/data/slots';
 import { useMounted } from '@/features/admin/ui';
 import { myDoctorId } from '@/features/doctor/DoctorAppointments';
@@ -48,6 +49,7 @@ export default function ConsultationList() {
   const mounted = useMounted();
   const user = useAuthStore((s) => s.user);
   const [q, setQ] = useState('');
+  const router = useRouter(); const [wErr, setWErr] = useState('');
   const [view, setView] = useState<'all' | 'progress' | 'done'>('all');
   const [date, setDate] = useState('');
 
@@ -70,6 +72,9 @@ export default function ConsultationList() {
     && (!q.trim() || `${fullName(p)} ${p?.uhid} ${e.encounterNo} ${rx?.rxNo || ''} ${(e.diagnoses || []).map((d: any) => d.name).join(' ')}`.toLowerCase().includes(q.trim().toLowerCase()))
   );
 
+  const walkIns = db.appointments.filter((a) => a.date === t && isWalkIn(a) && (!mine || a.doctorId === mine) && a.status === 'Checked-in' && !db.encounters.some((e) => e.appointmentId === a.id))
+    .sort((a, b) => String(a.tokenNo).localeCompare(String(b.tokenNo), undefined, { numeric: true }));
+  const startWalkIn = (id: string) => { setWErr(''); try { const enc = startConsultation(id); router.push(`/doctor/consultation/workspace/${enc.id}?step=exam`); } catch (e) { setWErr(e instanceof Error ? e.message : 'Could not start the checkup'); } };
   const inProgress = all.filter(isActive).length;
   const completedToday = all.filter((e) => !isActive(e) && String(e.completedAt).slice(0, 10) === t).length;
   const rxDrafts = all.filter((e) => e.rxStatus === 'Draft').length;
@@ -117,6 +122,21 @@ export default function ConsultationList() {
         {date && <button type="button" onClick={() => setDate('')} style={{ fontSize: 11, color: '#1b5fa8', textDecoration: 'underline' }}>All dates</button>}
         <span style={{ marginLeft: 'auto', fontSize: 11, color: '#6b7480' }}>{list.length} consultation{list.length === 1 ? '' : 's'}</span>
       </div>
+
+      {/* Walk-in patients who are waiting and have no consultation yet */}
+      {walkIns.length > 0 && (
+        <div className="evs-panel" style={{ padding: '10px 14px 12px', marginBottom: 8 }} data-testid="walkin-waiting">
+          <p style={{ fontWeight: 700, fontSize: 13, marginBottom: 6 }}>Walk-in patients waiting ({walkIns.length})</p>
+          {wErr && <p className="evs-note bad" role="alert">{wErr}</p>}
+          <table className="evs-table"><thead><tr>{['Token', 'Time', 'Patient', 'Reason', 'Status', ''].map((h, i) => <th key={i}>{h}</th>)}</tr></thead>
+            <tbody>{walkIns.map((a) => { const p = patientOf(db, a.patientId); return (
+              <tr key={a.id}>
+                <td><b>{tokenLabel(a.tokenNo)}</b></td><td>{a.time}</td>
+                <td>{fullName(p)}<div className="evs-sub">{p?.uhid}</div></td><td>{a.reason || '-'}</td><td>{a.status}</td>
+                <td style={{ textAlign: 'right' }}><button type="button" className="inv-top" style={{ fontSize: 11, padding: '3px 14px' }} onClick={() => startWalkIn(a.id)} data-testid={`walkin-start-${a.id}`}>Quick Checkup</button></td>
+              </tr>); })}</tbody></table>
+        </div>
+      )}
 
       {/* Table */}
       <div className="evs-panel" style={{ padding: '10px 14px 18px' }}>

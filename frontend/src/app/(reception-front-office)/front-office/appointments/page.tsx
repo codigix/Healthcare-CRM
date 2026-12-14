@@ -21,9 +21,10 @@ function AppointmentList({ onSlip }: { onSlip: (a: Row) => void }) {
   const [msg, setMsg] = useState<{ k: 'ok' | 'err'; t: string } | null>(null);
   const [cancelling, setCancelling] = useState<Row | null>(null); const [reason, setReason] = useState(''); const [cancelErr, setCancelErr] = useState('');
   const [moving, setMoving] = useState<Row | null>(null); const [newDate, setNewDate] = useState(''); const [newTime, setNewTime] = useState(''); const [moveErr, setMoveErr] = useState('');
-  const rows = useMemo(() => db.appointments.filter((a) => !isWalkIn(a) && (!date || a.date === date) && (!doctor || a.doctorId === doctor) && (!status || a.status === status)
+  const [kind, setKind] = useState<'appt' | 'visit'>('appt'); // appointments (booked) and walk-in visits are kept apart
+  const rows = useMemo(() => db.appointments.filter((a) => (kind === 'visit') === isWalkIn(a) && (!date || a.date === date) && (!doctor || a.doctorId === doctor) && (!status || a.status === status)
     && (!q.trim() || `${fullName(patientOf(db, a.patientId))} ${patientOf(db, a.patientId)?.uhid} ${tokenLabel(a.tokenNo)}`.toLowerCase().includes(q.trim().toLowerCase())))
-    .sort((a, b) => `${b.date}${b.time}`.localeCompare(`${a.date}${a.time}`)), [db, date, doctor, status, q]);
+    .sort((a, b) => `${b.date}${b.time}`.localeCompare(`${a.date}${a.time}`)), [db, date, doctor, status, q, kind]);
   const run = (fn: () => any, ok: string) => { try { fn(); setMsg({ k: 'ok', t: ok }); } catch (e) { setMsg({ k: 'err', t: errMsg(e) }); } };
   const stats: [string, number, string][] = [
     ['Today', db.appointments.filter((a) => !isWalkIn(a) && a.date === todayStr() && !FREED.includes(a.status)).length, '#1e9bea'],
@@ -37,6 +38,11 @@ function AppointmentList({ onSlip }: { onSlip: (a: Row) => void }) {
         <span style={{ marginRight: 'auto', fontWeight: 700, fontSize: 13 }}>Appointments</span>
         {stats.map(([l, v, c]) => <Stat key={l} label={l} value={v} color={c} />)}
       </div>
+      <div className="evs-bar" style={{ gap: 6, justifyContent: 'flex-start' }} data-testid="appt-kind">
+        {([['appt', `Appointments (${db.appointments.filter((a) => !isWalkIn(a)).length})`], ['visit', `Walk-in Visits (${db.appointments.filter((a) => isWalkIn(a)).length})`]] as const).map(([k, l]) => (
+          <button key={k} type="button" onClick={() => setKind(k)} className="inv-act" style={{ fontWeight: kind === k ? 700 : 400, background: kind === k ? '#1f8ee3' : undefined, color: kind === k ? '#fff' : undefined }}>{l}</button>
+        ))}
+      </div>
       <div className="evs-bar" style={{ gap: 8, flexWrap: 'wrap', justifyContent: 'flex-start' }}>
         <span className="flex items-center gap-2" style={{ border: '1px solid #b9c4d1', background: '#fff', padding: '0 8px', height: 28 }}>
           <Search size={13} style={{ color: '#8a95a1' }} />
@@ -46,7 +52,7 @@ function AppointmentList({ onSlip }: { onSlip: (a: Row) => void }) {
         <SearchSelect className="w-56" value={doctor} onChange={setDoctor} allLabel="All doctors" testId="appt-doctor-filter" options={doctorOptions(db).map((d) => ({ value: d.id, label: d.name }))} />
         <select value={status} onChange={(e) => setStatus(e.target.value)} style={{ border: '1px solid #b9c4d1', background: '#fff', padding: '3px 8px', fontSize: 12, height: 28, borderRadius: 0 }}><option value="">All statuses</option>{['Booked', 'Checked-in', 'In consultation', 'Completed', 'Cancelled', 'No-show'].map((s) => <option key={s}>{s}</option>)}</select>
         {(date || doctor || status || q) && <button type="button" className="evs-link" onClick={() => { setDate(''); setDoctor(''); setStatus(''); setQ(''); }}>Clear</button>}
-        <span style={{ marginLeft: 'auto', fontSize: 11, color: '#6b7480' }}>{rows.length} appointment{rows.length === 1 ? '' : 's'}</span>
+        <span style={{ marginLeft: 'auto', fontSize: 11, color: '#6b7480' }}>{rows.length} {kind === 'visit' ? 'walk-in visit' : 'appointment'}{rows.length === 1 ? '' : 's'}</span>
       </div>
       {msg && <p className={`evs-note ${msg.k === 'err' ? 'bad' : 'ok'}`} role={msg.k === 'err' ? 'alert' : 'status'}>{msg.t}</p>}
       <div className="evs-panel" style={{ padding: '10px 14px 18px' }}>
