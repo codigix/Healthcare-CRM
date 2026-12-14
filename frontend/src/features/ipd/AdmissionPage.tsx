@@ -33,7 +33,7 @@ function fromRequest(db: any, patientId: string): Record<string, string> {
   return out;
 }
 
-export default function AdmissionPage({ patientId }: { patientId?: string } = {}) {
+export default function AdmissionPage({ patientId, onDone }: { patientId?: string; onDone?: (message: string) => void } = {}) {
   const db = useDb(); const mounted = useMounted(); const user = useIpdUser(); const sp = useSearchParams();
   const [patient, setPatient] = useState<Row | null>(null);
   const [f, setF] = useState(blank);
@@ -61,8 +61,9 @@ export default function AdmissionPage({ patientId }: { patientId?: string } = {}
     try {
       const r = admitIpd({ ...f, patientId: patient?.id || '', departmentId: f.departmentId || bi?.ward?.departmentId || '', billingCategory: f.billingCategory || cats[0] }, user);
       setDone(r); setMsg(null);
-      setToast(`${admissionNoOf(r)}: ${fullName(patient!)} admitted to bed ${r.bedNumber} (${r.wardName}). The bed is now Occupied.`);
-      setTimeout(() => setToast(''), 6000);
+      const okText = `${admissionNoOf(r)}: ${fullName(patient!)} admitted to bed ${r.bedNumber} (${r.wardName}). The bed is now Occupied.`;
+      if (onDone) onDone(okText); // opened as a module: the parent closes it and shows the success toast
+      else { setToast(okText); setTimeout(() => setToast(''), 6000); }
       setPatient(null); setF(blank());
     } catch (e) { setMsg({ t: errText(e), bad: true }); }
   };

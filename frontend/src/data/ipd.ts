@@ -129,6 +129,8 @@ export function admitIpd(i: AdmitInput, user: IpdUser): Row {
       kinName: i.kinName.trim(), kinRelation: i.kinRelation, kinMobile: i.kinMobile.trim(), kinAddress: i.kinAddress.trim(), kinSuburb: i.kinSuburb.trim(), kinPostalCode: i.kinPostalCode.trim(), kinCity: i.kinCity.trim(),
       notes: (i.notes || '').trim(), admittedBy: byName(user),
     });
+    // the doctor's request for this patient is fulfilled: link it so the request list shows it as Admitted
+    for (const rq of db.ipdAdmissionRequests.filter((x) => x.patientId === p!.id && (x.status === 'Accepted' || x.status === 'Pending') && !x.admissionId)) tx.update('ipdAdmissionRequests', rq.id, { admissionId: out.id, admittedAt: at });
     log(tx, { type: 'Admission', admissionId: out.id, patientId: p!.id, bedId: b!.bed.id, by: byName(user), text: `${no}: ${fullName(p)} admitted to bed ${b!.bed.bedNumber} (${b!.ward?.name || ''}) under ${doc!.name}` });
   });
   return out!;

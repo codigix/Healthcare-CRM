@@ -12,7 +12,7 @@ import { IpdPage, Btn, Dialog, Note, Section, Stat, errText, useIpdUser } from '
 import type { Row } from '@/data/db';
 
 const urgencyColor = (u: string) => u === 'Emergency' ? '#c62828' : u === 'Urgent' ? '#d98a3a' : '#1d7a43';
-const statusColor = (s: string) => s === 'Accepted' ? '#1d7a43' : s === 'Rejected' ? '#c62828' : '#d98a3a';
+const statusColor = (s: string) => s === 'Admitted' ? '#1e9bea' : s === 'Accepted' ? '#1d7a43' : s === 'Rejected' ? '#c62828' : '#d98a3a';
 
 function ProcessDialog({ req, db, user, onClose, onDone }: { req: Row; db: ReturnType<typeof useDb>; user: ReturnType<typeof useIpdUser>; onClose: () => void; onDone: (m: string) => void }) {
   const [action, setAction] = useState<'Accepted' | 'Rejected'>('Accepted');
@@ -71,19 +71,22 @@ export default function AdmissionRequestsPage() {
   const user = useIpdUser();
   const [tab, setTab] = useState('Pending');
   const [process, setProcess] = useState<Row | null>(null);
-  const [admit, setAdmit] = useState<Row | null>(null);
+  const [admit, setAdmit] = useState<Row | null>(null); const [toast, setToast] = useState('');
   const [msg, setMsg] = useState<{ t: string; bad?: boolean } | null>(null);
 
   if (!mounted) return <div className="evs"><p className="evs-hint">Loading...</p></div>;
 
   const all = [...db.ipdAdmissionRequests].sort((a, b) => String(b.requestedAt).localeCompare(String(a.requestedAt)));
-  const list = all.filter((r) => tab === 'All' || r.status === tab);
+  // an accepted request is "Admitted" once the patient has been admitted after the request was made
+  const st = (r: Row): string => (r.status === 'Accepted' && (r.admissionId || db.admissions.some((a) => a.patientId === r.patientId && String(a.admittedAt) >= String(r.requestedAt))) ? 'Admitted' : String(r.status));
+  const list = all.filter((r) => tab === 'All' || st(r) === tab);
   const pending = all.filter((r) => r.status === 'Pending').length;
 
   const TABS: [string, string][] = [
-    ['Pending', `PENDING (${all.filter((r) => r.status === 'Pending').length})`],
-    ['Accepted', `ACCEPTED (${all.filter((r) => r.status === 'Accepted').length})`],
-    ['Rejected', `REJECTED (${all.filter((r) => r.status === 'Rejected').length})`],
+    ['Pending', `PENDING (${all.filter((r) => st(r) === 'Pending').length})`],
+    ['Accepted', `ACCEPTED (${all.filter((r) => st(r) === 'Accepted').length})`],
+    ['Admitted', `ADMITTED (${all.filter((r) => st(r) === 'Admitted').length})`],
+    ['Rejected', `REJECTED (${all.filter((r) => st(r) === 'Rejected').length})`],
     ['All', `ALL (${all.length})`],
   ];
 
@@ -120,7 +123,7 @@ export default function AdmissionRequestsPage() {
                   <td>{r.provisionalDiagnosis}</td>
                   <td>{r.requestedBy}</td>
                   <td style={{ whiteSpace: 'nowrap', fontSize: 11 }}>{String(r.requestedAt).slice(0, 16).replace('T', ' ')}</td>
-                  <td><b style={{ color: statusColor(String(r.status)) }}>{r.status}</b></td>
+                  <td><b style={{ color: statusColor(st(r)) }}>{st(r)}</b></td>
                   <td>{r.receptionNote || '-'}</td>
                   <td style={{ whiteSpace: 'nowrap' }}>
                     {r.status === 'Pending' && (
@@ -128,7 +131,7 @@ export default function AdmissionRequestsPage() {
                         <Eye size={13} /><span>Process</span>
                       </Btn>
                     )}
-                    {r.status === 'Accepted' && (
+                    {st(r) === 'Accepted' && (
                       <button type="button" onClick={() => setAdmit(r)} className="ecl-ibtn evs-save" style={{ height: 26, fontSize: 11.5, background: '#1d7a43' }} data-testid={`adm-req-admit-${r.id}`}>
                         <span>Admit now</span>
                       </button>
@@ -142,7 +145,8 @@ export default function AdmissionRequestsPage() {
         </table>
       </div>
 
-      {admit && <Dialog title="Patient Admission" onClose={() => setAdmit(null)} testid="adm-req-admit-dialog" width={1100}><AdmissionPage patientId={String(admit.patientId)} /></Dialog>}
+      {admit && <Dialog title="Patient Admission" onClose={() => setAdmit(null)} testid="adm-req-admit-dialog" width={1100}><AdmissionPage patientId={String(admit.patientId)} onDone={(m) => { setAdmit(null); setToast(m); setTimeout(() => setToast(''), 6000); }} /></Dialog>}
+      {toast && <div className="fixed top-20 right-6 z-[1000] max-w-md px-4 py-3 rounded-lg text-sm border shadow-xl bg-emerald-50 border-emerald-300 text-emerald-800" role="status" data-testid="adm-toast">✓ {toast} <button onClick={() => setToast('')} className="ml-2 underline text-xs">Dismiss</button></div>}
 
       {process && (
         <ProcessDialog req={process} db={db} user={user}

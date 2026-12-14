@@ -69,7 +69,7 @@ function AdmissionEdit({ a, onClose, onDone }: { a: Row; onClose: () => void; on
 export default function PatientListPage() {
   const db = useDb(); const mounted = useMounted(); const sp = useSearchParams();
   const [tab, setTab] = useState('Admitted'); const [q, setQ] = useState(''); const [ward, setWard] = useState(''); const [doc, setDoc] = useState(''); const [payer, setPayer] = useState(''); const [from, setFrom] = useState(''); const [to, setTo] = useState('');
-  const [form, setForm] = useState<'' | 'reg' | 'adm'>('');
+  const [form, setForm] = useState<'' | 'reg' | 'adm'>(''); const [toast, setToast] = useState('');
   const [view, setView] = useState<Row | null>(null); const [edit, setEdit] = useState<Row | null>(null); const [msg, setMsg] = useState<{ t: string; bad?: boolean } | null>(null);
   const openId = sp.get('open') || '';
   React.useEffect(() => { if (mounted && openId) { const a = db.admissions.find((x) => x.id === openId); if (a) setView(a); } /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [mounted, openId]);
@@ -120,7 +120,8 @@ export default function PatientListPage() {
         </table>
       </div>
       {form === 'reg' && <Dialog title="Patient Registration" onClose={() => setForm('')} testid="add-patient-dialog" width={1000}><PatientRegistrationPage /></Dialog>}
-      {form === 'adm' && <Dialog title="Patient Admission" onClose={() => setForm('')} testid="ipd-admit-dialog" width={1100}><AdmissionPage /></Dialog>}
+      {form === 'adm' && <Dialog title="Patient Admission" onClose={() => setForm('')} testid="ipd-admit-dialog" width={1100}><AdmissionPage onDone={(m) => { setForm(''); setToast(m); setTimeout(() => setToast(''), 6000); }} /></Dialog>}
+      {toast && <div className="fixed top-20 right-6 z-[1000] max-w-md px-4 py-3 rounded-lg text-sm border shadow-xl bg-emerald-50 border-emerald-300 text-emerald-800" role="status" data-testid="adm-toast">✓ {toast} <button onClick={() => setToast('')} className="ml-2 underline text-xs">Dismiss</button></div>}
       {view && <AdmissionView a={view} onClose={() => setView(null)} />}
       {edit && <AdmissionEdit a={edit} onClose={() => setEdit(null)} onDone={(m) => { setEdit(null); setMsg({ t: m }); }} />}
     </IpdPage>
