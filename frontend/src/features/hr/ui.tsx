@@ -2,7 +2,7 @@
 
 import { SearchSelect } from '@/features/reception/parts';
 import React, { useEffect, useState } from 'react';
-import { syncDepartmentsFromAdmin } from '@/data/hr/deptSync';
+import { syncFromAdmin } from '@/data/hr/deptSync';
 import Link from 'next/link';
 import { useAuthStore } from '@/lib/store';
 import { type Rec } from '@/data/hr/store';
@@ -47,7 +47,7 @@ export function HrPage({ title, section, testid, step, info, tabs, tab, onTab, c
   title: string; section: string; testid: string; step?: number; info?: React.ReactNode; tabs?: [string, string][]; tab?: string; onTab?: (k: string) => void; children: React.ReactNode;
 }) {
   const role = useActingRole();
-  useEffect(() => { try { syncDepartmentsFromAdmin(); } catch { /* the Department Master is not available: keep HR's own list */ } }, []);
+  useEffect(() => { try { syncFromAdmin(); } catch { /* the Department Master is not available: keep HR's own list */ } }, []);
   return (
     <div className="evs" data-testid={testid}>
       <InvStyles />

@@ -1,6 +1,6 @@
 "use client";
 
-import { localStaffLogin } from "@/data/localAuth";
+import { localStaffLogin, resetStaffPassword } from "@/data/localAuth";
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { authAPI, API_URL } from "@/lib/api";
@@ -55,6 +55,7 @@ const quickOrder = (role: string) => {
 
 export default function LoginPage() {
     const [isRegister, setIsRegister] = useState(false);
+    const [forgot, setForgot] = useState(false); const [fpEmail, setFpEmail] = useState(""); const [fpPw, setFpPw] = useState(""); const [fpPw2, setFpPw2] = useState("");
 
     // Login State
     const [loginEmail, setLoginEmail] = useState("");
@@ -142,6 +143,13 @@ export default function LoginPage() {
         await executeLogin(loginEmail, loginPassword);
     };
 
+    const handleForgot = (e: React.FormEvent) => {
+        e.preventDefault(); setError(""); setSuccess("");
+        if (fpPw !== fpPw2) { setError("The two passwords do not match."); return; }
+        try { resetStaffPassword(fpEmail, fpPw); setSuccess("Password changed. Sign in with the new password."); setLoginEmail(fpEmail); setLoginPassword(""); setForgot(false); setFpPw(""); setFpPw2(""); }
+        catch (x) { setError(x instanceof Error ? x.message : "Could not reset the password."); }
+    };
+
     const handleRegister = async (e: React.FormEvent) => {
         e.preventDefault();
         setError("");
@@ -154,11 +162,6 @@ export default function LoginPage() {
 
         if (regPassword !== regConfirmPassword) {
             setError("Passwords do not match.");
-            return;
-        }
-
-        if (regPassword.length < 6) {
-            setError("Password must be at least 6 characters.");
             return;
         }
 
@@ -226,7 +229,16 @@ export default function LoginPage() {
                             {error && <div className="ecl-alert ecl-alert-err" role="alert"><AlertCircle size={18} className="shrink-0" /><span>{error}</span></div>}
                             {success && <div className="ecl-alert ecl-alert-ok" role="status"><CheckCircle2 size={18} className="shrink-0" /><span>{success}</span></div>}
 
-                            {!isRegister ? (
+                            {!isRegister && forgot ? (
+                                <form onSubmit={handleForgot} className="space-y-4" data-testid="forgot-form">
+                                    <p className="text-sm text-gray-500">Enter the email of your login and choose a new password.</p>
+                                    <div><label className="ecl-label">Email Address</label><div className="relative"><Mail className="ecl-field-icon" size={15} /><input type="email" required value={fpEmail} onChange={(e) => setFpEmail(e.target.value)} placeholder="you@hospital.com" className="ecl-input" /></div></div>
+                                    <div><label className="ecl-label">New Password</label><div className="relative"><Lock className="ecl-field-icon" size={15} /><input type={showPassword ? "text" : "password"} required value={fpPw} onChange={(e) => setFpPw(e.target.value)} placeholder="New password" className="ecl-input" autoComplete="new-password" /></div></div>
+                                    <div><label className="ecl-label">Confirm Password</label><div className="relative"><Lock className="ecl-field-icon" size={15} /><input type={showPassword ? "text" : "password"} required value={fpPw2} onChange={(e) => setFpPw2(e.target.value)} placeholder="Repeat the new password" className="ecl-input" autoComplete="new-password" /></div></div>
+                                    <button type="submit" className="ecl-primary-btn">Reset Password</button>
+                                    <p className="text-center"><button type="button" onClick={() => { setForgot(false); setError(""); }} className="text-sm text-blue-700 hover:underline">Back to sign in</button></p>
+                                </form>
+                            ) : !isRegister ? (
                                 <form onSubmit={handleLogin} className="space-y-4">
                                     <p className="text-sm text-gray-500">Sign in with your hospital email and password.</p>
                                     <div>
@@ -239,6 +251,7 @@ export default function LoginPage() {
                                         <div className="relative"><Lock className="ecl-field-icon" size={15} />
                                             <input type={showPassword ? "text" : "password"} required value={loginPassword} onChange={(e) => setLoginPassword(e.target.value)} placeholder="Password" className="ecl-input pr-10" autoComplete="current-password" />
                                             <button type="button" onClick={() => setShowPassword(!showPassword)} suppressHydrationWarning className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700" aria-label={showPassword ? "Hide password" : "Show password"}>{showPassword ? <EyeOff size={16} /> : <Eye size={16} />}</button></div>
+                                        <div className="text-right mt-1"><button type="button" onClick={() => { setForgot(true); setError(""); setSuccess(""); setFpEmail(loginEmail); }} className="text-sm text-blue-700 hover:underline" data-testid="forgot-link">Forgot password?</button></div>
                                     </div>
                                     <button type="submit" disabled={loading} className="ecl-primary-btn">
                                         {loading ? <span className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin"></span> : <><LogIn size={18} /> Access Dashboard</>}
@@ -250,7 +263,7 @@ export default function LoginPage() {
                                     <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                                         <div><label className="ecl-label">Full Name</label><div className="relative"><User className="ecl-field-icon" size={15} /><input type="text" required value={regName} onChange={(e) => setRegName(e.target.value)} placeholder="e.g. Dr. Arthur Conan" className="ecl-input" /></div></div>
                                         <div><label className="ecl-label">Email Address</label><div className="relative"><Mail className="ecl-field-icon" size={15} /><input type="email" required value={regEmail} onChange={(e) => setRegEmail(e.target.value)} placeholder="e.g. arthur@medixpro.com" className="ecl-input" /></div></div>
-                                        <div><label className="ecl-label">Create Password</label><div className="relative"><Lock className="ecl-field-icon" size={15} /><input type={showPassword ? "text" : "password"} required value={regPassword} onChange={(e) => setRegPassword(e.target.value)} placeholder="At least 6 characters" className="ecl-input pr-10" />
+                                        <div><label className="ecl-label">Create Password</label><div className="relative"><Lock className="ecl-field-icon" size={15} /><input type={showPassword ? "text" : "password"} required value={regPassword} onChange={(e) => setRegPassword(e.target.value)} placeholder="Create a password" className="ecl-input pr-10" />
                                             <button type="button" onClick={() => setShowPassword(!showPassword)} suppressHydrationWarning className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700" aria-label="Show or hide password">{showPassword ? <EyeOff size={16} /> : <Eye size={16} />}</button></div></div>
                                         <div><label className="ecl-label">Confirm Password</label><div className="relative"><Lock className="ecl-field-icon" size={15} /><input type={showPassword ? "text" : "password"} required value={regConfirmPassword} onChange={(e) => setRegConfirmPassword(e.target.value)} placeholder="Repeat the password" className="ecl-input" /></div></div>
                                     </div>

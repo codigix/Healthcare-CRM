@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
+import { syncStaffFromHr } from '@/data/hrToStaff';
 import { KeyRound, Users } from 'lucide-react';
 import Modal from '@/components/UI/Modal';
 import AdminCrud from '@/features/admin/AdminCrud';
@@ -29,7 +30,7 @@ function LoginAccessModal({ staff, onClose, onSaved }: { staff: Row | null; onCl
         <p className="text-sm text-gray-400">{staff.staffType} · {staff.designation}. With this login they open their own {staff.staffType === 'Nurse' ? 'nursing' : 'doctor'} dashboard. {hasLogin ? 'Leave the password empty to keep the current one.' : 'Set a password for the first time.'}</p>
         <div className="grid grid-cols-2 gap-4">
           <Field label="Login email" required half={false}><input type="email" value={email} onChange={(e) => setEmail(e.target.value)} className={inputCls} data-testid="login-email" autoComplete="off" /></Field>
-          <Field label={hasLogin ? 'New password' : 'Password'} required={!hasLogin} help="At least 8 characters, with a letter and a number"><input type={show ? 'text' : 'password'} value={pw} onChange={(e) => setPw(e.target.value)} className={inputCls} data-testid="login-pw" autoComplete="new-password" /></Field>
+          <Field label={hasLogin ? 'New password' : 'Password'} required={!hasLogin}><input type={show ? 'text' : 'password'} value={pw} onChange={(e) => setPw(e.target.value)} className={inputCls} data-testid="login-pw" autoComplete="new-password" /></Field>
           <Field label="Confirm password" required={!hasLogin}><input type={show ? 'text' : 'password'} value={pw2} onChange={(e) => setPw2(e.target.value)} className={inputCls} data-testid="login-pw2" autoComplete="new-password" /></Field>
         </div>
         <div className="flex flex-wrap gap-6 text-sm text-gray-300">
@@ -47,6 +48,8 @@ function LoginAccessModal({ staff, onClose, onSaved }: { staff: Row | null; onCl
 export default function DoctorStaffMasterPage() {
   const [target, setTarget] = useState<Row | null>(null);
   const [toast, setToast] = useState('');
+  // People registered in HR (doctors, nurses, others) are listed here too, so both masters show the same people.
+  useEffect(() => { try { syncStaffFromHr(); } catch { /* HR data not available: keep the list as it is */ } }, []);
   return (
     <>
       {toast && <div className="fixed top-20 right-6 z-[100] max-w-md px-4 py-3 rounded-lg text-sm border shadow-xl bg-emerald-50 border-emerald-300 text-emerald-700" role="status" data-testid="login-toast">{toast} <button onClick={() => setToast('')} className="ml-2 underline text-xs">Dismiss</button></div>}

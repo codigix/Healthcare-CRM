@@ -47,12 +47,19 @@ export function saveStaffLogin(input: LoginInput): Row {
   if (db.staff.some((x) => x.id !== s.id && normEmail(x.loginEmail) === email)) throw new DbError('This login email is already used by another staff member');
   const pw = input.password || '';
   if (!s.passwordHash && !pw) throw new DbError('Set a password for the first time');
-  if (pw && pw.length < 8) throw new DbError('The password must be at least 8 characters');
-  if (pw && !/[A-Za-z]/.test(pw)) throw new DbError('The password needs at least one letter');
-  if (pw && !/\d/.test(pw)) throw new DbError('The password needs at least one number');
   const patch: Record<string, any> = { loginEmail: email, loginEnabled: input.enabled ? 'Yes' : 'No' };
   if (pw) { const salt = newSalt(); patch.passwordSalt = salt; patch.passwordHash = hashOf(salt, pw); patch.passwordSetAt = new Date().toISOString(); }
   return update('staff', s.id, patch);
+}
+
+/** Forgot password: sets a new password for the staff login with this email (any password is accepted). */
+export function resetStaffPassword(email: string, password: string): Row {
+  const db = getDb(); const e = normEmail(email);
+  const s = db.staff.find((x) => x.loginEmail && normEmail(x.loginEmail) === e && x.passwordHash);
+  if (!s) throw new DbError('No doctor or nurse login uses this email. Ask the administrator to create or reset it.');
+  if (!password) throw new DbError('Enter the new password');
+  const salt = newSalt();
+  return update('staff', s.id, { passwordSalt: salt, passwordHash: hashOf(salt, password), passwordSetAt: new Date().toISOString() });
 }
 
 export type LocalSessionUser = { id: string; name: string; email: string; role: string; department: string; doctorId?: string };
