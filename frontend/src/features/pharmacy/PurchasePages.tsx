@@ -50,7 +50,7 @@ export function PurchaseManagementPage({ tab: page }: { tab?: string } = {}) {
   const db = useDb(); const inv = useInv(); const ph = usePh(); const mounted = useMounted(); const router = useRouter(); const params = useSearchParams(); const pathname = usePathname();
   // Older links (/pharmacy/purchase?tab=prs) still open the right stage.
   const [tab, setTabState] = useState(() => page || params.get('tab') || 'reorder');
-  const setTab = (k: string) => { setTabState(k); if (PURCHASE_ROUTES[k]) router.push(PURCHASE_ROUTES[k]); }; const [q, setQ] = useState(''); const [st, setSt] = useState('');
+  const setTab = (k: string) => { setTabState(k); if (PURCHASE_ROUTES[k]) router.push(PURCHASE_ROUTES[k]); }; const [q, setQ] = useState(''); const [st, setSt] = useState(() => params.get('stage') || '');
   const [msg, setMsg] = useState<Msg>(() => { const c = params.get('created'); return c ? { t: `Purchase request ${c} submitted for procurement review.` } : null; });
   // The submitted-request message came in the address; drop it so a refresh does not show it again.
   useEffect(() => { if (params.get('created') && typeof window !== 'undefined') window.history.replaceState(null, '', pathname); }, []); // eslint-disable-line react-hooks/exhaustive-deps

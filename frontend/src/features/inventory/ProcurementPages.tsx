@@ -2,7 +2,7 @@
 
 import React, { useEffect, useMemo, useState } from 'react';
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
+import { useRouter, useSearchParams } from 'next/navigation';
 import { Award, CheckCircle2, Eye, FileEdit, Pencil, Plus, RotateCcw, Scale, Send, Trash2, Truck, XCircle } from 'lucide-react';
 import { useMounted } from '@/features/admin/ui';
 import { type InvDb, type Rec, addDays, byId, peekNo, today, useInv } from '@/data/inventory/store';
@@ -262,7 +262,7 @@ export function RFQPage() {
 
 // ================================================================ Vendor Quotations
 export function QuotationsPage() {
-  const d = useInv(); const mounted = useMounted(); const user = useInvUser(); const sp = useSearchParams();
+  const d = useInv(); const mounted = useMounted(); const user = useInvUser(); const sp = useSearchParams(); const router = useRouter();
   const [tab, setTab] = useState('form'); const [editId, setEditId] = useState(''); const [f, setF] = useState<QuoteForm | null>(null); const [rfqId, setRfqId] = useState(''); const [errors, setErrors] = useState<Record<string, string>>({});
   const [msg, setMsg] = useState<Msg>(null); const [q, setQ] = useState(''); const [hist, setHist] = useState<Rec | null>(null);
   useEffect(() => { const r = sp.get('rfq'); if (mounted && r) setRfqId(r); /* eslint-disable-next-line react-hooks/exhaustive-deps */ }, [mounted]);
@@ -277,7 +277,9 @@ export function QuotationsPage() {
   const save = () => {
     const e = validateQuote(d, f!, editId || undefined); setErrors(e);
     if (Object.keys(e).length) { setMsg({ t: err1(e), bad: true }); return; }
-    try { const x = saveQuote(f!, user, editId || undefined); setMsg({ t: `Quotation ${x.no} of ${venName(d, x.vendorId)} saved · total ${rs(x.total)}.${x.lateEntry ? ' Note: received after the RFQ deadline.' : ''}` }); setF(null); setEditId(''); } catch (x) { setMsg({ t: errText(x), bad: true }); }
+    try { const x = saveQuote(f!, user, editId || undefined); setMsg({ t: `Quotation ${x.no} of ${venName(d, x.vendorId)} saved · total ${rs(x.total)}.${x.lateEntry ? ' Note: received after the RFQ deadline.' : ''}` }); setF(null); setEditId('');
+      if (sp.get('from') === 'pharmacy') router.push('/pharmacy/purchase/requests?stage=RFQ%20Created'); // came from Pharmacy Purchase Requests: go back to its Quotations (RFQ) list
+    } catch (x) { setMsg({ t: errText(x), bad: true }); }
   };
   const t = f ? docTotals(f.lines, f.freight) : null;
   const rows = d.quotations.filter((x) => match(q, x.no, x.quoteRef, venName(d, x.vendorId), byId(d.rfqs, x.rfqId)?.no)).sort((a, b) => String(b.no).localeCompare(String(a.no)));

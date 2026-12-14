@@ -121,6 +121,13 @@ export function chargeSuggestions(db: Db, o: { patientId: string; type: 'OPD' | 
       const rate = num(doc?.consultationFee) || num(apt.fee) || (svc ? tariffPrice(db, svc.id, o.payerType) : 0);
       push({ serviceId: svc?.id || '', name: svc?.name || 'OPD Consultation', category: 'Consultation', qty: 1, rate, gstPct: 0, source: `Visit ${apt.date} ${apt.time}`, notes: `Dr. ${staffName(db, String(apt.doctorId))}`, ref: `apt:${apt.id}` });
     }
+    // Pharmacy bills of this patient that are still unpaid (dispensed in the pharmacy, not collected yet) are listed here too.
+    try {
+      const ph = getPh();
+      for (const b of ph.bills.filter((x: FRec) => x.patientId === o.patientId && x.status !== 'Posted to IPD Bill' && Number(x.balance) > 0.004 && (!x.admissionId))) {
+        push({ serviceId: '', name: `Pharmacy - ${b.no}`, category: 'Pharmacy', qty: 1, rate: money(b.balance), gstPct: 0, source: 'Pharmacy bill pending (GST included)', notes: `${b.lines?.length || 0} medicine(s)`, ref: `phb:${b.id}` });
+      }
+    } catch { /* pharmacy store unavailable: the line can be added by hand */ }
   }
 
   const since = o.type === 'IPD' ? String(db.admissions.find((a) => a.id === o.admissionId)?.admittedAt || '') : '';

@@ -12,10 +12,10 @@ export const nurseMenu: NavItem[] = [
     {
       icon: Stethoscope,
       label: "Clinical Management",
-      href: "/nurse/visit-dashboard",
+      href: "/nurse/patient-visits",
       tourId: "patients-nav",
       subItems: [
-        { label: "Visit Dashboard", href: "/nurse/visit-dashboard" },
+        { label: "Patient Visits", href: "/nurse/patient-visits" },
       ],
     },
     ipdNurseMenuItem,

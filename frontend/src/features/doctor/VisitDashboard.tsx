@@ -1,6 +1,7 @@
 "use client";
 
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
+import NurseCheckup from '@/features/consultation/NurseCheckup';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Eraser, Search } from 'lucide-react';
@@ -23,6 +24,8 @@ export default function VisitDashboard() {
   const db = useDb(); const router = useRouter(); const mounted = useMounted(); const user = useAuthStore((s) => s.user);
   const isNurse = isNurseUser(user); const mine = isNurse ? '' : myDoctorId(db, user);
   const [by, setBy] = useState('reg'); const [q, setQ] = useState(''); const [doctor, setDoctor] = useState(''); const [ptype, setPtype] = useState('Out Patient'); const [date, setDate] = useState(todayStr()); const [stage, setStage] = useState<Stage | ''>(''); const [err, setErr] = useState('');
+  const [nurseAppt, setNurseAppt] = useState(''); const [toast, setToast] = useState('');
+  useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(''), 6000); return () => clearTimeout(t); }, [toast]);
 
   const rows = useMemo(() => db.appointments.filter((a) => a.date === date && !['Cancelled', 'No-show'].includes(a.status) && (mine ? a.doctorId === mine : !doctor || a.doctorId === doctor)).map((a) => {
     const enc = encounterForAppointment(db, a.id); const p = patientOf(db, a.patientId);
@@ -41,7 +44,7 @@ export default function VisitDashboard() {
 
   const open = (r: (typeof rows)[number]) => {
     setErr('');
-    try { if (isNurse) { acknowledgeVisit(r.a.id, user?.name || 'Nurse'); router.push(`/nurse/visit/${r.a.id}`); return; }
+    try { if (isNurse) { acknowledgeVisit(r.a.id, user?.name || 'Nurse'); setNurseAppt(r.a.id); return; }
       const enc = r.enc || startConsultation(r.a.id); router.push(`/doctor/consultation/workspace/${enc.id}`); } catch (e) { setErr(e instanceof DbError ? e.message : 'The visit could not be opened.'); }
   };
   // Same check-in as reception: the booked patient joins the OPD queue as a New Patient.
@@ -52,6 +55,8 @@ export default function VisitDashboard() {
   return (
     <div className="evd" data-testid="visit-dashboard">
       <h1 className="evs-h1">Visit Dashboard</h1>
+      {toast && <div role="status" data-testid="nurse-toast" style={{ position: 'fixed', top: 16, right: 16, zIndex: 1000, background: '#16a34a', color: '#fff', padding: '10px 16px', borderRadius: 6, boxShadow: '0 4px 12px rgba(0,0,0,.2)', fontSize: 14 }}>{toast}</div>}
+      {nurseAppt && <NurseCheckup appointmentId={nurseAppt} nurseName={user?.name || 'Nurse'} onClose={() => setNurseAppt('')} onSaved={(m) => { setNurseAppt(''); setToast(m); }} />}
       <div className="evd-filter">
         <div className="evd-row">
           <select value={by} onChange={(e) => setBy(e.target.value)} data-testid="vd-by" style={{ width: 150 }}><option value="reg">Reg. No.</option><option value="name">Patient Name</option><option value="mobile">Mobile No.</option></select>

@@ -415,7 +415,7 @@ export function dispenseOrder(orderId: string, lines: DispLine[], user: PhUser, 
   const adm = admissionOf(db, o.patientId);
   const result = phCommit((d) => {
     const billLines = plans.map((p, i) => {
-      const price = Number(p.av.med!.unitPrice) || 0; const gst = Number(p.av.item!.gstRate) || 0; const amount = round2(p.l.qty * price); const taxable = round2(amount / (1 + gst / 100));
+      const price = Number(p.line.priceOverride) > 0 ? Number(p.line.priceOverride) : Number(p.av.med!.unitPrice) || 0; const gst = Number(p.av.item!.gstRate) || 0; const amount = round2(p.l.qty * price); const taxable = round2(amount / (1 + gst / 100));
       return { index: p.l.index, medicineId: p.av.med!.id, itemId: p.av.item!.id, medicine: p.line.medicine, schedule: p.av.meta.schedule || '', qty: p.l.qty, unitPrice: price, mrp: Number(p.av.meta.mrp) || price, gstPct: gst, amount, taxable, gst: round2(amount - taxable),
         batches: taken[i].map((a) => ({ batchId: a.batchId, batchNo: a.batchNo, expiryDate: a.expiryDate, qty: a.qty, rate: a.rate })), cd: isControlled(p.av.meta) ? cd[p.l.index] : null };
     });
@@ -519,7 +519,7 @@ export function prChain(inv: InvDb, pr: Rec, ph: PhDb = getPh()) {
   else if (pr.status === 'Pending Approval') next = { label: 'Procurement review', href: '/inventory/procurement/approval' };
   else if (pr.status === 'Approved') next = { label: 'Create RFQ', href: '/inventory/procurement/rfq' };
   // The link carries the record, so the real page opens with this request's RFQ / PO / receipt already selected.
-  else if (rfq && !po) next = rfq.status === 'Quotations Received' ? { label: 'Compare & select vendor', href: `/inventory/procurement/comparison?rfq=${rfq.id}` } : rfq.status === 'Draft' ? { label: 'Send RFQ', href: '/inventory/procurement/rfq' } : { label: 'Enter quotations', href: `/inventory/procurement/quotations?rfq=${rfq.id}` };
+  else if (rfq && !po) next = rfq.status === 'Quotations Received' ? { label: 'Compare & select vendor', href: `/inventory/procurement/comparison?rfq=${rfq.id}` } : rfq.status === 'Draft' ? { label: 'Send RFQ', href: '/inventory/procurement/rfq' } : { label: 'Enter quotations', href: `/inventory/procurement/quotations?rfq=${rfq.id}&from=pharmacy` };
   else if (po && po.status === 'Draft') next = { label: 'Approve PO', href: '/inventory/procurement/orders' };
   else if (po && po.status === 'Approved') next = { label: 'Send PO to vendor', href: '/inventory/procurement/orders' };
   else if (po && ['Sent to Vendor', 'Partially Received'].includes(po.status) && !grns.some((g) => ['Pending QC', 'Inspected'].includes(g.status))) next = { label: 'Receive goods', href: `/inventory/receiving/receipt?po=${po.id}` };
@@ -718,14 +718,14 @@ export { DbError };
  * the pharmacy" with who entered it.
  */
 export { FREQUENCIES as RX_FREQUENCIES, ROUTES as RX_ROUTES, FOOD as RX_FOOD };
-export type ManualRxLine = { medId: string; dosage: string; frequency: string; duration: string; route: string; food: string; quantity: string; notes: string };
+export type ManualRxLine = { medId: string; dosage: string; frequency: string; duration: string; route: string; food: string; quantity: string; notes: string; customName?: string };
 export type ManualRxForm = { patientId: string; doctorId: string; diagnosis: string; rxDate: string; notes: string; lines: ManualRxLine[] };
 export const emptyManualLine = (): ManualRxLine => ({ medId: '', dosage: '', frequency: '', duration: '', route: 'Oral', food: '', quantity: '', notes: '' });
 export const emptyManualRx = (): ManualRxForm => ({ patientId: '', doctorId: '', diagnosis: '', rxDate: today(), notes: '', lines: [emptyManualLine()] });
 /** Quantity worked out from dose, times a day and days (same rule as the doctor's prescription); '' when it cannot be worked out. */
 export const suggestRxQty = (l: Pick<ManualRxLine, 'dosage' | 'frequency' | 'duration'>) => { const q = calcQuantity({ dosage: l.dosage, frequency: l.frequency, duration: l.duration }); return q ? String(q) : ''; };
 
-const rxLineUsed = (l: ManualRxLine) => !!(l.medId || l.dosage || l.frequency || l.duration || l.quantity);
+const rxLineUsed = (l: ManualRxLine) => !!(l.medId || l.customName || l.dosage || l.frequency || l.duration || l.quantity);
 /** Field errors keyed by field ('patientId', 'doctorId', 'diagnosis', 'rxDate', 'lines', or 'line0.dosage' ...). Empty when the form is valid. */
 export function validateManualRx(db: Db, f: ManualRxForm): Record<string, string> {
   const e: Record<string, string> = {};
@@ -738,7 +738,8 @@ export function validateManualRx(db: Db, f: ManualRxForm): Record<string, string
   f.lines.forEach((l, i) => {
     if (!rxLineUsed(l)) return; // an untouched blank row is ignored
     const m = db.medicineStock.find((x) => x.id === l.medId);
-    if (!l.medId) e[`line${i}.medId`] = 'Select the medicine';
+    if (!l.medId && String(l.customName || '').trim()) { /* a medicine typed in by name (not in the Medicine Master) */ }
+    else if (!l.medId) e[`line${i}.medId`] = 'Select the medicine';
     else if (!m) e[`line${i}.medId`] = 'This medicine is not in the Medicine Master';
     else if (m.status === 'Inactive') e[`line${i}.medId`] = `${m.name} is inactive in the Medicine Master`;
     else if (seen.has(l.medId)) e[`line${i}.medId`] = `${m.name} is listed twice`;
@@ -763,7 +764,7 @@ export function createManualPrescription(f: ManualRxForm, user: PhUser) {
   const db = getDb();
   fail(validateManualRx(db, f));
   const doc = db.staff.find((s) => s.id === f.doctorId)!;
-  const items = f.lines.filter(rxLineUsed).map((l) => { const m = db.medicineStock.find((x) => x.id === l.medId)!; return { medicine: m.name, generic: m.generic || '', strength: m.strength || '', dosage: l.dosage.trim(), route: l.route || 'Oral', frequency: l.frequency, duration: String(l.duration), quantity: Number(l.quantity), food: l.food || '', notes: String(l.notes || '').trim(), refills: '0' }; });
+  const items = f.lines.filter(rxLineUsed).map((l) => { const m = db.medicineStock.find((x) => x.id === l.medId); return { medicine: m ? m.name : String(l.customName || '').trim(), generic: m?.generic || '', strength: m?.strength || '', dosage: l.dosage.trim(), route: l.route || 'Oral', frequency: l.frequency, duration: String(l.duration), quantity: Number(l.quantity), food: l.food || '', notes: String(l.notes || '').trim(), refills: '0' }; });
   let rx: Row | undefined; let order: Row | undefined;
   phCommit((d) => {
     transaction((tx) => {

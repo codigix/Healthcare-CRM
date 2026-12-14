@@ -69,7 +69,11 @@ export default function Sidebar() {
   // bar can never disagree. A clicked link that is still loading is marked
   // with a spinner (pendingPath) instead of being highlighted early.
   const [search, setSearch] = useState("");
-  const currentPath = search ? `${pathname}?${search}` : pathname;
+  // The pharmacy purchase steps (quotations, PO, receipts) are done on Inventory pages; for a pharmacy menu they light up the matching pharmacy item.
+  const phAlias = menu.some((m) => m.subItems?.some((s) => s.href === "/pharmacy/purchase/requests"))
+    ? ([["/inventory/procurement/quotations", "/pharmacy/purchase/requests"], ["/inventory/procurement/rfq", "/pharmacy/purchase/requests"], ["/inventory/procurement/comparison", "/pharmacy/purchase/requests"], ["/inventory/procurement/orders", "/pharmacy/purchase/orders"], ["/inventory/receiving", "/pharmacy/purchase/receipts"]] as const).find(([p]) => pathname.startsWith(p))?.[1]
+    : undefined;
+  const currentPath = phAlias ? phAlias : search ? `${pathname}?${search}` : pathname;
   const q = query.trim().toLowerCase();
   const pendingFor = (item: NavItem): string | null =>
     pendingPath && (item.href === pendingPath || item.subItems?.some((s) => s.href === pendingPath || s.subItems?.some((c) => c.href === pendingPath)))
