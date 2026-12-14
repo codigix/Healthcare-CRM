@@ -6,7 +6,7 @@ import { useDb, update, DbError, type Row } from '@/data/db';
 import { bookAppointment, cancelAppointment, fullName, staffName, tokenLabel } from '@/data/receptionActions';
 import { computeSlots, leaveOn, sessionsOn, todayStr, weekdayOf, type Slot } from '@/data/slots';
 import { VISIT_TYPES } from '@/data/lists';
-import { doctorOptions } from '@/features/reception/parts';
+import { doctorOptions, SearchSelect } from '@/features/reception/parts';
 import PatientPicker from '@/features/reception/PatientPicker';
 import { toast } from '@/lib/toast';
 
@@ -29,7 +29,7 @@ export default function OutPatientVisitDialog({ patient: given, onSearch, onClos
   const mine = useMemo(() => db.appointments.filter((a) => patient && a.patientId === patient.id).sort((x, y) => String(y.bookedAt || y.date).localeCompare(String(x.bookedAt || x.date))), [db.appointments, patient]);
   const todays = mine.filter((a) => a.date >= today && a.status !== 'Cancelled');
   const previous = mine.filter((a) => a.date < today || a.status === 'Cancelled');
-  const depts = db.departments.filter((d) => doctorOptions(db, d.id).length);
+  const depts = db.departments.filter((d) => String(d.status || 'Active') === 'Active'); // every active department, also a new one that has no doctor yet
   const doctors = doctorOptions(db, dept || undefined);
   const visitNo = (a: Row) => a.visitNo || String(a.id).slice(-4).toUpperCase();
   const deptOf = (a: Row) => String(db.departments.find((d) => d.id === a.departmentId)?.name || '').toUpperCase();
@@ -84,8 +84,8 @@ export default function OutPatientVisitDialog({ patient: given, onSearch, onClos
             <tbody><tr>
               <td><select value={type === 'Walk-in' || type === 'Emergency' ? type : 'New'} onChange={(e) => setType(e.target.value)} data-testid="opv-type">{[['Walk-in', 'Walk-in'], ['New', 'Appointment'], ['Emergency', 'Emergency']].map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></td>
               <td><input value={desc} onChange={(e) => setDesc(e.target.value)} data-testid="opv-desc" /></td>
-              <td><select value={dept} onChange={(e) => pickDept(e.target.value)} data-testid="opv-dept"><option value="">Select</option>{depts.map((d) => <option key={d.id} value={d.id}>{String(d.name).toUpperCase()}</option>)}</select></td>
-              <td><select value={doctor} onChange={(e) => pickDoctor(e.target.value)} data-testid="opv-doctor"><option value="">Select</option>{doctors.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select>{doctor && <div style={{ fontSize: 10.5, color: '#0d59a0', marginTop: 2 }} data-testid="opv-fee">Consultation fee: {Number(db.staff.find((s) => s.id === doctor)?.consultationFee) ? `Rs. ${Number(db.staff.find((s) => s.id === doctor)?.consultationFee).toLocaleString('en-IN')}` : 'not set'}</div>}</td>
+              <td><SearchSelect className="w-full" value={dept} onChange={pickDept} placeholder="Select" testId="opv-dept" options={depts.map((d) => ({ value: d.id, label: String(d.name).toUpperCase() }))} /></td>
+              <td><SearchSelect className="w-full" value={doctor} onChange={pickDoctor} placeholder="Select" testId="opv-doctor" options={doctors.map((d) => ({ value: d.id, label: String(d.name) }))} />{doctor && <div style={{ fontSize: 10.5, color: '#0d59a0', marginTop: 2 }} data-testid="opv-fee">Consultation fee: {Number(db.staff.find((s) => s.id === doctor)?.consultationFee) ? `Rs. ${Number(db.staff.find((s) => s.id === doctor)?.consultationFee).toLocaleString('en-IN')}` : 'not set'}</div>}</td>
               <td><input type="date" min={today} value={date} onChange={(e) => setDate(e.target.value)} data-testid="opv-date" /></td>
               <td><input type="time" value={time} onChange={(e) => setTime(e.target.value)} data-testid="opv-time" />
                 <div style={{ fontSize: 10.5, color: slotInfo.blocked ? '#c62828' : '#0d59a0', marginTop: 2 }} data-testid="opv-time-hint">{slotInfo.blocked ? slotInfo.blocked : date > today || (date === today && time > nowHM()) ? 'Appointment at this time' : 'Walk-in now (token)'}</div></td>
