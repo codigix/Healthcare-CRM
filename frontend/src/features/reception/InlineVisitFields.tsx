@@ -3,7 +3,7 @@
 import React from 'react';
 import { useDb } from '@/data/db';
 import { leaveOn, todayStr } from '@/data/slots';
-import { doctorOptions } from '@/features/reception/parts';
+import { doctorOptions, SearchSelect } from '@/features/reception/parts';
 
 export interface VisitDraft { type: string; desc: string; dept: string; doctor: string; date: string; time: string }
 const nowHm = () => { const d = new Date(); return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`; };
@@ -23,8 +23,10 @@ export default function InlineVisitFields({ value, onChange }: { value: VisitDra
         <tbody><tr>
           <td><select value={value.type} onChange={(e) => set({ type: e.target.value })} data-testid="iv-type">{[['Walk-in', 'Walk-in'], ['New', 'Appointment'], ['Emergency', 'Emergency']].map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></td>
           <td><input value={value.desc} onChange={(e) => set({ desc: e.target.value })} data-testid="iv-desc" /></td>
-          <td><select value={value.dept} onChange={(e) => set({ dept: e.target.value, doctor: value.doctor && !doctorOptions(db, e.target.value || undefined).some((d) => d.id === value.doctor) ? '' : value.doctor })} data-testid="iv-dept"><option value="">Select</option>{depts.map((d) => <option key={d.id} value={d.id}>{String(d.name).toUpperCase()}</option>)}</select></td>
-          <td><select value={value.doctor} onChange={(e) => { const d = db.staff.find((s) => s.id === e.target.value); set({ doctor: e.target.value, dept: d?.departmentId || value.dept }); }} data-testid="iv-doctor"><option value="">Select</option>{doctors.map((d) => <option key={d.id} value={d.id}>{d.name}</option>)}</select></td>
+          <td><SearchSelect className="w-full" value={value.dept} placeholder="Select" testId="iv-dept" options={depts.map((d) => ({ value: d.id, label: String(d.name).toUpperCase() }))}
+            onChange={(v) => set({ dept: v, doctor: value.doctor && !doctorOptions(db, v || undefined).some((d) => d.id === value.doctor) ? '' : value.doctor })} /></td>
+          <td><SearchSelect className="w-full" value={value.doctor} placeholder="Select" testId="iv-doctor" options={doctors.map((d) => ({ value: d.id, label: String(d.name) }))}
+            onChange={(v) => { const d = db.staff.find((s) => s.id === v); set({ doctor: v, dept: d?.departmentId || value.dept }); }} /></td>
           <td><input type="date" min={today} value={value.date} onChange={(e) => set({ date: e.target.value })} data-testid="iv-date" /></td>
           <td><input type="time" value={value.time} onChange={(e) => set({ time: e.target.value })} data-testid="iv-time" />
             <div style={{ fontSize: 10.5, color: leave ? '#c62828' : '#0d59a0', marginTop: 2 }}>{leave ? `Doctor on leave${leave.reason ? ` (${leave.reason})` : ''}` : value.date === today ? 'Today: walk-in token at this time' : 'Appointment at this time'}</div></td>

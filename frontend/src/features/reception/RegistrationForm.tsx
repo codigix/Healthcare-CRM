@@ -5,6 +5,7 @@ import InlineVisitFields, { blankVisit, type VisitDraft } from '@/features/recep
 import { Camera, CheckCheck, ChevronDown, MoreVertical, Pencil, Printer, RefreshCw, Save, Search, UserRound, X } from 'lucide-react';
 import { useRouter } from 'next/navigation';
 import PdfViewerDialog from './PdfViewerDialog';
+import { SearchSelect } from './parts';
 import OutPatientVisitDialog from './OutPatientVisitDialog';
 import { buildOpdCardPdf, buildPatientInfoPdf } from '@/data/patientPdf';
 import { useDb } from '@/data/db';
@@ -45,9 +46,9 @@ export function ageParts(dob?: string): { y: number; m: number; d: number } | nu
 type Errs = Record<string, string>;
 export function validatePatient(v: Record<string, any>): Errs {
   const e: Errs = {}; const s = (k: string) => String(v[k] ?? '').trim(); const dg = (k: string) => s(k).replace(/\D/g, '');
-  if (!s('firstName')) e.firstName = 'First name is required'; else if (!/^[A-Za-z .'-]+$/.test(s('firstName'))) e.firstName = 'Use letters only';
+  if (!s('firstName')) e.firstName = 'Full name is required'; else if (!/^[A-Za-z .'-]+$/.test(s('firstName'))) e.firstName = 'Use letters only';
   if (s('middleName') && !/^[A-Za-z .'-]+$/.test(s('middleName'))) e.middleName = 'Use letters only';
-  if (!s('lastName')) e.lastName = 'Last name is required'; else if (!/^[A-Za-z .'-]+$/.test(s('lastName'))) e.lastName = 'Use letters only';
+  if (!s('lastName')) e.lastName = 'Enter first and last name'; else if (!/^[A-Za-z .'-]+$/.test(s('lastName'))) e.lastName = 'Use letters only';
   if (!s('gender')) e.gender = 'Gender is required';
   if (!s('dob')) e.dob = 'Date of birth is required'; else if (s('dob') > todayStr()) e.dob = 'Date of birth cannot be in the future'; else if (s('dob') < '1900-01-01') e.dob = 'Enter a valid date of birth';
   const mob = (k: string, req: boolean, label: string) => { if (!s(k)) { if (req) e[k] = `${label} is required`; } else if (dg(k).length !== 10) e[k] = 'Enter 10 digits'; };
@@ -65,9 +66,9 @@ export function validatePatient(v: Record<string, any>): Errs {
 }
 
 /** A label on the left, the control on the right (the layout of the classic registration screen). */
-function F({ label, req, err, children, full }: { label: string; req?: boolean; err?: string; children: React.ReactNode; full?: boolean }) {
+function F({ label, req, err, children, full, wide }: { label: string; req?: boolean; err?: string; children: React.ReactNode; full?: boolean; wide?: boolean }) {
   return (
-    <div className={`ecl-f ${req ? 'ecl-req' : ''} ${full ? 'xl:col-span-3 md:col-span-2' : ''}`}>
+    <div className={`ecl-f ${req ? 'ecl-req' : ''} ${full ? 'xl:col-span-3 md:col-span-2' : wide ? 'md:col-span-2' : ''}`}>
       <label className="ecl-l">{label}</label>
       <div className="ecl-c">{children}{err && <span className="ecl-err" data-field-error>{err}</span>}</div>
     </div>
@@ -94,6 +95,22 @@ export default function RegistrationForm({ initial, submitLabel, onSubmit, onVal
   // next of kin follows the patient's address while "same address" is ticked
   useEffect(() => { if (v.kinSame === 'Yes') setV((x) => ({ ...x, kinAddress: x.address, kinSuburb: x.suburb, kinCity: x.city, kinCountry: x.country, kinCode: x.pincode })); }, [v.kinSame, v.address, v.suburb, v.city, v.country, v.pincode]);
 
+  // One "Full Name" box: the first word is the first name, the rest is the last name.
+  const joinName = (x: Record<string, any>) => [x.firstName, x.lastName].filter(Boolean).join(' ');
+  const [fullText, setFullText] = useState(joinName(start));
+  const setFull = (t: string) => {
+    setFullText(t);
+    const w = t.trim().split(/\s+/).filter(Boolean);
+    setV((x) => ({ ...x, firstName: w[0] || '', lastName: w.slice(1).join(' ') }));
+    setErrs((x) => { const n = { ...x }; delete n.firstName; delete n.lastName; return n; });
+  };
+  useEffect(() => { const w = fullText.trim().split(/\s+/).filter(Boolean); if ((w[0] || '') !== v.firstName || w.slice(1).join(' ') !== v.lastName) setFullText(joinName(v)); }, [v.firstName, v.lastName]); // eslint-disable-line react-hooks/exhaustive-deps
+  const [pickOpen, setPickOpen] = useState(false);
+  const matches = useMemo(() => {
+    const q = fullText.trim().toLowerCase(); const list = db.patients as any[];
+    const label = (p: any) => [p.title, p.firstName, p.middleName, p.lastName].filter(Boolean).join(' ').toLowerCase();
+    return (q ? list.filter((p) => label(p).includes(q) || String(p.uhid || '').toLowerCase().includes(q) || String(p.phone || '').includes(q)) : list).slice(0, 50);
+  }, [db.patients, fullText]);
   const clear = (k: string) => { if (errs[k]) setErrs((x) => { const n = { ...x }; delete n[k]; return n; }); };
   const set = (k: string) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => { const val = e.target.value; setV((x) => ({ ...x, [k]: val })); clear(k); };
   const flag = (k: string) => (e: React.ChangeEvent<HTMLInputElement>) => { const on = e.target.checked ? 'Yes' : 'No'; setV((x) => ({ ...x, [k]: on, ...(k === 'newBorn' && on === 'Yes' ? { title: 'Baby', dob: x.dob || todayStr() } : {}) })); };
@@ -172,17 +189,22 @@ export default function RegistrationForm({ initial, submitLabel, onSubmit, onVal
 
         <h2 className="ecl-sec">Patient Details</h2>
         <div className="ecl-grid">
-          <F label="First Name" req err={errs.firstName}><select value={v.title ?? ''} onChange={set('title')} className="ecl-fixed" style={{ flex: '0 0 76px' }} aria-label="Title"><option value="">Title</option>{TITLES.map((t) => <option key={t}>{t}</option>)}</select><input value={v.firstName} onChange={set('firstName')} placeholder="Patient Name" data-testid="f-first" /></F>
-          <F label="Last Name" req err={errs.lastName}>{text('lastName', 'Last Name', 'text', { 'data-testid': 'f-last' })}</F>
-          <F label="Gender" req err={errs.gender}>{sel('gender', GENDERS)}</F>
-
+          <F label="Full Name" wide req err={errs.firstName || errs.lastName}><select value={v.title ?? ''} onChange={set('title')} className="ecl-fixed" style={{ flex: '0 0 76px' }} aria-label="Title"><option value="">Title</option>{TITLES.map((t) => <option key={t}>{t}</option>)}</select><div style={{ position: 'relative', flex: 1, minWidth: 0 }}>
+            <input value={fullText} onChange={(e) => { setFull(e.target.value); setPickOpen(true); }} onFocus={() => isNew && setPickOpen(true)} onBlur={() => setTimeout(() => setPickOpen(false), 150)} placeholder="Enter full name" autoComplete="off" data-testid="f-full" style={{ width: '100%' }} />
+            {isNew && pickOpen && matches.length > 0 && <div role="listbox" data-testid="f-full-list" style={{ position: 'absolute', left: 0, right: 0, top: '100%', zIndex: 60, background: '#fff', border: '1px solid #9db7d5', maxHeight: 220, overflowY: 'auto', boxShadow: '0 4px 12px rgba(0,0,0,.18)' }}>
+              {matches.map((p: any) => <button type="button" key={p.id} role="option" onMouseDown={(e) => { e.preventDefault(); setFull([p.firstName, p.middleName, p.lastName].filter(Boolean).join(' ')); if (p.title) setV((x) => ({ ...x, title: p.title })); setPickOpen(false); }} style={{ display: 'block', width: '100%', textAlign: 'left', padding: '5px 8px', fontSize: 12.5, borderTop: '1px solid #eef2f7' }}>
+                <b>{[p.title, p.firstName, p.middleName, p.lastName].filter(Boolean).join(' ')}</b> <span style={{ color: '#6b7480' }}>· {p.uhid} · {p.phone}</span></button>)}
+            </div>}
+          </div></F>
+          <F label="Gender" req err={errs.gender}><SearchSelect className="w-full" value={String(v.gender ?? '')} onChange={(g) => { setV((x) => ({ ...x, gender: g })); clear('gender'); }} options={GENDERS.map((g) => ({ value: g, label: g }))} placeholder="Select" testId="f-gender" /></F>
           <F label="DOB" req err={errs.dob}>{text('dob', 'dd/MM/yyyy', 'date', { max: todayStr(), 'data-testid': 'f-dob' })}</F>
           <F label="Age"><input readOnly placeholder="Years" value={age ? age.y : ''} data-testid="age" /></F>
           <F label="Telephone" req err={errs.phone}>{text('phone', 'Telephone', 'tel', { maxLength: 10, 'data-testid': 'f-phone' })}</F>
 
+          <F label="Emergency No." err={errs.emergencyPhone}>{text('emergencyPhone', 'Emergency contact number', 'tel', { maxLength: 10 })}</F>
+
           <F label="Address">{text('address', 'Address')}</F>
           <F label="City">{text('city', 'City')}</F>
-          <F label="Emergency No." err={errs.emergencyPhone}>{text('emergencyPhone', 'Emergency contact number', 'tel', { maxLength: 10 })}</F>
         </div>
 
         {isNew && addVisit && <InlineVisitFields value={visit} onChange={setVisit} />}
