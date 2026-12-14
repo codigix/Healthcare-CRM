@@ -36,7 +36,8 @@ export default function QuickCheckup({ enc, patient, readOnly, notify, doctorNam
   const [mode, setMode] = useState<'none' | 'upload' | 'type'>(readOnly ? (rx ? 'type' : enc.uploadedRx ? 'upload' : 'none') : 'none'); // new checkups open on No Prescription; a finished visit shows what was saved
   const [file, setFile] = useState<{ name: string; data: string; size: number; type: string } | null>(null);
   const [fu, setFu] = useState<string>(String(enc.followUpDate || rx?.followUpDate || ''));
-  const nTests = ((db as any).diagnosticOrders || []).filter((o: any) => o.appointmentId === enc.appointmentId).length;
+  const orderedTests = ((db as any).diagnosticOrders || []).filter((o: any) => o.appointmentId === enc.appointmentId && o.status !== 'Cancelled');
+  const nTests = orderedTests.length;
   const saveDx = () => { if (!(enc.diagnoses || []).length || notes.trim() !== initial) saveDiagnosis(enc.id, notes.trim() ? [{ ...blankDx(), name: notes.trim().slice(0, 300), status: 'Final' }] : []); };
   const pickMode = (m: 'none' | 'upload' | 'type') => { setMode(m); if (m === 'type') { try { saveDx(); } catch (e) { notify(errText(e), true); } } };
   const onFile = (f?: File) => {
@@ -79,7 +80,13 @@ export default function QuickCheckup({ enc, patient, readOnly, notify, doctorNam
           {mode === 'upload' && !readOnly && <div style={{ marginTop: 8 }}><input type="file" accept="image/*,application/pdf" onChange={(e) => onFile(e.target.files?.[0])} disabled={readOnly} data-testid="qc-file" /></div>}
           {mode === 'type' && <div style={{ marginTop: 8 }}><RxPanel {...p} onOrder={() => setOrder(true)} /></div>}
         </Line>
-        <Line label="Tests"><label className="flex items-center gap-1.5 text-sm" style={{ paddingTop: 6 }}><input type="checkbox" checked={nTests > 0} onChange={(e) => { if (e.target.checked) setOrder(true); }} disabled={readOnly} data-testid="qc-tests" />Order lab / radiology test{nTests > 0 && <span className="text-xs" style={{ color: '#1f8ee3', marginLeft: 6 }}>({nTests} ordered)</span>}</label></Line>
+        <Line label="Tests">
+          <div className="flex flex-wrap items-center gap-2" style={{ paddingTop: 4 }}>
+            <label className="flex items-center gap-1.5 text-sm"><input type="checkbox" checked={nTests > 0} onChange={() => { if (!readOnly) setOrder(true); }} disabled={readOnly} data-testid="qc-tests" />Order lab / radiology test{nTests > 0 && <span className="text-xs" style={{ color: '#1f8ee3', marginLeft: 6 }}>({nTests} ordered)</span>}</label>
+            {!readOnly && nTests > 0 && <button type="button" onClick={() => setOrder(true)} style={{ ...OUTLINE, minWidth: 0, height: 28, padding: '0 12px', fontSize: 12 }} data-testid="qc-add-test">+ Add another test</button>}
+          </div>
+          {nTests > 0 && <ul style={{ margin: '6px 0 0', paddingLeft: 18, fontSize: 12.5, color: '#334155' }} data-testid="qc-test-list">{orderedTests.map((o: any) => <li key={o.id}>{o.testName} <span style={{ color: '#6b7480' }}>· {o.category}{o.status ? ` · ${o.status}` : ''}</span></li>)}</ul>}
+        </Line>
       </Block>
 
       <Block title="3. Follow-up & Certificate">

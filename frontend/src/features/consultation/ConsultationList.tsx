@@ -5,9 +5,10 @@ import Link from 'next/link';
 import { Search } from 'lucide-react';
 import { useAuthStore } from '@/lib/store';
 import { useDb } from '@/data/db';
-import { useRouter } from 'next/navigation';
+import { Dialog } from '@/features/ipd/parts';
+import QuickCheckup from './QuickCheckup';
 import { ageOf, dateTimeOf, fullName, isWalkIn, patientOf, tokenLabel } from '@/data/receptionActions';
-import { isActive, startConsultation } from '@/data/consultation';
+import { encounterOf, isActive, reserveEncounterNo, startConsultation } from '@/data/consultation';
 import { todayStr } from '@/data/slots';
 import { useMounted } from '@/features/admin/ui';
 import { myDoctorId } from '@/features/doctor/DoctorAppointments';
@@ -49,9 +50,18 @@ export default function ConsultationList() {
   const mounted = useMounted();
   const user = useAuthStore((s) => s.user);
   const [q, setQ] = useState('');
-  const router = useRouter(); const [wErr, setWErr] = useState('');
+  const [wErr, setWErr] = useState('');
+  const [qcEnc, setQcEnc] = useState(''); const [qcMsg, setQcMsg] = useState<{ bad: boolean; t: string } | null>(null); const [okMsg, setOkMsg] = useState('');
   const [view, setView] = useState<'all' | 'progress' | 'done'>('all');
   const [date, setDate] = useState('');
+
+  // each waiting walk-in gets its Encounter No. as soon as it is listed (the same number is used when the checkup starts)
+  React.useEffect(() => {
+    if (!mounted) return;
+    const day = todayStr();
+    db.appointments.filter((a) => a.date === day && isWalkIn(a) && a.status === 'Checked-in' && !a.plannedEncNo && !db.encounters.some((e) => e.appointmentId === a.id))
+      .forEach((a) => { try { reserveEncounterNo(a.id); } catch { /* listed without a number */ } });
+  }, [mounted, db.appointments, db.encounters]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!mounted) return <div className="evs"><p className="evs-hint">Loading...</p></div>;
 
@@ -74,7 +84,9 @@ export default function ConsultationList() {
 
   const walkIns = db.appointments.filter((a) => a.date === t && isWalkIn(a) && (!mine || a.doctorId === mine) && a.status === 'Checked-in' && !db.encounters.some((e) => e.appointmentId === a.id))
     .sort((a, b) => String(a.tokenNo).localeCompare(String(b.tokenNo), undefined, { numeric: true }));
-  const startWalkIn = (id: string) => { setWErr(''); try { const enc = startConsultation(id); router.push(`/doctor/consultation/workspace/${enc.id}?step=exam`); } catch (e) { setWErr(e instanceof Error ? e.message : 'Could not start the checkup'); } };
+  // waiting walk-ins sit in the same list as the consultations (All / In progress), so a newly sent visit is always visible
+  const showWaiting = view === 'done' ? [] : walkIns.filter((a) => (!date || a.date === date) && (!q.trim() || `${fullName(patientOf(db, a.patientId))} ${patientOf(db, a.patientId)?.uhid} ${a.reason || ''}`.toLowerCase().includes(q.trim().toLowerCase())));
+  const startWalkIn =(id: string) => { setWErr(''); try { const enc = startConsultation(id); setQcMsg(null); setQcEnc(String(enc.id)); } catch (e) { setWErr(e instanceof Error ? e.message : 'Could not start the checkup'); } };
   const inProgress = all.filter(isActive).length;
   const completedToday = all.filter((e) => !isActive(e) && String(e.completedAt).slice(0, 10) === t).length;
   const rxDrafts = all.filter((e) => e.rxStatus === 'Draft').length;
@@ -96,8 +108,8 @@ export default function ConsultationList() {
       {/* Tabs */}
       <div className="evs-tabs" style={{ gridTemplateColumns: 'repeat(3, minmax(0,1fr))' }} role="tablist">
         {([
-          ['all', `All (${all.length})`],
-          ['progress', `In progress (${inProgress})`],
+          ['all', `All (${all.length + walkIns.length})`],
+          ['progress', `In progress (${inProgress + walkIns.length})`],
           ['done', `Completed (${all.filter((e) => !isActive(e)).length})`],
         ] as const).map(([k, l]) => (
           <button key={k} role="tab" type="button" aria-selected={view === k}
@@ -123,20 +135,8 @@ export default function ConsultationList() {
         <span style={{ marginLeft: 'auto', fontSize: 11, color: '#6b7480' }}>{list.length} consultation{list.length === 1 ? '' : 's'}</span>
       </div>
 
-      {/* Walk-in patients who are waiting and have no consultation yet */}
-      {walkIns.length > 0 && (
-        <div className="evs-panel" style={{ padding: '10px 14px 12px', marginBottom: 8 }} data-testid="walkin-waiting">
-          <p style={{ fontWeight: 700, fontSize: 13, marginBottom: 6 }}>Walk-in patients waiting ({walkIns.length})</p>
-          {wErr && <p className="evs-note bad" role="alert">{wErr}</p>}
-          <table className="evs-table"><thead><tr>{['Token', 'Time', 'Patient', 'Reason', 'Status', ''].map((h, i) => <th key={i}>{h}</th>)}</tr></thead>
-            <tbody>{walkIns.map((a) => { const p = patientOf(db, a.patientId); return (
-              <tr key={a.id}>
-                <td><b>{tokenLabel(a.tokenNo)}</b></td><td>{a.time}</td>
-                <td>{fullName(p)}<div className="evs-sub">{p?.uhid}</div></td><td>{a.reason || '-'}</td><td>{a.status}</td>
-                <td style={{ textAlign: 'right' }}><button type="button" className="inv-top" style={{ fontSize: 11, padding: '3px 14px' }} onClick={() => startWalkIn(a.id)} data-testid={`walkin-start-${a.id}`}>Quick Checkup</button></td>
-              </tr>); })}</tbody></table>
-        </div>
-      )}
+      {okMsg && <div className="fixed top-20 right-6 z-[1000] max-w-md px-4 py-3 rounded-lg text-sm border shadow-xl bg-emerald-50 border-emerald-300 text-emerald-800" role="status" data-testid="qc-toast">✓ {okMsg} <button onClick={() => setOkMsg('')} className="ml-2 underline text-xs">Dismiss</button></div>}
+      {qcEnc && (() => { const e = encounterOf(db, qcEnc); const pt = e ? patientOf(db, e.patientId) : null; if (!e || !pt) return null; return <Dialog title="Quick Checkup" onClose={() => { setQcEnc(''); setQcMsg(null); }} testid="quick-dialog" width={880} center>{qcMsg && <p className={`evs-note ${qcMsg.bad ? 'bad' : 'ok'}`} role={qcMsg.bad ? 'alert' : 'status'}>{qcMsg.t}</p>}<QuickCheckup embedded enc={e} patient={pt} readOnly={!isActive(e)} notify={(m, bad) => setQcMsg({ bad: !!bad, t: m })} doctorName={String(user?.name || 'Doctor')} onDone={() => { setQcEnc(''); setQcMsg(null); setOkMsg('Checkup saved and sent to reception.'); setTimeout(() => setOkMsg(''), 6000); }} /></Dialog>; })()}
 
       {/* Table */}
       <div className="evs-panel" style={{ padding: '10px 14px 18px' }}>
@@ -147,6 +147,23 @@ export default function ConsultationList() {
             </tr>
           </thead>
           <tbody>
+            {wErr && <tr><td colSpan={8}><p className="evs-note bad" role="alert" style={{ margin: 0 }}>{wErr}</p></td></tr>}
+            {showWaiting.map((a) => { const p = patientOf(db, a.patientId); return (
+              <tr key={`w-${a.id}`} data-walkin={a.id}>
+                <td style={{ whiteSpace: 'nowrap' }}><b>{a.plannedEncNo || '…'}</b><div className="evs-sub">{tokenLabel(a.tokenNo)} · Walk-in</div></td>
+                <td style={{ whiteSpace: 'nowrap', fontSize: 11 }}>{a.date} {a.time}</td>
+                <td style={{ minWidth: 170 }}>
+                  <Link href={`/front-office/profile/${a.patientId}`} style={{ color: '#1b5fa8', textDecoration: 'underline' }}>{fullName(p)}</Link>
+                  <div className="evs-sub">{p?.uhid} · {p ? `${ageOf(p.dob)} / ${p.gender}` : ''}</div>
+                </td>
+                <td><span className="evs-sub">{a.reason || 'Not recorded'}</span></td>
+                <td><b style={{ color: '#d98a3a', fontSize: 11 }}>Waiting</b></td>
+                <td><span className="evs-sub">None</span></td>
+                <td><b style={{ fontSize: 11 }}>Not sent</b></td>
+                <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                  <button type="button" className="inv-top" style={{ fontSize: 11, padding: '3px 14px' }} onClick={() => startWalkIn(a.id)} data-testid={`walkin-start-${a.id}`}>Quick Checkup</button>
+                </td>
+              </tr>); })}
             {list.map(({ e, p, a, rx }) => (
               <tr key={e.id} data-enc={e.id}>
                 <td style={{ whiteSpace: 'nowrap' }}>
@@ -177,8 +194,9 @@ export default function ConsultationList() {
                   </b>
                 </td>
                 <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
-                  <Link
-                    href={`/doctor/consultation/workspace/${e.id}?step=${isActive(e) ? NEXT[e.status] || 'exam' : 'complete'}`}
+                  <button
+                    type="button"
+                    onClick={() => { setQcMsg(null); setQcEnc(e.id); }}
                     className="inv-top"
                     style={{
                       display: 'inline-flex', alignItems: 'center', fontSize: 11,
@@ -188,7 +206,7 @@ export default function ConsultationList() {
                     data-testid={`open-${e.encounterNo}`}
                   >
                     {isActive(e) ? 'Quick Checkup' : 'View'}
-                  </Link>
+                  </button>
                 </td>
               </tr>
             ))}

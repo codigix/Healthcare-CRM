@@ -49,6 +49,19 @@ function nextNo(prefix: string, rows: Row[], field: string, pad = 4): string {
   return `${prefix}-${y}-${String(max + 1).padStart(pad, '0')}`;
 }
 
+/** A waiting walk-in gets its Encounter No. as soon as it is listed; startConsultation then uses the same number. */
+export function reserveEncounterNo(appointmentId: string): string {
+  const db = getDb(); const a = db.appointments.find((x) => x.id === appointmentId);
+  if (!a) return '';
+  if (a.plannedEncNo) return String(a.plannedEncNo);
+  const y = year(); let max = 0;
+  const seen = (v: any) => { const m = String(v ?? '').match(new RegExp(`^ENC-${y}-(\\d+)$`)); if (m) max = Math.max(max, Number(m[1])); };
+  db.encounters.forEach((e) => seen(e.encounterNo)); db.appointments.forEach((x) => seen(x.plannedEncNo));
+  const no = `ENC-${y}-${String(max + 1).padStart(4, '0')}`;
+  update('appointments', a.id, { plannedEncNo: no });
+  return no;
+}
+
 // ---------------------------------------------------------------- step 1: start the consultation
 /** Opens the consultation for a checked-in patient. Safe to call twice: the same encounter comes back. */
 export function startConsultation(appointmentId: string): Row {
@@ -61,7 +74,7 @@ export function startConsultation(appointmentId: string): Row {
   transaction((tx) => {
     if (a.status === 'Checked-in') callPatient(a.id); // enforces one patient at a time per doctor
     out = tx.create('encounters', {
-      encounterNo: nextNo('ENC', getDb().encounters, 'encounterNo'), patientId: a.patientId, doctorId: a.doctorId, appointmentId: a.id, departmentId: a.departmentId,
+      encounterNo: (a.plannedEncNo && !getDb().encounters.some((x) => x.encounterNo === a.plannedEncNo) ? String(a.plannedEncNo) : nextNo('ENC', [...getDb().encounters, ...getDb().appointments.map((x) => ({ encounterNo: x.plannedEncNo }))] as Row[], 'encounterNo')), patientId: a.patientId, doctorId: a.doctorId, appointmentId: a.id, departmentId: a.departmentId,
       status: 'IN_CONSULTATION', rxStatus: 'None', pharmacyStatus: 'None', startedAt: nowIso(), waitingSince: a.checkedInAt || '',
       chiefComplaint: a.reason || '', generalExam: '', systemicExam: '', physicalFindings: '', observations: '', clinicalNotes: '', examinationSavedAt: '',
       diagnoses: [], diagnosisSavedAt: '', completedAt: '', followUpDate: '', summaryNotes: '',
