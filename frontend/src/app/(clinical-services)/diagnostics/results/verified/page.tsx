@@ -1,5 +1,5 @@
-import { VerifiedResultsPage } from '@/features/diagnostics/ResultPages';
+"use client";
 
-export default function Page() {
-  return <VerifiedResultsPage />;
-}
+import RedirectTo from '@/features/diagnostics/RedirectTo';
+
+export default function Page() { return <RedirectTo to="/diagnostics/lab-requests" />; }

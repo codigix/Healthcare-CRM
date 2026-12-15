@@ -1,5 +1,5 @@
-import ModalityPage from '@/features/diagnostics/ModalityPages';
+"use client";
 
-export default function Page() {
-  return <ModalityPage slug="fluoroscopy" />;
-}
+import RedirectTo from '@/features/diagnostics/RedirectTo';
+
+export default function Page() { return <RedirectTo to="/diagnostics/radiology-requests" />; }

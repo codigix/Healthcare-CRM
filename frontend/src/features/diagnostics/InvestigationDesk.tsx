@@ -205,7 +205,7 @@ export default function InvestigationDesk({ category, stage: preset = '', q: ini
 /** "+ New Lab Order": the lab desk books tests without a doctor's request (walk-in, outside prescription, health check-up).
  *  Patient by UHID, tests or panels, specimen (shown from the test), priority, fasting and clinical notes. It gets the next LAB number
  *  and appears under New Order, then follows the same workflow as a doctor's request. */
-function NewLabOrderDialog({ by, onClose, onDone }: { by: string; onClose: () => void; onDone: (requestNo: string) => void }) {
+export function NewLabOrderDialog({ by, onClose, onDone }: { by: string; onClose: () => void; onDone: (requestNo: string) => void }) {
   const db = useDb(); const doctors = doctorsOf(db);
   const [pq, setPq] = useState(''); const [patientId, setPatientId] = useState(''); const [tests, setTests] = useState<string[]>([]);
   const [f, setF] = useState({ doctorId: '', externalReferrer: '', priority: 'Routine', requestedFor: '', fasting: false, collectionPoint: 'OPD lab', clinicalHistory: '', provisionalDiagnosis: '', notes: '' });

@@ -1,4 +1,4 @@
-import { Activity, Clipboard, ClipboardList, FlaskConical, LayoutDashboard, ScanLine, Wrench } from "lucide-react";
+import { Clipboard, ClipboardList, FlaskConical, LayoutDashboard, Microscope, ScanLine, Wrench } from "lucide-react";
 import type { NavItem } from "./types";
 
 export const laboratoryMenu: NavItem[] = [
@@ -16,6 +16,16 @@ export const laboratoryMenu: NavItem[] = [
       icon: ScanLine,
       label: "Radiology Requests",
       href: "/diagnostics/radiology-requests",
+    },
+    {
+      icon: Microscope,
+      label: "Lab Master",
+      href: "/diagnostics/lab-master",
+    },
+    {
+      icon: ScanLine,
+      label: "Radiology Master",
+      href: "/diagnostics/radiology-master",
     },
     {
       icon: ClipboardList,
@@ -37,20 +47,6 @@ export const laboratoryMenu: NavItem[] = [
         { label: "Barcode Printing", href: "/diagnostics/sample/barcode" },
         { label: "Sample Tracking", href: "/diagnostics/sample/tracking" },
         { label: "Collection History", href: "/diagnostics/sample/history" },
-      ],
-    },
-    {
-      icon: Activity,
-      label: "Radiology Modalities",
-      href: "/diagnostics/radiology",
-      subItems: [
-        { label: "X-Ray", href: "/diagnostics/radiology/xray" },
-        { label: "Ultrasound", href: "/diagnostics/radiology/ultrasound" },
-        { label: "CT Scan", href: "/diagnostics/radiology/ctscan" },
-        { label: "MRI", href: "/diagnostics/radiology/mri" },
-        { label: "Mammography", href: "/diagnostics/radiology/mammography" },
-        { label: "DEXA", href: "/diagnostics/radiology/dexa" },
-        { label: "Fluoroscopy", href: "/diagnostics/radiology/fluoroscopy" },
       ],
     },
     {

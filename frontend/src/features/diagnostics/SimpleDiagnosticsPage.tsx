@@ -18,6 +18,7 @@ import { SPECIMEN } from '@/data/diagnostics';
 import type { Category } from '@/data/diagnostics';
 import { useMounted } from '@/features/admin/ui';
 import ReportViewer from './ReportViewer';
+import { NewLabOrderDialog, NewRadiologyOrderDialog } from './InvestigationDesk';
 
 type SimpleStage = ReturnType<typeof simpleStageOf>;
 
@@ -303,19 +304,20 @@ function UploadDialog({ order, by: initBy, rad, onClose, onDone }: { order: Row;
   );
 }
 
-export default function SimpleDiagnosticsPage({ category }: { category: Category }) {
+export default function SimpleDiagnosticsPage({ category, initialQ = '' }: { category: Category; initialQ?: string }) {
   const db = useDb();
   const mounted = useMounted();
   const user = useAuthStore((s) => s.user);
   const by = user?.name || (category === 'Radiology' ? 'Radiographer' : 'Lab Technician');
 
-  const [tab, setTab] = useState<SimpleStage | 'All'>('Pending');
-  const [q, setQ] = useState('');
+  const [tab, setTab] = useState<SimpleStage | 'All'>(initialQ ? 'All' : 'Pending');
+  const [q, setQ] = useState(initialQ);
   const [flash, setFlash] = useState<{ k: 'ok' | 'bad'; t: string } | null>(null);
   React.useEffect(() => { if (flash?.k !== 'ok') return; const t = setTimeout(() => setFlash(null), 6000); return () => clearTimeout(t); }, [flash]);
   const [schedule, setSchedule] = useState<Row | null>(null);
   const [upload, setUpload] = useState<Row | null>(null);
   const [viewing, setViewing] = useState<Row | null>(null);
+  const [newOrder, setNewOrder] = useState(false);
 
   const rad = category === 'Radiology';
 
@@ -380,6 +382,9 @@ export default function SimpleDiagnosticsPage({ category }: { category: Category
           </button>
         ))}
         <div style={{ flex: 1 }} />
+        <div style={{ display: 'flex', alignItems: 'center', padding: '0 6px' }}>
+          <button type="button" className="inv-top" style={{ height: 28, fontSize: 12 }} onClick={() => { setFlash(null); setNewOrder(true); }} data-testid={rad ? 'new-rad-order' : 'new-lab-order'}>+ New {rad ? 'Radiology' : 'Lab'} Order</button>
+        </div>
         <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '0 10px' }}>
           <Search size={13} style={{ color: '#7a8592' }} />
           <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search request no., patient, test…" style={{ width: 240, fontSize: 12 }} data-testid="diag-simple-q" />
@@ -469,6 +474,9 @@ export default function SimpleDiagnosticsPage({ category }: { category: Category
         </table>
       </div>
 
+      {newOrder && (rad
+        ? <NewRadiologyOrderDialog by={by} onClose={() => setNewOrder(false)} onDone={(no) => { setNewOrder(false); setTab('Pending'); setQ(''); setFlash({ k: 'ok', t: `Order ${no} created. It is in Pending: set the scan date next.` }); }} />
+        : <NewLabOrderDialog by={by} onClose={() => setNewOrder(false)} onDone={(no) => { setNewOrder(false); setTab('Pending'); setQ(''); setFlash({ k: 'ok', t: `Order ${no} created. It is in Pending: set the collection date next.` }); }} />)}
       {schedule && <ScheduleDialog order={schedule} by={by} rad={rad} onClose={() => setSchedule(null)} onDone={(m) => { setSchedule(null); setFlash({ k: 'ok', t: m }); }} />}
       {upload && <UploadDialog order={upload} by={by} rad={rad} onClose={() => setUpload(null)} onDone={(m) => { setUpload(null); setFlash({ k: 'ok', t: m }); }} />}
       {viewing && pdfOf(viewing).startsWith('data:') && (
