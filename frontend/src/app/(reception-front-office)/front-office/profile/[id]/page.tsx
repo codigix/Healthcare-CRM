@@ -2,7 +2,8 @@
 
 import React, { useState } from 'react';
 import Link from 'next/link';
-import { useParams, useRouter } from 'next/navigation';
+import { useParams, useRouter, useSearchParams } from 'next/navigation';
+import DailyRounds from '@/features/doctor/DailyRounds';
 import { ArrowLeft, CalendarCheck, FileText, Pencil, Plus, Power, Star, Trash2 } from 'lucide-react';
 import Modal from '@/components/UI/Modal';
 import { useDb, update, create, remove, DbError, type Row } from '@/data/db';
@@ -14,6 +15,7 @@ import { useMounted } from '@/features/admin/ui';
 import { openDataUrl } from '@/features/reception/parts';
 import { careTimeline } from '@/data/clinical';
 import { myDoctorId } from '@/features/doctor/DoctorAppointments';
+import { actingDoctorFor } from '@/data/ipdRounds';
 import { OrderTestModal, ResultModal } from '@/features/clinical/ClinicalForms';
 import { downloadPdf, printPdf, viewPdf } from '@/data/prescriptionPdf';
 import PatientForm from '@/features/reception/PatientForm';
@@ -32,7 +34,12 @@ export default function PatientProfilePage() {
   const role = useAuthStore((s) => s.user?.role);
   const readOnly = role === 'doctor' || role === 'nurse';
   const [editing, setEditing] = useState(false);
-  const [tab, setTab] = useState('timeline');
+  const sp = useSearchParams();
+  const [tab, setTab] = useState(sp.get('tab') === 'rounds' ? 'rounds' : 'timeline');
+  // ?from=/doctor/ipd-patients: Back returns to the page that opened Patient Details (internal paths only); otherwise the usual list.
+  const fromRaw = sp.get('from') || '';
+  const fromPage = fromRaw.startsWith('/') && !fromRaw.startsWith('//') ? fromRaw : '';
+  const backTo = fromPage || (role === 'doctor' || role === 'nurse' ? '/patients' : '/front-office/search');
   const [orderOpen, setOrderOpen] = useState(false); const [resultFor, setResultFor] = useState<Row | null>(null);
   const authUser = useAuthStore((s) => s.user);
   const [msg, setMsg] = useState<{ k: 'ok' | 'err'; t: string } | null>(null);
@@ -156,7 +163,13 @@ export default function PatientProfilePage() {
     </Sec>
   );
 
-  const TABS: [string, string, React.ReactNode][] = [['timeline', 'Care Timeline', timelineTab], ['overview', 'Overview', overview], ['rx', `Prescriptions (${rxs.length})`, rxTab], ['lab', `Lab & Radiology (${orders.length})`, labTab], ['visits', `Visits (${visits.length})`, visitsTab], ['docs', `Documents (${docs.length})`, docsTab], ['adm', `Admissions (${adms.length})`, admTab], ['fb', `Feedback (${fbs.length})`, fbTab]];
+  // Daily Doctor Rounds: shown for patients who have an IPD admission. The current admission, else the latest one.
+  const roundsAdm = adm || adms[0];
+  // A common doctor login (not linked to a doctor) records the visit under the doctor Reception assigned to the admission.
+  const roundsDoc = roundsAdm ? actingDoctorFor(db, roundsAdm, myId) : { id: '', name: '' };
+  const roundsTab = roundsAdm ? <DailyRounds key={roundsAdm.id} admission={roundsAdm} doctorId={roundsDoc.id} doctorName={roundsDoc.name} enteredBy={String(authUser?.name || '')} canAdd={isDoctor && !!roundsDoc.id && roundsAdm.doctorId === roundsDoc.id} autoOpen={sp.get('tab') === 'rounds' && sp.get('new') === '1'} /> : null;
+
+  const TABS: [string, string, React.ReactNode][] = [['timeline', 'Care Timeline', timelineTab], ['overview', 'Overview', overview], ...(roundsTab ? [['rounds', 'Daily Doctor Rounds', roundsTab] as [string, string, React.ReactNode]] : []), ['rx', `Prescriptions (${rxs.length})`, rxTab], ['lab', `Lab & Radiology (${orders.length})`, labTab], ['visits', `Visits (${visits.length})`, visitsTab], ['docs', `Documents (${docs.length})`, docsTab], ['adm', `Admissions (${adms.length})`, admTab], ['fb', `Feedback (${fbs.length})`, fbTab]];
 
   return (
     <div data-testid="patient-profile">
@@ -165,7 +178,7 @@ export default function PatientProfilePage() {
       {adm && <div style={{ marginBottom: 10 }}><Alert kind="info">Admitted in {adm.wardName}, bed {adm.bedNumber} under {staffName(db, adm.doctorId)}</Alert></div>}
       <div className="evp">
         <div className="evp-banner">
-          <Link href={readOnly ? '/patients' : '/front-office/search'} className="ecl-ibtn evp-back" aria-label="Back to patient list" title="Back to patient list"><ArrowLeft size={16} /></Link>
+          <Link href={backTo} className="ecl-ibtn evp-back" aria-label="Back" title={fromPage ? 'Back' : 'Back to patient list'} data-testid="profile-back"><ArrowLeft size={16} /></Link>
           {p.photo ? <img src={p.photo} alt="" className="evp-photo" data-testid="profile-photo" /> : <span className="evp-photo evp-initials">{[p.firstName, p.lastName].map((n: string) => n?.[0]).join('').toUpperCase()}</span>}
           <div className="evp-id">
             <div className="flex flex-wrap items-center gap-2"><h2 className="evp-name">{fullName(p)}</h2><Pill value={p.status || 'Active'} />{p.isVip === 'Yes' && <Pill value="Upcoming" label="VIP" />}</div>

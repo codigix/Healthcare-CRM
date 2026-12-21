@@ -25,6 +25,7 @@ export const ipdDoctorMenuItem: NavItem = {
   label: "IPD / Inpatients",
   href: "/ipd/patients",
   subItems: [
+    { label: "My IPD Patients", href: "/doctor/ipd-patients" },
     { label: "Patient List (view)", href: "/ipd/patients" },
     { label: "Request Admission", href: "/doctor/ipd-request" },
     { label: "Request Discharge", href: "/doctor/discharge-request" },
