@@ -149,7 +149,8 @@ export const wardsDef: Def = {
   beforeSave: (d) => upper(d, 'code'),
 };
 
-export const ROOM_TYPES = ['General Ward', 'Semi-Private', 'Private', 'Deluxe', 'ICU', 'NICU', 'Emergency', 'Isolation', 'Suite'];
+// 'Operation Theatre': an OT room for OT Management (no patient beds are created for it)
+export const ROOM_TYPES = ['General Ward', 'Semi-Private', 'Private', 'Deluxe', 'ICU', 'NICU', 'Emergency', 'Isolation', 'Suite', 'Operation Theatre'];
 export const ROOM_STATUS = ['Available', 'Reserved', 'Maintenance', 'Out of Service'];
 export const roomsDef: Def = {
   columns: [

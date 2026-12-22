@@ -14,7 +14,7 @@ export const otMenu: NavItem[] = [
       href: "/ot/scheduling",
       subItems: [
         { label: "Surgery Calendar", href: "/ot/scheduling/calendar" },
-        { label: "OT Booking", href: "/ot/scheduling/booking" },
+        { label: "OT Requests / Booking", href: "/ot/scheduling/booking" },
         { label: "OT Availability", href: "/ot/scheduling/availability" },
         { label: "Emergency OT", href: "/ot/scheduling/emergency" },
         { label: "Surgery Queue", href: "/ot/scheduling/queue" },

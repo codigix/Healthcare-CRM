@@ -30,7 +30,9 @@ export const RAD_COLLECTIONS = ['radRooms', 'radProtocols', 'reportSignatures', 
 export const EQUIP_COLLECTIONS = ['equipment', 'eqPlans', 'eqWorkOrders', 'eqContracts', 'eqCalibrations', 'eqDowntimes'] as const;
 // In-Patient Management: audit trail + doctor/nurse admission & discharge requests sent to reception.
 export const IPD_COLLECTIONS = ['ipdEvents', 'ipdAdmissionRequests', 'ipdDischargeRequests', 'ipdRounds'] as const;
-export const COLLECTIONS = [...ADMIN_COLLECTIONS, ...RECEPTION_COLLECTIONS, ...CLINICAL_COLLECTIONS, ...LAB_COLLECTIONS, ...RAD_COLLECTIONS, ...EQUIP_COLLECTIONS, ...IPD_COLLECTIONS] as const;
+// OT & ICU linked to the IPD admission: OT requests (request -> schedule -> surgery), ICU transfer requests, ICU chart notes, ICU service charges. Start empty.
+export const OT_ICU_COLLECTIONS = ['otRequests', 'icuRequests', 'icuNotes', 'icuCharges'] as const;
+export const COLLECTIONS = [...ADMIN_COLLECTIONS, ...RECEPTION_COLLECTIONS, ...CLINICAL_COLLECTIONS, ...LAB_COLLECTIONS, ...RAD_COLLECTIONS, ...EQUIP_COLLECTIONS, ...IPD_COLLECTIONS, ...OT_ICU_COLLECTIONS] as const;
 export type CollectionName = (typeof COLLECTIONS)[number];
 export type Db = Record<CollectionName, Row[]>;
 
@@ -409,6 +411,8 @@ function validate(c: CollectionName, data: Record<string, any>, all: Db, existin
 // ---------------------------------------------------------------- beds follow the room's number of beds
 function syncBeds(next: Db, room: Row) {
   const beds = next.beds.filter((b) => b.roomId === room.id);
+  // an Operation Theatre is booked in OT Management, it has no patient beds (so it never appears in admission / bed transfer)
+  if (room.roomType === 'Operation Theatre') { next.beds = next.beds.filter((b) => !(b.roomId === room.id && b.status === 'Available')); return; }
   const cap = Math.max(1, Number(room.capacity) || 1);
   if (beds.length < cap) {
     const taken = new Set(beds.map((b) => b.bedNumber));

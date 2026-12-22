@@ -66,6 +66,7 @@ export default function MyIpdPatientsPage() {
                       <button type="button" className="ecl-ibtn evs-save" style={btn} onClick={() => setOpen({ kind: 'round', a })} data-testid={`myipd-round-${no}`}><Stethoscope size={13} /><span>Round</span></button>
                       <button type="button" className="ecl-ibtn evs-save" style={{ ...btn, background: '#2e9d57', borderColor: '#2e9d57' }} onClick={() => setOpen({ kind: 'rx', a })} data-testid={`myipd-rx-${no}`}><Pill size={13} /><span>Prescription</span></button>
                       <Link href={`/front-office/profile/${a.patientId}?tab=rounds&from=${encodeURIComponent('/doctor/ipd-patients')}`} className="ecl-ibtn" style={btn} title="View patient" data-testid={`myipd-view-${no}`}><Eye size={13} /><span>View</span></Link>
+                      <Link href={`/front-office/profile/${a.patientId}?tab=otIcu&from=${encodeURIComponent('/doctor/ipd-patients')}`} className="ecl-ibtn" style={{ ...btn, background: '#7c3aed', borderColor: '#7c3aed', color: '#fff' }} title="Request OT / ICU transfer" data-testid={`myipd-oticu-${no}`}><span>OT / ICU</span></Link>
                     </div>
                   </td>
                 </tr>); })}

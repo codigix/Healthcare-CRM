@@ -147,6 +147,14 @@ export function chargeSuggestions(db: Db, o: { patientId: string; type: 'OPD' | 
         const room = db.services.find((x) => x.category === 'Room');
         push({ serviceId: room?.id || '', name: `Bed charges - ${bedLabel(db, s.bedId)}`, category: 'Room', qty: s.days, rate: s.price, gstPct: 0, source: 'Bed occupancy', notes: `${String(s.from).slice(0, 10)} to ${String(s.to).slice(0, 10)}`, ref: `bed:${adm.id}:${s.bedId}:${String(s.from).slice(0, 10)}` });
       }
+      // OT: only completed, billable procedures of this admission (cancelled ones are never billed). One line per procedure (ref ot:<id>).
+      for (const r of (db.otRequests || []).filter((x) => x.admissionId === adm.id && x.status === 'Completed' && x.billable && num(x.chargeAmount) > 0)) {
+        push({ serviceId: String(r.serviceId || ''), name: `OT - ${r.procedureDone || r.procedure}`, category: 'Procedure', qty: 1, rate: money(r.chargeAmount), gstPct: 0, source: `OT procedure ${r.otNo}`, notes: `${String(r.endedAt || '').slice(0, 10)} · ${r.otRoom || ''}`, ref: `ot:${r.id}` });
+      }
+      // ICU service charges (ventilator, monitoring ...) of this admission; ICU bed days are already in the bed charges above. Ref icu:<id>.
+      for (const c of (db.icuCharges || []).filter((x) => x.admissionId === adm.id && x.status !== 'Removed')) {
+        push({ serviceId: String(c.serviceId || ''), name: `ICU - ${c.name}`, category: SERVICE_CATEGORIES.includes(String(c.category)) ? String(c.category) : 'Procedure', qty: num(c.qty) || 1, rate: money(c.rate), gstPct: 0, source: 'ICU service charge', notes: String(c.date || ''), ref: `icu:${c.id}` });
+      }
       // Pharmacy bills posted to the in-patient account are settled with this bill.
       try {
         const ph = getPh();
@@ -238,6 +246,12 @@ export function saveBill(f: BillForm, user: FinUser, opts: { final?: boolean; id
     const existing = opts.id ? d.bills.find((b) => b.id === opts.id) : undefined;
     need(!opts.id || !!existing, 'This bill no longer exists.');
     need(!existing || existing.status === 'Draft', 'A final invoice cannot be changed. Cancel it and raise a new bill.');
+    // OT procedures and ICU service charges may be on one IPD bill only (another tab or bill may have taken them meanwhile).
+    for (const l of lines) {
+      const ref = String(l.ref || ''); if (!/^(ot|icu):/.test(ref)) continue;
+      const other = d.bills.find((b) => b.id !== existing?.id && b.status !== 'Cancelled' && (b.lines || []).some((x: FRec) => String(x.ref || '') === ref));
+      need(!other, `"${l.name}" is already billed on ${other?.no}. Remove it from this bill.`);
+    }
     const paid = money(existing?.paid || 0);
     const bill: FRec = {
       id: existing?.id || finUid('bil'),

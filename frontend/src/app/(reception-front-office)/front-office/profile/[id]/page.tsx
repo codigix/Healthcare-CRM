@@ -16,6 +16,7 @@ import { openDataUrl } from '@/features/reception/parts';
 import { careTimeline } from '@/data/clinical';
 import { myDoctorId } from '@/features/doctor/DoctorAppointments';
 import { actingDoctorFor } from '@/data/ipdRounds';
+import PatientOtIcuTab from '@/features/otIcu/PatientOtIcuTab';
 import { OrderTestModal, ResultModal } from '@/features/clinical/ClinicalForms';
 import { downloadPdf, printPdf, viewPdf } from '@/data/prescriptionPdf';
 import PatientForm from '@/features/reception/PatientForm';
@@ -35,7 +36,7 @@ export default function PatientProfilePage() {
   const readOnly = role === 'doctor' || role === 'nurse';
   const [editing, setEditing] = useState(false);
   const sp = useSearchParams();
-  const [tab, setTab] = useState(sp.get('tab') === 'rounds' ? 'rounds' : 'timeline');
+  const [tab, setTab] = useState(sp.get('tab') === 'rounds' ? 'rounds' : sp.get('tab') === 'otIcu' ? 'otIcu' : 'timeline');
   // ?from=/doctor/ipd-patients: Back returns to the page that opened Patient Details (internal paths only); otherwise the usual list.
   const fromRaw = sp.get('from') || '';
   const fromPage = fromRaw.startsWith('/') && !fromRaw.startsWith('//') ? fromRaw : '';
@@ -169,7 +170,7 @@ export default function PatientProfilePage() {
   const roundsDoc = roundsAdm ? actingDoctorFor(db, roundsAdm, myId) : { id: '', name: '' };
   const roundsTab = roundsAdm ? <DailyRounds key={roundsAdm.id} admission={roundsAdm} doctorId={roundsDoc.id} doctorName={roundsDoc.name} enteredBy={String(authUser?.name || '')} canAdd={isDoctor && !!roundsDoc.id && roundsAdm.doctorId === roundsDoc.id} autoOpen={sp.get('tab') === 'rounds' && sp.get('new') === '1'} /> : null;
 
-  const TABS: [string, string, React.ReactNode][] = [['timeline', 'Care Timeline', timelineTab], ['overview', 'Overview', overview], ...(roundsTab ? [['rounds', 'Daily Doctor Rounds', roundsTab] as [string, string, React.ReactNode]] : []), ['rx', `Prescriptions (${rxs.length})`, rxTab], ['lab', `Lab & Radiology (${orders.length})`, labTab], ['visits', `Visits (${visits.length})`, visitsTab], ['docs', `Documents (${docs.length})`, docsTab], ['adm', `Admissions (${adms.length})`, admTab], ['fb', `Feedback (${fbs.length})`, fbTab]];
+  const TABS: [string, string, React.ReactNode][] = [['timeline', 'Care Timeline', timelineTab], ['overview', 'Overview', overview], ...(roundsTab ? [['rounds', 'Daily Doctor Rounds', roundsTab] as [string, string, React.ReactNode]] : []), ['rx', `Prescriptions (${rxs.length})`, rxTab], ['lab', `Lab & Radiology (${orders.length})`, labTab], ['visits', `Visits (${visits.length})`, visitsTab], ['docs', `Documents (${docs.length})`, docsTab], ['adm', `Admissions (${adms.length})`, admTab], ...(adms.length ? [['otIcu', 'OT & ICU', <PatientOtIcuTab key="otIcu" db={db} patientId={p.id} />] as [string, string, React.ReactNode]] : []), ['fb', `Feedback (${fbs.length})`, fbTab]];
 
   return (
     <div data-testid="patient-profile">

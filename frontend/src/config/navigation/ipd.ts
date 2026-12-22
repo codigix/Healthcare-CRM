@@ -10,6 +10,8 @@ export const ipdMenuItem: NavItem = {
   subItems: [
     { label: "Admitted / Discharged Patient List", href: "/ipd/patients" },
     { label: "Bed Transfer", href: "/ipd/bed-transfer" },
+    { label: "ICU Requests / ICU Patients", href: "/ot/icu/icu-patients" },
+    { label: "OT Management", href: "/ipd/ot-management" },
     { label: "Bed Status", href: "/ipd/bed-status" },
     { label: "Discharge", href: "/ipd/discharge" },
     { label: "Discharge Cancellation", href: "/ipd/discharge-cancellation" },
@@ -29,6 +31,8 @@ export const ipdDoctorMenuItem: NavItem = {
     { label: "Patient List (view)", href: "/ipd/patients" },
     { label: "Request Admission", href: "/doctor/ipd-request" },
     { label: "Request Discharge", href: "/doctor/discharge-request" },
+    { label: "OT Requests (status)", href: "/ot/scheduling/booking" },
+    { label: "ICU Patients", href: "/ot/icu/icu-patients" },
   ],
 };
 
@@ -41,6 +45,8 @@ export const ipdNurseMenuItem: NavItem = {
     { label: "Patient List (view)", href: "/ipd/patients" },
     { label: "Bed Status (view)", href: "/ipd/bed-status" },
     { label: "Request Discharge", href: "/nurse/discharge-request" },
+    { label: "ICU Patients", href: "/ot/icu/icu-patients" },
+    { label: "OT Requests (status)", href: "/ot/scheduling/booking" },
   ],
 };
 
