@@ -1,6 +1,6 @@
 {
- "version": 2,
- "updatedAt": "2026-12-23T05:56:52.393Z",
+ "version": 3,
+ "updatedAt": "2026-12-23T07:10:46.682Z",
  "data": {
   "counters": {
    "REQ/26-27": 4,
@@ -19249,6 +19249,204 @@
     "remarks": "",
     "markedBy": "HR",
     "markedAt": "2026-12-10T10:48:33.086Z"
+   },
+   {
+    "id": "att_mxzsn0ht069qx",
+    "employeeId": "emp_16",
+    "date": "2026-12-23",
+    "status": "Present",
+    "inTime": "09:00",
+    "outTime": "17:00",
+    "remarks": "",
+    "markedBy": "HR",
+    "markedAt": "2026-12-23T07:10:46.338Z"
+   },
+   {
+    "id": "att_mxzsn0hudh7y7",
+    "employeeId": "emp_17",
+    "date": "2026-12-23",
+    "status": "Present",
+    "inTime": "07:00",
+    "outTime": "15:00",
+    "remarks": "",
+    "markedBy": "HR",
+    "markedAt": "2026-12-23T07:10:46.338Z"
+   },
+   {
+    "id": "att_mxzsn0hus9d1p",
+    "employeeId": "emp_18",
+    "date": "2026-12-23",
+    "status": "Present",
+    "inTime": "15:00",
+    "outTime": "23:00",
+    "remarks": "",
+    "markedBy": "HR",
+    "markedAt": "2026-12-23T07:10:46.338Z"
+   },
+   {
+    "id": "att_mxzsn0huppdss",
+    "employeeId": "emp_19",
+    "date": "2026-12-23",
+    "status": "Present",
+    "inTime": "08:00",
+    "outTime": "15:00",
+    "remarks": "",
+    "markedBy": "HR",
+    "markedAt": "2026-12-23T07:10:46.338Z"
+   },
+   {
+    "id": "att_mxzsn0hun0uk3",
+    "employeeId": "emp_15",
+    "date": "2026-12-23",
+    "status": "Present",
+    "inTime": "15:00",
+    "outTime": "23:00",
+    "remarks": "",
+    "markedBy": "HR",
+    "markedAt": "2026-12-23T07:10:46.338Z"
+   },
+   {
+    "id": "att_mxzsn0hulcfmb",
+    "employeeId": "emp_14",
+    "date": "2026-12-23",
+    "status": "Present",
+    "inTime": "07:00",
+    "outTime": "15:00",
+    "remarks": "",
+    "markedBy": "HR",
+    "markedAt": "2026-12-23T07:10:46.338Z"
+   },
+   {
+    "id": "att_mxzsn0hu4whro",
+    "employeeId": "emp_13",
+    "date": "2026-12-23",
+    "status": "Present",
+    "inTime": "09:00",
+    "outTime": "17:00",
+    "remarks": "",
+    "markedBy": "HR",
+    "markedAt": "2026-12-23T07:10:46.338Z"
+   },
+   {
+    "id": "att_mxzsn0hu3yyeq",
+    "employeeId": "emp_12",
+    "date": "2026-12-23",
+    "status": "Present",
+    "inTime": "07:00",
+    "outTime": "15:00",
+    "remarks": "",
+    "markedBy": "HR",
+    "markedAt": "2026-12-23T07:10:46.338Z"
+   },
+   {
+    "id": "att_mxzsn0hugzwbt",
+    "employeeId": "emp_10",
+    "date": "2026-12-23",
+    "status": "Present",
+    "inTime": "09:00",
+    "outTime": "17:00",
+    "remarks": "",
+    "markedBy": "HR",
+    "markedAt": "2026-12-23T07:10:46.338Z"
+   },
+   {
+    "id": "att_mxzsn0huibqx5",
+    "employeeId": "emp_09",
+    "date": "2026-12-23",
+    "status": "Present",
+    "inTime": "09:00",
+    "outTime": "17:00",
+    "remarks": "",
+    "markedBy": "HR",
+    "markedAt": "2026-12-23T07:10:46.338Z"
+   },
+   {
+    "id": "att_mxzsn0hu4qb2u",
+    "employeeId": "emp_08",
+    "date": "2026-12-23",
+    "status": "Present",
+    "inTime": "07:00",
+    "outTime": "15:00",
+    "remarks": "",
+    "markedBy": "HR",
+    "markedAt": "2026-12-23T07:10:46.338Z"
+   },
+   {
+    "id": "att_mxzsn0hvrbr6m",
+    "employeeId": "emp_07",
+    "date": "2026-12-23",
+    "status": "Present",
+    "inTime": "23:00",
+    "outTime": "07:00",
+    "remarks": "",
+    "markedBy": "HR",
+    "markedAt": "2026-12-23T07:10:46.339Z"
+   },
+   {
+    "id": "att_mxzsn0hv6h21u",
+    "employeeId": "emp_06",
+    "date": "2026-12-23",
+    "status": "Present",
+    "inTime": "15:00",
+    "outTime": "23:00",
+    "remarks": "",
+    "markedBy": "HR",
+    "markedAt": "2026-12-23T07:10:46.339Z"
+   },
+   {
+    "id": "att_mxzsn0hvqskt4",
+    "employeeId": "emp_05",
+    "date": "2026-12-23",
+    "status": "Present",
+    "inTime": "07:00",
+    "outTime": "15:00",
+    "remarks": "",
+    "markedBy": "HR",
+    "markedAt": "2026-12-23T07:10:46.339Z"
+   },
+   {
+    "id": "att_mxzsn0hvlj10g",
+    "employeeId": "emp_04",
+    "date": "2026-12-23",
+    "status": "Present",
+    "inTime": "09:00",
+    "outTime": "17:00",
+    "remarks": "",
+    "markedBy": "HR",
+    "markedAt": "2026-12-23T07:10:46.339Z"
+   },
+   {
+    "id": "att_mxzsn0hvnqsvb",
+    "employeeId": "emp_02",
+    "date": "2026-12-23",
+    "status": "Present",
+    "inTime": "09:00",
+    "outTime": "17:00",
+    "remarks": "",
+    "markedBy": "HR",
+    "markedAt": "2026-12-23T07:10:46.339Z"
+   },
+   {
+    "id": "att_mxzsn0hv712of",
+    "employeeId": "emp_01",
+    "date": "2026-12-23",
+    "status": "Present",
+    "inTime": "09:00",
+    "outTime": "17:00",
+    "remarks": "",
+    "markedBy": "HR",
+    "markedAt": "2026-12-23T07:10:46.339Z"
+   },
+   {
+    "id": "att_mxzsn0hvwo84p",
+    "employeeId": "emp_03",
+    "date": "2026-12-23",
+    "status": "Present",
+    "inTime": "09:00",
+    "outTime": "17:00",
+    "remarks": "",
+    "markedBy": "HR",
+    "markedAt": "2026-12-23T07:10:46.339Z"
    }
   ],
   "locks": [
