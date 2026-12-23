@@ -24,8 +24,6 @@ yarn-debug.log*
 yarn-error.log*
 
 # Database
-# Shared JSON data of the browser modules (patient and staff records): never commit it
-data/
 *.sqlite
 *.sqlite3
 prisma/dev.db

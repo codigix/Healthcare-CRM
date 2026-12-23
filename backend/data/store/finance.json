@@ -1,0 +1,3674 @@
+{
+ "version": 1,
+ "updatedAt": "2026-12-23T05:45:18.728Z",
+ "data": {
+  "packages": [
+   {
+    "id": "fpkg-1",
+    "code": "PKG-001",
+    "name": "Normal Delivery Package",
+    "category": "Maternity",
+    "price": 25000,
+    "days": 3,
+    "payerType": "General",
+    "inclusions": [
+     "Delivery charges",
+     "General ward bed - 3 days",
+     "Routine investigations",
+     "Doctor visits",
+     "Medicines during stay"
+    ],
+    "exclusions": [
+     "Caesarean section",
+     "NICU care"
+    ],
+    "status": "Active",
+    "createdAt": "",
+    "log": []
+   },
+   {
+    "id": "fpkg-2",
+    "code": "PKG-002",
+    "name": "Master Health Check-up",
+    "category": "Health Check",
+    "price": 4500,
+    "days": 1,
+    "payerType": "General",
+    "inclusions": [
+     "Consultation",
+     "CBC, Lipid Profile, LFT, KFT",
+     "Urine routine",
+     "Chest X-Ray",
+     "ECG"
+    ],
+    "exclusions": [
+     "Specialist opinion",
+     "Medicines"
+    ],
+    "status": "Active",
+    "createdAt": "",
+    "log": []
+   },
+   {
+    "id": "fpkg-3",
+    "code": "PKG-003",
+    "name": "Cardiac Evaluation Package",
+    "category": "Cardiology",
+    "price": 7500,
+    "days": 1,
+    "payerType": "General",
+    "inclusions": [
+     "Cardiology consultation",
+     "ECG",
+     "2D Echo",
+     "Lipid Profile"
+    ],
+    "exclusions": [
+     "Angiography",
+     "Admission charges"
+    ],
+    "status": "Active",
+    "createdAt": "",
+    "log": []
+   },
+   {
+    "id": "fpkg-4",
+    "code": "PKG-004",
+    "name": "ICU Care Package (per day)",
+    "category": "Critical Care",
+    "price": 9500,
+    "days": 1,
+    "payerType": "General",
+    "inclusions": [
+     "ICU bed",
+     "Monitoring",
+     "Intensivist visits",
+     "Nursing care"
+    ],
+    "exclusions": [
+     "Ventilator charges",
+     "Medicines and consumables"
+    ],
+    "status": "Active",
+    "createdAt": "",
+    "log": []
+   }
+  ],
+  "bills": [
+   {
+    "id": "bil_mxfylt4hqkrro",
+    "no": "OPD/26-27/0001",
+    "invoiceNo": "INV/26-27/0001",
+    "type": "OPD",
+    "date": "2026-12-09",
+    "patientId": "pat-1",
+    "appointmentId": "",
+    "admissionId": "",
+    "payerType": "General",
+    "insurer": "",
+    "policyNo": "",
+    "tpa": "",
+    "corporate": "",
+    "packageId": "",
+    "notes": "",
+    "lines": [
+     {
+      "sn": 1,
+      "serviceId": "",
+      "name": "OPD Consultation",
+      "category": "Consultation",
+      "qty": 1,
+      "rate": 600,
+      "gross": 600,
+      "discount": 90,
+      "taxable": 510,
+      "gstPct": 0,
+      "gst": 0,
+      "amount": 510,
+      "notes": "",
+      "source": "Demo",
+      "ref": ""
+     },
+     {
+      "sn": 2,
+      "serviceId": "",
+      "name": "CBC (Complete Blood Count)",
+      "category": "Laboratory",
+      "qty": 1,
+      "rate": 400,
+      "gross": 400,
+      "discount": 60,
+      "taxable": 340,
+      "gstPct": 0,
+      "gst": 0,
+      "amount": 340,
+      "notes": "",
+      "source": "Demo",
+      "ref": ""
+     },
+     {
+      "sn": 3,
+      "serviceId": "",
+      "name": "Chest X-Ray",
+      "category": "Radiology",
+      "qty": 1,
+      "rate": 800,
+      "gross": 800,
+      "discount": 120,
+      "taxable": 680,
+      "gstPct": 0,
+      "gst": 0,
+      "amount": 680,
+      "notes": "",
+      "source": "Demo",
+      "ref": ""
+     }
+    ],
+    "gross": 1800,
+    "discountPct": 15,
+    "discount": 270,
+    "discountReason": "Senior citizen (approved DSC/26-27/0001)",
+    "taxable": 1530,
+    "tax": 0,
+    "net": 1530,
+    "paid": 1530,
+    "balance": 0,
+    "refunded": 0,
+    "claimId": "",
+    "status": "Paid",
+    "payments": [
+     {
+      "receiptNo": "RCP/26-27/0002",
+      "at": "2026-12-09T10:02:24.308Z",
+      "date": "2026-12-09",
+      "mode": "Advance Adjustment",
+      "amount": 500,
+      "ref": "ADV/26-27/0001",
+      "accountName": "Patient Advances",
+      "by": "Sunil (Cashier)"
+     },
+     {
+      "receiptNo": "RCP/26-27/0003",
+      "at": "2026-12-09T10:02:24.308Z",
+      "date": "2026-12-09",
+      "mode": "UPI",
+      "amount": 1030,
+      "ref": "UPI-DEMO-1001",
+      "accountName": "HDFC Bank - Current A/c",
+      "by": "Sunil (Cashier)"
+     }
+    ],
+    "createdBy": "Priya (Billing Executive)",
+    "createdAt": "2026-12-09T10:02:24.306Z",
+    "log": [
+     {
+      "at": "2026-12-09T10:02:24.306Z",
+      "action": "Bill created",
+      "note": "3 charge(s) · 1800",
+      "by": "Priya (Billing Executive)",
+      "role": "Billing Executive"
+     },
+     {
+      "at": "2026-12-09T10:02:24.307Z",
+      "action": "Discount applied",
+      "note": "15% · DSC/26-27/0001",
+      "by": "Vikas (Finance Manager)",
+      "role": "Finance Manager"
+     },
+     {
+      "at": "2026-12-09T10:02:24.307Z",
+      "action": "Final invoice generated",
+      "note": "INV/26-27/0001",
+      "by": "Priya (Billing Executive)",
+      "role": "Billing Executive"
+     },
+     {
+      "at": "2026-12-09T10:02:24.308Z",
+      "action": "Advance adjusted",
+      "note": "ADV/26-27/0001 · 500",
+      "by": "Sunil (Cashier)",
+      "role": "Cashier"
+     },
+     {
+      "at": "2026-12-09T10:02:24.308Z",
+      "action": "Payment received",
+      "note": "RCP/26-27/0003 · UPI · 1030",
+      "by": "Sunil (Cashier)",
+      "role": "Cashier"
+     }
+    ],
+    "finalisedBy": "Priya (Billing Executive)",
+    "finalisedAt": "2026-12-09T10:02:24.307Z"
+   },
+   {
+    "id": "bil_mxfylt4ketc58",
+    "no": "OPD/26-27/0002",
+    "invoiceNo": "INV/26-27/0002",
+    "type": "OPD",
+    "date": "2026-12-09",
+    "patientId": "pat-2",
+    "appointmentId": "",
+    "admissionId": "",
+    "payerType": "General",
+    "insurer": "",
+    "policyNo": "",
+    "tpa": "",
+    "corporate": "",
+    "packageId": "",
+    "notes": "",
+    "lines": [
+     {
+      "sn": 1,
+      "serviceId": "",
+      "name": "OPD Consultation",
+      "category": "Consultation",
+      "qty": 1,
+      "rate": 600,
+      "gross": 600,
+      "discount": 30,
+      "taxable": 570,
+      "gstPct": 0,
+      "gst": 0,
+      "amount": 570,
+      "notes": "",
+      "source": "Demo",
+      "ref": ""
+     },
+     {
+      "sn": 2,
+      "serviceId": "",
+      "name": "ECG",
+      "category": "Procedure",
+      "qty": 1,
+      "rate": 500,
+      "gross": 500,
+      "discount": 25,
+      "taxable": 475,
+      "gstPct": 0,
+      "gst": 0,
+      "amount": 475,
+      "notes": "",
+      "source": "Demo",
+      "ref": ""
+     }
+    ],
+    "gross": 1100,
+    "discountPct": 5,
+    "discount": 55,
+    "discountReason": "Staff / dependant",
+    "taxable": 1045,
+    "tax": 0,
+    "net": 1045,
+    "paid": 500,
+    "balance": 545,
+    "refunded": 0,
+    "claimId": "",
+    "status": "Partially Paid",
+    "payments": [
+     {
+      "receiptNo": "RCP/26-27/0004",
+      "at": "2026-12-09T10:02:24.309Z",
+      "date": "2026-12-09",
+      "mode": "Cash",
+      "amount": 500,
+      "ref": "",
+      "accountName": "Cash in Hand - Billing Counter",
+      "by": "Sunil (Cashier)"
+     }
+    ],
+    "createdBy": "Priya (Billing Executive)",
+    "createdAt": "2026-12-09T10:02:24.308Z",
+    "log": [
+     {
+      "at": "2026-12-09T10:02:24.309Z",
+      "action": "Bill created",
+      "note": "2 charge(s) · 1045",
+      "by": "Priya (Billing Executive)",
+      "role": "Billing Executive"
+     },
+     {
+      "at": "2026-12-09T10:02:24.309Z",
+      "action": "Final invoice generated",
+      "note": "INV/26-27/0002",
+      "by": "Priya (Billing Executive)",
+      "role": "Billing Executive"
+     },
+     {
+      "at": "2026-12-09T10:02:24.309Z",
+      "action": "Payment received",
+      "note": "RCP/26-27/0004 · Cash · 500",
+      "by": "Sunil (Cashier)",
+      "role": "Cashier"
+     }
+    ],
+    "finalisedBy": "Priya (Billing Executive)",
+    "finalisedAt": "2026-12-09T10:02:24.309Z"
+   },
+   {
+    "id": "bil_mxfylt4lpahji",
+    "no": "OPD/26-27/0003",
+    "invoiceNo": "INV/26-27/0003",
+    "type": "OPD",
+    "date": "2026-10-28",
+    "patientId": "pat-3",
+    "appointmentId": "",
+    "admissionId": "",
+    "payerType": "General",
+    "insurer": "",
+    "policyNo": "",
+    "tpa": "",
+    "corporate": "",
+    "packageId": "",
+    "notes": "",
+    "lines": [
+     {
+      "sn": 1,
+      "serviceId": "",
+      "name": "Day care procedure",
+      "category": "Procedure",
+      "qty": 1,
+      "rate": 8500,
+      "gross": 8500,
+      "discount": 0,
+      "taxable": 8500,
+      "gstPct": 0,
+      "gst": 0,
+      "amount": 8500,
+      "notes": "",
+      "source": "Demo",
+      "ref": ""
+     }
+    ],
+    "gross": 8500,
+    "discountPct": 0,
+    "discount": 0,
+    "discountReason": "",
+    "taxable": 8500,
+    "tax": 0,
+    "net": 8500,
+    "paid": 0,
+    "balance": 8500,
+    "refunded": 0,
+    "claimId": "",
+    "status": "Unpaid",
+    "payments": [],
+    "createdBy": "Priya (Billing Executive)",
+    "createdAt": "2026-12-09T10:02:24.309Z",
+    "log": [
+     {
+      "at": "2026-12-09T10:02:24.309Z",
+      "action": "Bill created",
+      "note": "1 charge(s) · 8500",
+      "by": "Priya (Billing Executive)",
+      "role": "Billing Executive"
+     },
+     {
+      "at": "2026-12-09T10:02:24.309Z",
+      "action": "Final invoice generated",
+      "note": "INV/26-27/0003",
+      "by": "Priya (Billing Executive)",
+      "role": "Billing Executive"
+     }
+    ],
+    "finalisedBy": "Priya (Billing Executive)",
+    "finalisedAt": "2026-12-09T10:02:24.309Z"
+   },
+   {
+    "id": "bil_mxfylt4pjxpn9",
+    "no": "OPD/26-27/0004",
+    "invoiceNo": "INV/26-27/0004",
+    "type": "OPD",
+    "date": "2026-12-09",
+    "patientId": "pat-5",
+    "appointmentId": "",
+    "admissionId": "",
+    "payerType": "General",
+    "insurer": "",
+    "policyNo": "",
+    "tpa": "",
+    "corporate": "",
+    "packageId": "fpkg-2",
+    "notes": "",
+    "lines": [
+     {
+      "sn": 1,
+      "serviceId": "",
+      "name": "Master Health Check-up (PKG-002)",
+      "category": "Package",
+      "qty": 1,
+      "rate": 4500,
+      "gross": 4500,
+      "discount": 0,
+      "taxable": 4500,
+      "gstPct": 0,
+      "gst": 0,
+      "amount": 4500,
+      "notes": "Consultation, CBC, Lipid Profile, LFT, KFT, Urine routine, Chest X-Ray, ECG",
+      "source": "Package · 1 day(s)",
+      "ref": ""
+     }
+    ],
+    "gross": 4500,
+    "discountPct": 0,
+    "discount": 0,
+    "discountReason": "",
+    "taxable": 4500,
+    "tax": 0,
+    "net": 4500,
+    "paid": 4500,
+    "balance": 0,
+    "refunded": 0,
+    "claimId": "",
+    "status": "Paid",
+    "payments": [
+     {
+      "receiptNo": "RCP/26-27/0007",
+      "at": "2026-12-09T10:02:24.313Z",
+      "date": "2026-12-09",
+      "mode": "Card",
+      "amount": 4500,
+      "ref": "XXXX-4411",
+      "accountName": "HDFC Bank - Current A/c",
+      "by": "Sunil (Cashier)"
+     }
+    ],
+    "createdBy": "Priya (Billing Executive)",
+    "createdAt": "2026-12-09T10:02:24.313Z",
+    "log": [
+     {
+      "at": "2026-12-09T10:02:24.313Z",
+      "action": "Bill created",
+      "note": "1 charge(s) · 4500",
+      "by": "Priya (Billing Executive)",
+      "role": "Billing Executive"
+     },
+     {
+      "at": "2026-12-09T10:02:24.313Z",
+      "action": "Final invoice generated",
+      "note": "INV/26-27/0004",
+      "by": "Priya (Billing Executive)",
+      "role": "Billing Executive"
+     },
+     {
+      "at": "2026-12-09T10:02:24.313Z",
+      "action": "Payment received",
+      "note": "RCP/26-27/0007 · Card · 4500",
+      "by": "Sunil (Cashier)",
+      "role": "Cashier"
+     }
+    ],
+    "finalisedBy": "Priya (Billing Executive)",
+    "finalisedAt": "2026-12-09T10:02:24.313Z"
+   },
+   {
+    "id": "bil_mxfylt4pmbu9j",
+    "no": "IPD/26-27/0001",
+    "invoiceNo": "INV/26-27/0005",
+    "type": "IPD",
+    "date": "2026-12-09",
+    "patientId": "pat-9",
+    "appointmentId": "",
+    "admissionId": "adm-1",
+    "payerType": "Insurance / TPA",
+    "insurer": "Star Health",
+    "policyNo": "SH-77881",
+    "tpa": "MediAssist",
+    "corporate": "",
+    "packageId": "",
+    "notes": "",
+    "lines": [
+     {
+      "sn": 1,
+      "serviceId": "",
+      "name": "Private room",
+      "category": "Room",
+      "qty": 3,
+      "rate": 4500,
+      "gross": 13500,
+      "discount": 0,
+      "taxable": 13500,
+      "gstPct": 0,
+      "gst": 0,
+      "amount": 13500,
+      "notes": "",
+      "source": "Demo",
+      "ref": ""
+     },
+     {
+      "sn": 2,
+      "serviceId": "",
+      "name": "Surgery charges",
+      "category": "Procedure",
+      "qty": 1,
+      "rate": 60000,
+      "gross": 60000,
+      "discount": 0,
+      "taxable": 60000,
+      "gstPct": 0,
+      "gst": 0,
+      "amount": 60000,
+      "notes": "",
+      "source": "Demo",
+      "ref": ""
+     },
+     {
+      "sn": 3,
+      "serviceId": "",
+      "name": "Attendant meals",
+      "category": "Other",
+      "qty": 3,
+      "rate": 300,
+      "gross": 900,
+      "discount": 0,
+      "taxable": 900,
+      "gstPct": 18,
+      "gst": 162,
+      "amount": 1062,
+      "notes": "",
+      "source": "Demo",
+      "ref": ""
+     }
+    ],
+    "gross": 74400,
+    "discountPct": 0,
+    "discount": 0,
+    "discountReason": "",
+    "taxable": 74400,
+    "tax": 162,
+    "net": 74562,
+    "paid": 60000,
+    "balance": 14562,
+    "refunded": 0,
+    "claimId": "clm_mxfylt4qv4v06",
+    "status": "Partially Paid",
+    "payments": [
+     {
+      "receiptNo": "RCP/26-27/0008",
+      "at": "2026-12-09T10:02:24.316Z",
+      "date": "2026-12-09",
+      "mode": "NEFT / RTGS",
+      "amount": 60000,
+      "ref": "UTR-DEMO-77",
+      "accountName": "HDFC Bank - Current A/c",
+      "by": "Vikas (Finance Manager)"
+     }
+    ],
+    "createdBy": "Priya (Billing Executive)",
+    "createdAt": "2026-12-09T10:02:24.313Z",
+    "log": [
+     {
+      "at": "2026-12-09T10:02:24.313Z",
+      "action": "Bill created",
+      "note": "3 charge(s) · 74562",
+      "by": "Priya (Billing Executive)",
+      "role": "Billing Executive"
+     },
+     {
+      "at": "2026-12-09T10:02:24.313Z",
+      "action": "Final invoice generated",
+      "note": "INV/26-27/0005",
+      "by": "Priya (Billing Executive)",
+      "role": "Billing Executive"
+     },
+     {
+      "at": "2026-12-09T10:02:24.314Z",
+      "action": "Claim raised",
+      "note": "CLM/26-27/0001",
+      "by": "Priya (Billing Executive)",
+      "role": "Billing Executive"
+     },
+     {
+      "at": "2026-12-09T10:02:24.316Z",
+      "action": "Claim settled",
+      "note": "CLM/26-27/0001 · 60000",
+      "by": "Vikas (Finance Manager)",
+      "role": "Finance Manager"
+     }
+    ],
+    "finalisedBy": "Priya (Billing Executive)",
+    "finalisedAt": "2026-12-09T10:02:24.313Z"
+   },
+   {
+    "id": "bil_mxfylt4tpzyfx",
+    "no": "OPD/26-27/0005",
+    "invoiceNo": "INV/26-27/0006",
+    "type": "OPD",
+    "date": "2026-12-09",
+    "patientId": "pat-7",
+    "appointmentId": "",
+    "admissionId": "",
+    "payerType": "Insurance / TPA",
+    "insurer": "HDFC ERGO",
+    "policyNo": "HE-33120",
+    "tpa": "Paramount",
+    "corporate": "",
+    "packageId": "",
+    "notes": "",
+    "lines": [
+     {
+      "sn": 1,
+      "serviceId": "",
+      "name": "Cardiology consultation",
+      "category": "Consultation",
+      "qty": 1,
+      "rate": 900,
+      "gross": 900,
+      "discount": 0,
+      "taxable": 900,
+      "gstPct": 0,
+      "gst": 0,
+      "amount": 900,
+      "notes": "",
+      "source": "Demo",
+      "ref": ""
+     },
+     {
+      "sn": 2,
+      "serviceId": "",
+      "name": "2D Echo",
+      "category": "Radiology",
+      "qty": 1,
+      "rate": 3500,
+      "gross": 3500,
+      "discount": 0,
+      "taxable": 3500,
+      "gstPct": 0,
+      "gst": 0,
+      "amount": 3500,
+      "notes": "",
+      "source": "Demo",
+      "ref": ""
+     }
+    ],
+    "gross": 4400,
+    "discountPct": 0,
+    "discount": 0,
+    "discountReason": "",
+    "taxable": 4400,
+    "tax": 0,
+    "net": 4400,
+    "paid": 0,
+    "balance": 4400,
+    "refunded": 0,
+    "claimId": "clm_mxfylt4t995p0",
+    "status": "Unpaid",
+    "payments": [],
+    "createdBy": "Priya (Billing Executive)",
+    "createdAt": "2026-12-09T10:02:24.317Z",
+    "log": [
+     {
+      "at": "2026-12-09T10:02:24.317Z",
+      "action": "Bill created",
+      "note": "2 charge(s) · 4400",
+      "by": "Priya (Billing Executive)",
+      "role": "Billing Executive"
+     },
+     {
+      "at": "2026-12-09T10:02:24.317Z",
+      "action": "Final invoice generated",
+      "note": "INV/26-27/0006",
+      "by": "Priya (Billing Executive)",
+      "role": "Billing Executive"
+     },
+     {
+      "at": "2026-12-09T10:02:24.317Z",
+      "action": "Claim raised",
+      "note": "CLM/26-27/0002",
+      "by": "Priya (Billing Executive)",
+      "role": "Billing Executive"
+     }
+    ],
+    "finalisedBy": "Priya (Billing Executive)",
+    "finalisedAt": "2026-12-09T10:02:24.317Z"
+   },
+   {
+    "id": "bil_mxfylt4u79n70",
+    "no": "OPD/26-27/0006",
+    "invoiceNo": "INV/26-27/0007",
+    "type": "OPD",
+    "date": "2026-12-09",
+    "patientId": "pat-1",
+    "appointmentId": "",
+    "admissionId": "",
+    "payerType": "General",
+    "insurer": "",
+    "policyNo": "",
+    "tpa": "",
+    "corporate": "",
+    "packageId": "",
+    "notes": "",
+    "lines": [
+     {
+      "sn": 1,
+      "serviceId": "",
+      "name": "X-Ray",
+      "category": "Radiology",
+      "qty": 1,
+      "rate": 400,
+      "gross": 400,
+      "discount": 0,
+      "taxable": 400,
+      "gstPct": 0,
+      "gst": 0,
+      "amount": 400,
+      "notes": "",
+      "source": "Demo",
+      "ref": ""
+     }
+    ],
+    "gross": 400,
+    "discountPct": 0,
+    "discount": 0,
+    "discountReason": "",
+    "taxable": 400,
+    "tax": 0,
+    "net": 400,
+    "paid": 0,
+    "balance": 0,
+    "refunded": 0,
+    "claimId": "",
+    "status": "Cancelled",
+    "payments": [],
+    "createdBy": "Priya (Billing Executive)",
+    "createdAt": "2026-12-09T10:02:24.318Z",
+    "log": [
+     {
+      "at": "2026-12-09T10:02:24.318Z",
+      "action": "Bill created",
+      "note": "1 charge(s) · 400",
+      "by": "Priya (Billing Executive)",
+      "role": "Billing Executive"
+     },
+     {
+      "at": "2026-12-09T10:02:24.318Z",
+      "action": "Final invoice generated",
+      "note": "INV/26-27/0007",
+      "by": "Priya (Billing Executive)",
+      "role": "Billing Executive"
+     },
+     {
+      "at": "2026-12-09T10:02:24.318Z",
+      "action": "Bill cancelled",
+      "note": "Raised on the wrong patient",
+      "by": "Vikas (Finance Manager)",
+      "role": "Finance Manager"
+     }
+    ],
+    "finalisedBy": "Priya (Billing Executive)",
+    "finalisedAt": "2026-12-09T10:02:24.318Z",
+    "cancelReason": "Raised on the wrong patient",
+    "cancelledBy": "Vikas (Finance Manager)",
+    "cancelledAt": "2026-12-09T10:02:24.318Z"
+   },
+   {
+    "id": "bil_mxfylt4vu7b4w",
+    "no": "OPD/26-27/0007",
+    "invoiceNo": "INV/26-27/0008",
+    "type": "OPD",
+    "date": "2026-12-09",
+    "patientId": "pat-8",
+    "appointmentId": "",
+    "admissionId": "",
+    "payerType": "General",
+    "insurer": "",
+    "policyNo": "",
+    "tpa": "",
+    "corporate": "",
+    "packageId": "",
+    "notes": "",
+    "lines": [
+     {
+      "sn": 1,
+      "serviceId": "",
+      "name": "Physiotherapy session",
+      "category": "Procedure",
+      "qty": 5,
+      "rate": 700,
+      "gross": 3500,
+      "discount": 0,
+      "taxable": 3500,
+      "gstPct": 0,
+      "gst": 0,
+      "amount": 3500,
+      "notes": "",
+      "source": "Demo",
+      "ref": ""
+     }
+    ],
+    "gross": 3500,
+    "discountPct": 0,
+    "discount": 0,
+    "discountReason": "",
+    "taxable": 3500,
+    "tax": 0,
+    "net": 3500,
+    "paid": 0,
+    "balance": 3500,
+    "refunded": 0,
+    "claimId": "",
+    "status": "Unpaid",
+    "payments": [],
+    "createdBy": "Priya (Billing Executive)",
+    "createdAt": "2026-12-09T10:02:24.319Z",
+    "log": [
+     {
+      "at": "2026-12-09T10:02:24.319Z",
+      "action": "Bill created",
+      "note": "1 charge(s) · 3500",
+      "by": "Priya (Billing Executive)",
+      "role": "Billing Executive"
+     },
+     {
+      "at": "2026-12-09T10:02:24.319Z",
+      "action": "Final invoice generated",
+      "note": "INV/26-27/0008",
+      "by": "Priya (Billing Executive)",
+      "role": "Billing Executive"
+     }
+    ],
+    "finalisedBy": "Priya (Billing Executive)",
+    "finalisedAt": "2026-12-09T10:02:24.319Z"
+   },
+   {
+    "id": "bil_mxymfo9zecx14",
+    "no": "OPD/26-27/0008",
+    "invoiceNo": "INV/26-27/0009",
+    "type": "OPD",
+    "date": "2026-12-22",
+    "patientId": "pati_mxy8vk9go55n5",
+    "appointmentId": "appo_mxy8vkaevvx5w",
+    "admissionId": "",
+    "payerType": "General",
+    "insurer": "",
+    "policyNo": "",
+    "tpa": "",
+    "corporate": "",
+    "packageId": "",
+    "notes": "",
+    "lines": [
+     {
+      "sn": 1,
+      "serviceId": "svc-001",
+      "name": "OPD Consultation - General Medicine",
+      "category": "Consultation",
+      "qty": 1,
+      "rate": 600,
+      "gross": 600,
+      "discount": 0,
+      "taxable": 600,
+      "gstPct": 0,
+      "gst": 0,
+      "amount": 600,
+      "notes": "Dr. Dr. Anil Deshmukh",
+      "source": "Visit 2026-12-22 10:40",
+      "ref": "apt:appo_mxy8vkaevvx5w"
+     },
+     {
+      "sn": 2,
+      "serviceId": "",
+      "name": "Pharmacy - PHB/26-27/0007",
+      "category": "Pharmacy",
+      "qty": 1,
+      "rate": 18,
+      "gross": 18,
+      "discount": 0,
+      "taxable": 18,
+      "gstPct": 0,
+      "gst": 0,
+      "amount": 18,
+      "notes": "1 medicine(s)",
+      "source": "Pharmacy bill pending (GST included)",
+      "ref": "phb:phb_mxym2u083e91w"
+     },
+     {
+      "sn": 3,
+      "serviceId": "serv_mxo87yiwe28ne",
+      "name": "ESR",
+      "category": "Laboratory",
+      "qty": 1,
+      "rate": 3500,
+      "gross": 3500,
+      "discount": 0,
+      "taxable": 3500,
+      "gstPct": 0,
+      "gst": 0,
+      "amount": 3500,
+      "notes": "Completed",
+      "source": "Laboratory order",
+      "ref": "dx:diag_mxy8y5ikry8g5"
+     }
+    ],
+    "gross": 4118,
+    "discountPct": 0,
+    "discount": 0,
+    "discountReason": "",
+    "taxable": 4118,
+    "tax": 0,
+    "net": 4118,
+    "paid": 4000,
+    "balance": 118,
+    "refunded": 0,
+    "claimId": "",
+    "status": "Partially Paid",
+    "payments": [
+     {
+      "receiptNo": "RCP/26-27/0009",
+      "at": "2026-12-22T11:33:48.578Z",
+      "date": "2026-12-22",
+      "mode": "Cash",
+      "amount": 4000,
+      "ref": "dfg6785678",
+      "accountName": "HDFC Bank - Current A/c",
+      "by": "finance (Finance Controller)"
+     }
+    ],
+    "createdBy": "finance (Finance Controller)",
+    "createdAt": "2026-12-22T11:29:20.039Z",
+    "log": [
+     {
+      "at": "2026-12-22T11:29:20.039Z",
+      "action": "Bill created",
+      "note": "3 charge(s) · 4118",
+      "by": "finance (Finance Controller)",
+      "role": "Finance Controller"
+     },
+     {
+      "at": "2026-12-22T11:29:20.039Z",
+      "action": "Final invoice generated",
+      "note": "INV/26-27/0009",
+      "by": "finance (Finance Controller)",
+      "role": "Finance Controller"
+     },
+     {
+      "at": "2026-12-22T11:33:48.578Z",
+      "action": "Payment received",
+      "note": "RCP/26-27/0009 · Cash · 4000",
+      "by": "finance (Finance Controller)",
+      "role": "Finance Controller"
+     }
+    ],
+    "finalisedBy": "finance (Finance Controller)",
+    "finalisedAt": "2026-12-22T11:29:20.039Z"
+   },
+   {
+    "id": "bil_mxyq8vxuxkbq9",
+    "no": "IPD/26-27/0002",
+    "invoiceNo": "INV/26-27/0010",
+    "type": "IPD",
+    "date": "2026-12-22",
+    "patientId": "pati_mxy8vk9go55n5",
+    "appointmentId": "",
+    "admissionId": "admi_mxymofvwkhgrb",
+    "payerType": "General",
+    "insurer": "",
+    "policyNo": "",
+    "tpa": "",
+    "corporate": "",
+    "packageId": "",
+    "notes": "",
+    "lines": [
+     {
+      "sn": 1,
+      "serviceId": "",
+      "name": "Bed charges - E-102-B1 · Room E-102 · Emergency Ward",
+      "category": "Room",
+      "qty": 1,
+      "rate": 2000,
+      "gross": 2000,
+      "discount": 0,
+      "taxable": 2000,
+      "gstPct": 0,
+      "gst": 0,
+      "amount": 2000,
+      "notes": "2026-12-22 to 2026-12-22",
+      "source": "Bed occupancy",
+      "ref": "bed:admi_mxymofvwkhgrb:bed-emg-2-1:2026-12-22"
+     },
+     {
+      "sn": 2,
+      "serviceId": "",
+      "name": "Bed charges - icu-98-B2 · Room icu-98 · ICU",
+      "category": "Room",
+      "qty": 1,
+      "rate": 1200,
+      "gross": 1200,
+      "discount": 0,
+      "taxable": 1200,
+      "gstPct": 0,
+      "gst": 0,
+      "amount": 1200,
+      "notes": "2026-12-22 to 2026-12-22",
+      "source": "Bed occupancy",
+      "ref": "bed:admi_mxymofvwkhgrb:bed_mxx7fv0s3q05l:2026-12-22"
+     },
+     {
+      "sn": 3,
+      "serviceId": "",
+      "name": "OT - opration ghghg",
+      "category": "Procedure",
+      "qty": 1,
+      "rate": 17000,
+      "gross": 17000,
+      "discount": 0,
+      "taxable": 17000,
+      "gstPct": 0,
+      "gst": 0,
+      "amount": 17000,
+      "notes": "2026-12-22 · OT-78-B1",
+      "source": "OT procedure OTR-2026-0002",
+      "ref": "ot:otRe_mxynqktihbxk5"
+     },
+     {
+      "sn": 4,
+      "serviceId": "",
+      "name": "ICU - Ventilator Support",
+      "category": "Procedure",
+      "qty": 1,
+      "rate": 2300,
+      "gross": 2300,
+      "discount": 0,
+      "taxable": 2300,
+      "gstPct": 0,
+      "gst": 0,
+      "amount": 2300,
+      "notes": "2026-12-22",
+      "source": "ICU service charge",
+      "ref": "icu:icuC_mxyq61l4mhqwu"
+     },
+     {
+      "sn": 5,
+      "serviceId": "",
+      "name": "ICU - Oxygen Supply",
+      "category": "Procedure",
+      "qty": 1,
+      "rate": 340,
+      "gross": 340,
+      "discount": 0,
+      "taxable": 340,
+      "gstPct": 0,
+      "gst": 0,
+      "amount": 340,
+      "notes": "2026-12-22",
+      "source": "ICU service charge",
+      "ref": "icu:icuC_mxyq6xi7lehdt"
+     },
+     {
+      "sn": 6,
+      "serviceId": "",
+      "name": "Pharmacy - PHB/26-27/0008",
+      "category": "Pharmacy",
+      "qty": 1,
+      "rate": 96,
+      "gross": 96,
+      "discount": 0,
+      "taxable": 96,
+      "gstPct": 0,
+      "gst": 0,
+      "amount": 96,
+      "notes": "1 medicine(s)",
+      "source": "Ward medicines dispensed (GST included)",
+      "ref": "phb:phb_mxyngksxzi3ow"
+     },
+     {
+      "sn": 7,
+      "serviceId": "",
+      "name": "Doctor visit - SEJAL KALE",
+      "category": "Consultation",
+      "qty": 1,
+      "rate": 450,
+      "gross": 450,
+      "discount": 0,
+      "taxable": 450,
+      "gstPct": 0,
+      "gst": 0,
+      "amount": 450,
+      "notes": "Stable",
+      "source": "Daily round 2026-12-22",
+      "ref": "round:admi_mxymofvwkhgrb:staf_mxn8h3mu0v6gz:2026-12-22"
+     }
+    ],
+    "gross": 23386,
+    "discountPct": 0,
+    "discount": 0,
+    "discountReason": "",
+    "taxable": 23386,
+    "tax": 0,
+    "net": 23386,
+    "paid": 23386,
+    "balance": 0,
+    "refunded": 0,
+    "claimId": "",
+    "status": "Paid",
+    "payments": [
+     {
+      "receiptNo": "RCP/26-27/0010",
+      "at": "2026-12-22T13:16:19.713Z",
+      "date": "2026-12-22",
+      "mode": "Cash",
+      "amount": 23386,
+      "ref": "",
+      "accountName": "HDFC Bank - Current A/c",
+      "by": "finance (Finance Controller)"
+     }
+    ],
+    "createdBy": "finance (Finance Controller)",
+    "createdAt": "2026-12-22T13:16:01.842Z",
+    "log": [
+     {
+      "at": "2026-12-22T13:16:01.842Z",
+      "action": "Bill created",
+      "note": "7 charge(s) · 23386",
+      "by": "finance (Finance Controller)",
+      "role": "Finance Controller"
+     },
+     {
+      "at": "2026-12-22T13:16:01.842Z",
+      "action": "Final invoice generated",
+      "note": "INV/26-27/0010",
+      "by": "finance (Finance Controller)",
+      "role": "Finance Controller"
+     },
+     {
+      "at": "2026-12-22T13:16:19.713Z",
+      "action": "Payment received",
+      "note": "RCP/26-27/0010 · Cash · 23386",
+      "by": "finance (Finance Controller)",
+      "role": "Finance Controller"
+     }
+    ],
+    "finalisedBy": "finance (Finance Controller)",
+    "finalisedAt": "2026-12-22T13:16:01.842Z"
+   }
+  ],
+  "advances": [
+   {
+    "id": "adv_mxfylt4iy3is8",
+    "no": "ADV/26-27/0001",
+    "date": "2026-12-09",
+    "at": "2026-12-09T10:02:24.306Z",
+    "patientId": "pat-1",
+    "admissionId": "",
+    "purpose": "OPD deposit",
+    "mode": "Cash",
+    "amount": 500,
+    "used": 500,
+    "refunded": 0,
+    "balance": 0,
+    "ref": "",
+    "accountId": "facc-cash",
+    "accountName": "Cash in Hand - Billing Counter",
+    "status": "Fully Used",
+    "by": "Sunil (Cashier)",
+    "role": "Cashier",
+    "log": [
+     {
+      "at": "2026-12-09T10:02:24.306Z",
+      "action": "Advance collected",
+      "note": "Cash · 500",
+      "by": "Sunil (Cashier)",
+      "role": "Cashier"
+     },
+     {
+      "at": "2026-12-09T10:02:24.308Z",
+      "action": "Adjusted against bill",
+      "note": "OPD/26-27/0001 · 500",
+      "by": "Sunil (Cashier)",
+      "role": "Cashier"
+     }
+    ]
+   },
+   {
+    "id": "adv_mxfylt4msb8pf",
+    "no": "ADV/26-27/0002",
+    "date": "2026-12-09",
+    "at": "2026-12-09T10:02:24.310Z",
+    "patientId": "pat-4",
+    "admissionId": "",
+    "purpose": "Surgery deposit",
+    "mode": "Cash",
+    "amount": 10000,
+    "used": 0,
+    "refunded": 4000,
+    "balance": 6000,
+    "ref": "",
+    "accountId": "facc-cash",
+    "accountName": "Cash in Hand - Billing Counter",
+    "status": "Available",
+    "by": "Sunil (Cashier)",
+    "role": "Cashier",
+    "log": [
+     {
+      "at": "2026-12-09T10:02:24.310Z",
+      "action": "Advance collected",
+      "note": "Cash · 10000",
+      "by": "Sunil (Cashier)",
+      "role": "Cashier"
+     },
+     {
+      "at": "2026-12-09T10:02:24.312Z",
+      "action": "Refunded",
+      "note": "REF/26-27/0001 · 4000",
+      "by": "Sunil (Cashier)",
+      "role": "Cashier"
+     }
+    ]
+   }
+  ],
+  "payments": [
+   {
+    "id": "pay_mxfylt4inad2r",
+    "no": "RCP/26-27/0001",
+    "date": "2026-12-09",
+    "at": "2026-12-09T10:02:24.306Z",
+    "kind": "Advance",
+    "advanceId": "adv_mxfylt4iy3is8",
+    "advanceNo": "ADV/26-27/0001",
+    "patientId": "pat-1",
+    "mode": "Cash",
+    "amount": 500,
+    "ref": "",
+    "accountId": "facc-cash",
+    "accountName": "Cash in Hand - Billing Counter",
+    "remarks": "OPD deposit",
+    "by": "Sunil (Cashier)",
+    "role": "Cashier"
+   },
+   {
+    "id": "pay_mxfylt4kw6dfy",
+    "no": "RCP/26-27/0002",
+    "date": "2026-12-09",
+    "at": "2026-12-09T10:02:24.308Z",
+    "kind": "Advance Adjustment",
+    "billId": "bil_mxfylt4hqkrro",
+    "billNo": "OPD/26-27/0001",
+    "invoiceNo": "INV/26-27/0001",
+    "advanceId": "adv_mxfylt4iy3is8",
+    "advanceNo": "ADV/26-27/0001",
+    "patientId": "pat-1",
+    "mode": "Advance Adjustment",
+    "amount": 500,
+    "ref": "ADV/26-27/0001",
+    "accountId": "",
+    "accountName": "Patient Advances",
+    "remarks": "Advance ADV/26-27/0001 adjusted",
+    "by": "Sunil (Cashier)",
+    "role": "Cashier"
+   },
+   {
+    "id": "pay_mxfylt4k7ivsc",
+    "no": "RCP/26-27/0003",
+    "date": "2026-12-09",
+    "at": "2026-12-09T10:02:24.308Z",
+    "kind": "Bill Payment",
+    "billId": "bil_mxfylt4hqkrro",
+    "billNo": "OPD/26-27/0001",
+    "invoiceNo": "INV/26-27/0001",
+    "patientId": "pat-1",
+    "mode": "UPI",
+    "amount": 1030,
+    "ref": "UPI-DEMO-1001",
+    "accountId": "facc-bank",
+    "accountName": "HDFC Bank - Current A/c",
+    "remarks": "",
+    "by": "Sunil (Cashier)",
+    "role": "Cashier"
+   },
+   {
+    "id": "pay_mxfylt4l6f3pe",
+    "no": "RCP/26-27/0004",
+    "date": "2026-12-09",
+    "at": "2026-12-09T10:02:24.309Z",
+    "kind": "Bill Payment",
+    "billId": "bil_mxfylt4ketc58",
+    "billNo": "OPD/26-27/0002",
+    "invoiceNo": "INV/26-27/0002",
+    "patientId": "pat-2",
+    "mode": "Cash",
+    "amount": 500,
+    "ref": "",
+    "accountId": "facc-cash",
+    "accountName": "Cash in Hand - Billing Counter",
+    "remarks": "",
+    "by": "Sunil (Cashier)",
+    "role": "Cashier"
+   },
+   {
+    "id": "pay_mxfylt4mnp3bj",
+    "no": "RCP/26-27/0005",
+    "date": "2026-12-09",
+    "at": "2026-12-09T10:02:24.310Z",
+    "kind": "Advance",
+    "advanceId": "adv_mxfylt4msb8pf",
+    "advanceNo": "ADV/26-27/0002",
+    "patientId": "pat-4",
+    "mode": "Cash",
+    "amount": 10000,
+    "ref": "",
+    "accountId": "facc-cash",
+    "accountName": "Cash in Hand - Billing Counter",
+    "remarks": "Surgery deposit",
+    "by": "Sunil (Cashier)",
+    "role": "Cashier"
+   },
+   {
+    "id": "pay_mxfylt4ojwba6",
+    "no": "RCP/26-27/0006",
+    "date": "2026-12-09",
+    "at": "2026-12-09T10:02:24.312Z",
+    "kind": "Refund",
+    "refundId": "ref_mxfylt4mka6xi",
+    "refundNo": "REF/26-27/0001",
+    "billId": "",
+    "advanceId": "adv_mxfylt4msb8pf",
+    "patientId": "pat-4",
+    "mode": "Cash",
+    "amount": -4000,
+    "ref": "CASH-OUT-DEMO",
+    "accountId": "facc-cash",
+    "accountName": "Cash in Hand - Billing Counter",
+    "remarks": "Service not availed",
+    "by": "Sunil (Cashier)",
+    "role": "Cashier"
+   },
+   {
+    "id": "pay_mxfylt4piznt6",
+    "no": "RCP/26-27/0007",
+    "date": "2026-12-09",
+    "at": "2026-12-09T10:02:24.313Z",
+    "kind": "Bill Payment",
+    "billId": "bil_mxfylt4pjxpn9",
+    "billNo": "OPD/26-27/0004",
+    "invoiceNo": "INV/26-27/0004",
+    "patientId": "pat-5",
+    "mode": "Card",
+    "amount": 4500,
+    "ref": "XXXX-4411",
+    "accountId": "facc-bank",
+    "accountName": "HDFC Bank - Current A/c",
+    "remarks": "",
+    "by": "Sunil (Cashier)",
+    "role": "Cashier"
+   },
+   {
+    "id": "pay_mxfylt4se2ar3",
+    "no": "RCP/26-27/0008",
+    "date": "2026-12-09",
+    "at": "2026-12-09T10:02:24.316Z",
+    "kind": "Claim Settlement",
+    "billId": "bil_mxfylt4pmbu9j",
+    "billNo": "IPD/26-27/0001",
+    "invoiceNo": "INV/26-27/0005",
+    "claimId": "clm_mxfylt4qv4v06",
+    "claimNo": "CLM/26-27/0001",
+    "patientId": "pat-9",
+    "mode": "NEFT / RTGS",
+    "amount": 60000,
+    "ref": "UTR-DEMO-77",
+    "accountId": "facc-bank",
+    "accountName": "HDFC Bank - Current A/c",
+    "remarks": "Claim CLM/26-27/0001 · Star Health",
+    "by": "Vikas (Finance Manager)",
+    "role": "Finance Manager"
+   },
+   {
+    "id": "pay_mxfylt4yenkl3",
+    "no": "VPY/26-27/0001",
+    "date": "2026-12-09",
+    "at": "2026-12-09T10:02:24.322Z",
+    "kind": "Vendor Payment",
+    "vendorBillId": "vnb_mxfylt4wxubc7",
+    "vendorBillNo": "AP/26-27/0001",
+    "party": "MedSupply Pvt Ltd",
+    "mode": "NEFT / RTGS",
+    "amount": -30000,
+    "ref": "UTR-DEMO-1",
+    "accountId": "facc-bank",
+    "accountName": "HDFC Bank - Current A/c",
+    "remarks": "MedSupply Pvt Ltd · MS-4471",
+    "by": "Vikas (Finance Manager)",
+    "role": "Finance Manager"
+   },
+   {
+    "id": "pay_mxfylt52xgsiz",
+    "no": "EPY/26-27/0001",
+    "date": "2026-12-09",
+    "at": "2026-12-09T10:02:24.326Z",
+    "kind": "Expense",
+    "expenseId": "exp_mxfylt51bxheh",
+    "expenseNo": "EXP/26-27/0001",
+    "party": "State Electricity Board",
+    "mode": "Net Banking",
+    "amount": -8500,
+    "ref": "NB-DEMO-9981",
+    "accountId": "facc-bank",
+    "accountName": "HDFC Bank - Current A/c",
+    "remarks": "Electricity & Water · Electricity bill for the month",
+    "by": "Anita (Accounts Manager)",
+    "role": "Accounts Manager"
+   },
+   {
+    "id": "pay_mxymlfhes9sk2",
+    "no": "RCP/26-27/0009",
+    "date": "2026-12-22",
+    "at": "2026-12-22T11:33:48.578Z",
+    "kind": "Bill Payment",
+    "billId": "bil_mxymfo9zecx14",
+    "billNo": "OPD/26-27/0008",
+    "invoiceNo": "INV/26-27/0009",
+    "patientId": "pati_mxy8vk9go55n5",
+    "mode": "Cash",
+    "amount": 4000,
+    "ref": "dfg6785678",
+    "accountId": "facc-bank",
+    "accountName": "HDFC Bank - Current A/c",
+    "remarks": "",
+    "by": "finance (Finance Controller)",
+    "role": "Finance Controller"
+   },
+   {
+    "id": "pay_mxyq99q9a3rvh",
+    "no": "RCP/26-27/0010",
+    "date": "2026-12-22",
+    "at": "2026-12-22T13:16:19.713Z",
+    "kind": "Bill Payment",
+    "billId": "bil_mxyq8vxuxkbq9",
+    "billNo": "IPD/26-27/0002",
+    "invoiceNo": "INV/26-27/0010",
+    "patientId": "pati_mxy8vk9go55n5",
+    "mode": "Cash",
+    "amount": 23386,
+    "ref": "",
+    "accountId": "facc-bank",
+    "accountName": "HDFC Bank - Current A/c",
+    "remarks": "",
+    "by": "finance (Finance Controller)",
+    "role": "Finance Controller"
+   }
+  ],
+  "refunds": [
+   {
+    "id": "ref_mxfylt4mka6xi",
+    "no": "REF/26-27/0001",
+    "date": "2026-12-09",
+    "at": "2026-12-09T10:02:24.310Z",
+    "against": "Advance",
+    "billId": "",
+    "advanceId": "adv_mxfylt4msb8pf",
+    "refNo": "ADV/26-27/0002",
+    "patientId": "pat-4",
+    "amount": 4000,
+    "reason": "Service not availed",
+    "remarks": "Surgery postponed",
+    "status": "Paid",
+    "requestedBy": "Sunil (Cashier)",
+    "requestedRole": "Cashier",
+    "log": [
+     {
+      "at": "2026-12-09T10:02:24.310Z",
+      "action": "Refund requested",
+      "note": "Service not availed · 4000",
+      "by": "Sunil (Cashier)",
+      "role": "Cashier"
+     },
+     {
+      "at": "2026-12-09T10:02:24.311Z",
+      "action": "Refund approved",
+      "note": "Verified with the ward",
+      "by": "Vikas (Finance Manager)",
+      "role": "Finance Manager"
+     },
+     {
+      "at": "2026-12-09T10:02:24.312Z",
+      "action": "Refund paid",
+      "note": "Cash · 4000",
+      "by": "Sunil (Cashier)",
+      "role": "Cashier"
+     }
+    ],
+    "decidedBy": "Vikas (Finance Manager)",
+    "decidedAt": "2026-12-09T10:02:24.311Z",
+    "decisionRemarks": "Verified with the ward",
+    "paidAt": "2026-12-09T10:02:24.312Z",
+    "paidBy": "Sunil (Cashier)",
+    "mode": "Cash",
+    "paymentRef": "CASH-OUT-DEMO",
+    "accountName": "Cash in Hand - Billing Counter",
+    "receiptNo": "RCP/26-27/0006"
+   }
+  ],
+  "discounts": [
+   {
+    "id": "dis_mxfylt4juf3aw",
+    "no": "DSC/26-27/0001",
+    "date": "2026-12-09",
+    "at": "2026-12-09T10:02:24.307Z",
+    "billId": "bil_mxfylt4hqkrro",
+    "billNo": "OPD/26-27/0001",
+    "patientId": "pat-1",
+    "gross": 1800,
+    "pct": 15,
+    "amount": 270,
+    "reason": "Senior citizen",
+    "justification": "Patient is above 65 years",
+    "status": "Approved",
+    "requestedBy": "Priya (Billing Executive)",
+    "requestedRole": "Billing Executive",
+    "log": [
+     {
+      "at": "2026-12-09T10:02:24.307Z",
+      "action": "Discount requested",
+      "note": "15% = 270",
+      "by": "Priya (Billing Executive)",
+      "role": "Billing Executive"
+     },
+     {
+      "at": "2026-12-09T10:02:24.307Z",
+      "action": "Discount approved",
+      "note": "15%",
+      "by": "Vikas (Finance Manager)",
+      "role": "Finance Manager"
+     }
+    ],
+    "approvedPct": 15,
+    "decidedBy": "Vikas (Finance Manager)",
+    "decidedAt": "2026-12-09T10:02:24.307Z",
+    "decisionRemarks": "Approved"
+   },
+   {
+    "id": "dis_mxfylt4w43u3c",
+    "no": "DSC/26-27/0002",
+    "date": "2026-12-09",
+    "at": "2026-12-09T10:02:24.320Z",
+    "billId": "bil_mxfylt4vu7b4w",
+    "billNo": "OPD/26-27/0007",
+    "patientId": "pat-8",
+    "gross": 3500,
+    "pct": 20,
+    "amount": 700,
+    "reason": "Financial hardship",
+    "justification": "Patient is unable to pay the full amount",
+    "status": "Pending Approval",
+    "requestedBy": "Priya (Billing Executive)",
+    "requestedRole": "Billing Executive",
+    "log": [
+     {
+      "at": "2026-12-09T10:02:24.320Z",
+      "action": "Discount requested",
+      "note": "20% = 700",
+      "by": "Priya (Billing Executive)",
+      "role": "Billing Executive"
+     }
+    ]
+   }
+  ],
+  "claims": [
+   {
+    "id": "clm_mxfylt4qv4v06",
+    "no": "CLM/26-27/0001",
+    "date": "2026-12-09",
+    "at": "2026-12-09T10:02:24.314Z",
+    "billId": "bil_mxfylt4pmbu9j",
+    "billNo": "IPD/26-27/0001",
+    "invoiceNo": "INV/26-27/0005",
+    "patientId": "pat-9",
+    "insurer": "Star Health",
+    "tpa": "MediAssist",
+    "policyNo": "SH-77881",
+    "claimNo": "CLM-STAR-9087",
+    "preauthNo": "PA-5521",
+    "preauthAmount": 70000,
+    "claimed": 70000,
+    "approved": 62000,
+    "deduction": 8000,
+    "settled": 60000,
+    "tds": 2000,
+    "patientShare": 4562,
+    "status": "Settled",
+    "remarks": "Summary re-sent",
+    "log": [
+     {
+      "at": "2026-12-09T10:02:24.314Z",
+      "action": "Claim created",
+      "note": "Star Health · 70000",
+      "by": "Priya (Billing Executive)",
+      "role": "Billing Executive"
+     },
+     {
+      "at": "2026-12-09T10:02:24.314Z",
+      "action": "Claim Pre-Auth Approved",
+      "note": "PA-5521",
+      "by": "Priya (Billing Executive)",
+      "role": "Billing Executive"
+     },
+     {
+      "at": "2026-12-09T10:02:24.314Z",
+      "action": "Claim Submitted",
+      "note": "CLM-STAR-9087",
+      "by": "Priya (Billing Executive)",
+      "role": "Billing Executive"
+     },
+     {
+      "at": "2026-12-09T10:02:24.315Z",
+      "action": "Claim Query Raised",
+      "note": "Discharge summary not legible",
+      "by": "Priya (Billing Executive)",
+      "role": "Billing Executive"
+     },
+     {
+      "at": "2026-12-09T10:02:24.315Z",
+      "action": "Claim Submitted",
+      "note": "CLM-STAR-9087",
+      "by": "Priya (Billing Executive)",
+      "role": "Billing Executive"
+     },
+     {
+      "at": "2026-12-09T10:02:24.315Z",
+      "action": "Claim Approved",
+      "note": "Approved 62000",
+      "by": "Vikas (Finance Manager)",
+      "role": "Finance Manager"
+     },
+     {
+      "at": "2026-12-09T10:02:24.316Z",
+      "action": "Claim settled",
+      "note": "60000 · TDS 2000 · shortfall 8000 billed to patient",
+      "by": "Vikas (Finance Manager)",
+      "role": "Finance Manager"
+     }
+    ],
+    "createdBy": "Priya (Billing Executive)",
+    "submittedAt": "2026-12-09T10:02:24.315Z",
+    "submittedBy": "Priya (Billing Executive)",
+    "query": "Discharge summary not legible",
+    "settledAt": "2026-12-09T10:02:24.316Z",
+    "settledBy": "Vikas (Finance Manager)",
+    "settlementRef": "UTR-DEMO-77",
+    "toPatient": true,
+    "shortfall": 8000
+   },
+   {
+    "id": "clm_mxfylt4t995p0",
+    "no": "CLM/26-27/0002",
+    "date": "2026-12-09",
+    "at": "2026-12-09T10:02:24.317Z",
+    "billId": "bil_mxfylt4tpzyfx",
+    "billNo": "OPD/26-27/0005",
+    "invoiceNo": "INV/26-27/0006",
+    "patientId": "pat-7",
+    "insurer": "HDFC ERGO",
+    "tpa": "Paramount",
+    "policyNo": "HE-33120",
+    "claimNo": "",
+    "preauthNo": "PA-8841",
+    "preauthAmount": 4400,
+    "claimed": 4400,
+    "approved": 0,
+    "deduction": 0,
+    "settled": 0,
+    "tds": 0,
+    "patientShare": 0,
+    "status": "Pre-Auth Approved",
+    "remarks": "",
+    "log": [
+     {
+      "at": "2026-12-09T10:02:24.317Z",
+      "action": "Claim created",
+      "note": "HDFC ERGO · 4400",
+      "by": "Priya (Billing Executive)",
+      "role": "Billing Executive"
+     },
+     {
+      "at": "2026-12-09T10:02:24.318Z",
+      "action": "Claim Pre-Auth Approved",
+      "note": "PA-8841",
+      "by": "Priya (Billing Executive)",
+      "role": "Billing Executive"
+     }
+    ],
+    "createdBy": "Priya (Billing Executive)"
+   }
+  ],
+  "vendorBills": [
+   {
+    "id": "vnb_mxfylt4wxubc7",
+    "no": "AP/26-27/0001",
+    "vendor": "MedSupply Pvt Ltd",
+    "invoiceNo": "MS-4471",
+    "invoiceDate": "2026-12-09",
+    "dueDate": "2026-12-24",
+    "head": "Medical Consumables",
+    "taxable": 50000,
+    "gstPct": 12,
+    "gst": 6000,
+    "amount": 56000,
+    "paid": 30000,
+    "poNo": "PO/26-27/0007",
+    "grnNo": "",
+    "narration": "Surgical consumables",
+    "status": "Partially Paid",
+    "log": [
+     {
+      "at": "2026-12-09T10:02:24.320Z",
+      "action": "Payable recorded",
+      "note": "MedSupply Pvt Ltd · MS-4471 · 56000",
+      "by": "Ramesh (Accountant)",
+      "role": "Accountant"
+     },
+     {
+      "at": "2026-12-09T10:02:24.321Z",
+      "action": "Payable approved",
+      "note": "GRN matched",
+      "by": "Vikas (Finance Manager)",
+      "role": "Finance Manager"
+     },
+     {
+      "at": "2026-12-09T10:02:24.322Z",
+      "action": "Payment made",
+      "note": "NEFT / RTGS · 30000",
+      "by": "Vikas (Finance Manager)",
+      "role": "Finance Manager"
+     }
+    ],
+    "createdBy": "Ramesh (Accountant)",
+    "createdAt": "2026-12-09T10:02:24.320Z",
+    "balance": 26000,
+    "decidedBy": "Vikas (Finance Manager)",
+    "decidedAt": "2026-12-09T10:02:24.321Z",
+    "decisionRemarks": "GRN matched"
+   },
+   {
+    "id": "vnb_mxfylt4yv1x8x",
+    "no": "AP/26-27/0002",
+    "vendor": "CleanCare Services",
+    "invoiceNo": "CC-208",
+    "invoiceDate": "2026-11-04",
+    "dueDate": "2026-12-04",
+    "head": "Housekeeping",
+    "taxable": 12000,
+    "gstPct": 18,
+    "gst": 2160,
+    "amount": 14160,
+    "paid": 0,
+    "poNo": "",
+    "grnNo": "",
+    "narration": "Housekeeping contract",
+    "status": "Approved",
+    "log": [
+     {
+      "at": "2026-12-09T10:02:24.322Z",
+      "action": "Payable recorded",
+      "note": "CleanCare Services · CC-208 · 14160",
+      "by": "Ramesh (Accountant)",
+      "role": "Accountant"
+     },
+     {
+      "at": "2026-12-09T10:02:24.323Z",
+      "action": "Payable approved",
+      "note": "Contract verified",
+      "by": "Vikas (Finance Manager)",
+      "role": "Finance Manager"
+     }
+    ],
+    "createdBy": "Ramesh (Accountant)",
+    "createdAt": "2026-12-09T10:02:24.322Z",
+    "balance": 14160,
+    "decidedBy": "Vikas (Finance Manager)",
+    "decidedAt": "2026-12-09T10:02:24.323Z",
+    "decisionRemarks": "Contract verified"
+   }
+  ],
+  "expenses": [
+   {
+    "id": "exp_mxfylt51bxheh",
+    "no": "EXP/26-27/0001",
+    "date": "2026-12-09",
+    "head": "Electricity & Water",
+    "payee": "State Electricity Board",
+    "taxable": 8500,
+    "gstPct": 0,
+    "gst": 0,
+    "amount": 8500,
+    "mode": "Net Banking",
+    "accountId": "facc-bank",
+    "ref": "EB-DEMO",
+    "costCentreId": "",
+    "narration": "Electricity bill for the month",
+    "status": "Paid",
+    "log": [
+     {
+      "at": "2026-12-09T10:02:24.325Z",
+      "action": "Voucher raised",
+      "note": "Electricity & Water · 8500",
+      "by": "Ramesh (Accountant)",
+      "role": "Accountant"
+     },
+     {
+      "at": "2026-12-09T10:02:24.325Z",
+      "action": "Voucher approved",
+      "note": "",
+      "by": "Anita (Accounts Manager)",
+      "role": "Accounts Manager"
+     },
+     {
+      "at": "2026-12-09T10:02:24.326Z",
+      "action": "Voucher paid",
+      "note": "Net Banking · 8500",
+      "by": "Anita (Accounts Manager)",
+      "role": "Accounts Manager"
+     }
+    ],
+    "createdBy": "Ramesh (Accountant)",
+    "createdAt": "2026-12-09T10:02:24.325Z",
+    "decidedBy": "Anita (Accounts Manager)",
+    "decidedAt": "2026-12-09T10:02:24.325Z",
+    "decisionRemarks": "",
+    "paidAt": "2026-12-09T10:02:24.326Z",
+    "paidBy": "Anita (Accounts Manager)",
+    "paymentRef": "NB-DEMO-9981",
+    "accountName": "HDFC Bank - Current A/c"
+   },
+   {
+    "id": "exp_mxfylt53w1oyo",
+    "no": "EXP/26-27/0002",
+    "date": "2026-12-09",
+    "head": "Housekeeping",
+    "payee": "Local Stationers",
+    "taxable": 2400,
+    "gstPct": 12,
+    "gst": 288,
+    "amount": 2688,
+    "mode": "Cash",
+    "accountId": "",
+    "ref": "",
+    "costCentreId": "",
+    "narration": "Printing and stationery",
+    "status": "Pending Approval",
+    "log": [
+     {
+      "at": "2026-12-09T10:02:24.327Z",
+      "action": "Voucher raised",
+      "note": "Housekeeping · 2688",
+      "by": "Ramesh (Accountant)",
+      "role": "Accountant"
+     }
+    ],
+    "createdBy": "Ramesh (Accountant)",
+    "createdAt": "2026-12-09T10:02:24.327Z"
+   }
+  ],
+  "accounts": [
+   {
+    "id": "facc-cash",
+    "code": "CASH-01",
+    "name": "Cash in Hand - Billing Counter",
+    "kind": "Cash",
+    "bankName": "",
+    "accountNo": "",
+    "ifsc": "",
+    "branch": "",
+    "opening": 0,
+    "status": "Active",
+    "log": []
+   },
+   {
+    "id": "facc-bank",
+    "code": "BANK-01",
+    "name": "HDFC Bank - Current A/c",
+    "kind": "Bank",
+    "bankName": "HDFC Bank",
+    "accountNo": "50200012345678",
+    "ifsc": "HDFC0000123",
+    "branch": "Main Branch",
+    "opening": 0,
+    "status": "Active",
+    "log": []
+   }
+  ],
+  "bankTxns": [
+   {
+    "id": "btx_mxfylt4igtgh8",
+    "no": "BK/26-27/0001",
+    "accountId": "facc-cash",
+    "date": "2026-12-09",
+    "kind": "Receipt",
+    "inAmt": 500,
+    "mode": "Cash",
+    "refType": "Advance",
+    "refNo": "ADV/26-27/0001",
+    "narration": "Advance from Mr. Rahul Sharma (UHID-000001)",
+    "outAmt": 0,
+    "reconciled": false,
+    "by": "Sunil (Cashier)",
+    "at": "2026-12-09T10:02:24.306Z"
+   },
+   {
+    "id": "btx_mxfylt4kgaq30",
+    "no": "BK/26-27/0002",
+    "accountId": "facc-bank",
+    "date": "2026-12-09",
+    "kind": "Receipt",
+    "inAmt": 1030,
+    "mode": "UPI",
+    "refType": "Receipt",
+    "refNo": "RCP/26-27/0003",
+    "narration": "Received on OPD/26-27/0001",
+    "outAmt": 0,
+    "reconciled": false,
+    "by": "Sunil (Cashier)",
+    "at": "2026-12-09T10:02:24.308Z"
+   },
+   {
+    "id": "btx_mxfylt4lz9t6n",
+    "no": "BK/26-27/0003",
+    "accountId": "facc-cash",
+    "date": "2026-12-09",
+    "kind": "Receipt",
+    "inAmt": 500,
+    "mode": "Cash",
+    "refType": "Receipt",
+    "refNo": "RCP/26-27/0004",
+    "narration": "Received on OPD/26-27/0002",
+    "outAmt": 0,
+    "reconciled": false,
+    "by": "Sunil (Cashier)",
+    "at": "2026-12-09T10:02:24.309Z"
+   },
+   {
+    "id": "btx_mxfylt4mqmydj",
+    "no": "BK/26-27/0004",
+    "accountId": "facc-cash",
+    "date": "2026-12-09",
+    "kind": "Receipt",
+    "inAmt": 10000,
+    "mode": "Cash",
+    "refType": "Advance",
+    "refNo": "ADV/26-27/0002",
+    "narration": "Advance from Ms. Sneha Kulkarni (UHID-000004)",
+    "outAmt": 0,
+    "reconciled": false,
+    "by": "Sunil (Cashier)",
+    "at": "2026-12-09T10:02:24.310Z"
+   },
+   {
+    "id": "btx_mxfylt4od839z",
+    "no": "BK/26-27/0005",
+    "accountId": "facc-cash",
+    "date": "2026-12-09",
+    "kind": "Payment",
+    "outAmt": 4000,
+    "mode": "Cash",
+    "refType": "Refund",
+    "refNo": "REF/26-27/0001",
+    "narration": "Refund against ADV/26-27/0002",
+    "inAmt": 0,
+    "reconciled": false,
+    "by": "Sunil (Cashier)",
+    "at": "2026-12-09T10:02:24.312Z"
+   },
+   {
+    "id": "btx_mxfylt4p11e90",
+    "no": "BK/26-27/0006",
+    "accountId": "facc-bank",
+    "date": "2026-12-09",
+    "kind": "Receipt",
+    "inAmt": 4500,
+    "mode": "Card",
+    "refType": "Receipt",
+    "refNo": "RCP/26-27/0007",
+    "narration": "Received on OPD/26-27/0004",
+    "outAmt": 0,
+    "reconciled": false,
+    "by": "Sunil (Cashier)",
+    "at": "2026-12-09T10:02:24.313Z"
+   },
+   {
+    "id": "btx_mxfylt4spqbkg",
+    "no": "BK/26-27/0007",
+    "accountId": "facc-bank",
+    "date": "2026-12-09",
+    "kind": "Receipt",
+    "inAmt": 60000,
+    "mode": "NEFT / RTGS",
+    "refType": "Claim",
+    "refNo": "CLM/26-27/0001",
+    "narration": "Settlement from Star Health",
+    "outAmt": 0,
+    "reconciled": false,
+    "by": "Vikas (Finance Manager)",
+    "at": "2026-12-09T10:02:24.316Z"
+   },
+   {
+    "id": "btx_mxfylt4ygq6ee",
+    "no": "BK/26-27/0008",
+    "accountId": "facc-bank",
+    "date": "2026-12-09",
+    "kind": "Payment",
+    "outAmt": 30000,
+    "mode": "NEFT / RTGS",
+    "refType": "Vendor Payment",
+    "refNo": "AP/26-27/0001",
+    "narration": "Paid to MedSupply Pvt Ltd",
+    "inAmt": 0,
+    "reconciled": false,
+    "by": "Vikas (Finance Manager)",
+    "at": "2026-12-09T10:02:24.322Z"
+   },
+   {
+    "id": "btx_mxfylt50bjqej",
+    "no": "BK/26-27/0009",
+    "accountId": "facc-cash",
+    "date": "2026-12-09",
+    "kind": "Transfer Out",
+    "outAmt": 1000,
+    "mode": "Cash",
+    "refType": "Transfer",
+    "refNo": "DEP-DEMO",
+    "narration": "To HDFC Bank - Current A/c · Counter cash deposited in the bank",
+    "inAmt": 0,
+    "reconciled": false,
+    "by": "Sunil (Cashier)",
+    "at": "2026-12-09T10:02:24.324Z"
+   },
+   {
+    "id": "btx_mxfylt504rjp7",
+    "no": "BK/26-27/0010",
+    "accountId": "facc-bank",
+    "date": "2026-12-09",
+    "kind": "Transfer In",
+    "inAmt": 1000,
+    "mode": "Cash",
+    "refType": "Transfer",
+    "refNo": "DEP-DEMO",
+    "narration": "From Cash in Hand - Billing Counter · Counter cash deposited in the bank",
+    "outAmt": 0,
+    "reconciled": false,
+    "by": "Sunil (Cashier)",
+    "at": "2026-12-09T10:02:24.324Z"
+   },
+   {
+    "id": "btx_mxfylt52azzsx",
+    "no": "BK/26-27/0011",
+    "accountId": "facc-bank",
+    "date": "2026-12-09",
+    "kind": "Payment",
+    "outAmt": 8500,
+    "mode": "Net Banking",
+    "refType": "Expense",
+    "refNo": "EXP/26-27/0001",
+    "narration": "Electricity & Water · State Electricity Board",
+    "inAmt": 0,
+    "reconciled": false,
+    "by": "Anita (Accounts Manager)",
+    "at": "2026-12-09T10:02:24.326Z"
+   },
+   {
+    "id": "btx_mxfylt543zovt",
+    "no": "SHF/26-27/0001",
+    "accountId": "facc-cash",
+    "date": "2026-12-09",
+    "kind": "Shift Closing",
+    "inAmt": 0,
+    "outAmt": 0,
+    "mode": "Cash",
+    "refType": "Shift",
+    "refNo": "",
+    "narration": "Counted 6000 against 6000 · matched. ",
+    "expected": 6000,
+    "counted": 6000,
+    "variance": 0,
+    "reconciled": true,
+    "by": "Sunil (Cashier)",
+    "at": "2026-12-09T10:02:24.328Z"
+   },
+   {
+    "id": "btx_mxymlfhe6syi1",
+    "no": "BK/26-27/0012",
+    "accountId": "facc-bank",
+    "date": "2026-12-22",
+    "kind": "Receipt",
+    "inAmt": 4000,
+    "mode": "Cash",
+    "refType": "Receipt",
+    "refNo": "RCP/26-27/0009",
+    "narration": "Received on OPD/26-27/0008",
+    "outAmt": 0,
+    "reconciled": false,
+    "by": "finance (Finance Controller)",
+    "at": "2026-12-22T11:33:48.578Z"
+   },
+   {
+    "id": "btx_mxyq99q9eu56o",
+    "no": "BK/26-27/0013",
+    "accountId": "facc-bank",
+    "date": "2026-12-22",
+    "kind": "Receipt",
+    "inAmt": 23386,
+    "mode": "Cash",
+    "refType": "Receipt",
+    "refNo": "RCP/26-27/0010",
+    "narration": "Received on IPD/26-27/0002",
+    "outAmt": 0,
+    "reconciled": false,
+    "by": "finance (Finance Controller)",
+    "at": "2026-12-22T13:16:19.713Z"
+   }
+  ],
+  "journals": [
+   {
+    "id": "jv_mxfylt4iazsa1",
+    "no": "JV/26-27/0001",
+    "date": "2026-12-09",
+    "narration": "Advance ADV/26-27/0001 from Mr. Rahul Sharma (UHID-000001)",
+    "source": "Advance",
+    "refNo": "ADV/26-27/0001",
+    "lines": [
+     {
+      "code": "1000",
+      "name": "Cash in Hand",
+      "type": "Asset",
+      "debit": 500,
+      "credit": 0,
+      "note": ""
+     },
+     {
+      "code": "1200",
+      "name": "Patient Advances",
+      "type": "Liability",
+      "debit": 0,
+      "credit": 500,
+      "note": ""
+     }
+    ],
+    "debit": 500,
+    "credit": 500,
+    "auto": true,
+    "by": "Sunil (Cashier)",
+    "role": "Cashier",
+    "at": "2026-12-09T10:02:24.306Z"
+   },
+   {
+    "id": "jv_mxfylt4j01i20",
+    "no": "JV/26-27/0002",
+    "date": "2026-12-09",
+    "narration": "Invoice INV/26-27/0001 · OPD billing",
+    "source": "Bill",
+    "refNo": "INV/26-27/0001",
+    "lines": [
+     {
+      "code": "1100",
+      "name": "Patient Receivables",
+      "type": "Asset",
+      "debit": 1530,
+      "credit": 0,
+      "note": ""
+     },
+     {
+      "code": "3000",
+      "name": "Hospital Revenue",
+      "type": "Income",
+      "debit": 0,
+      "credit": 1530,
+      "note": ""
+     }
+    ],
+    "debit": 1530,
+    "credit": 1530,
+    "auto": true,
+    "by": "Priya (Billing Executive)",
+    "role": "Billing Executive",
+    "at": "2026-12-09T10:02:24.307Z"
+   },
+   {
+    "id": "jv_mxfylt4k3qa8k",
+    "no": "JV/26-27/0003",
+    "date": "2026-12-09",
+    "narration": "Advance ADV/26-27/0001 adjusted against INV/26-27/0001",
+    "source": "Advance Adjustment",
+    "refNo": "RCP/26-27/0002",
+    "lines": [
+     {
+      "code": "1200",
+      "name": "Patient Advances",
+      "type": "Liability",
+      "debit": 500,
+      "credit": 0,
+      "note": ""
+     },
+     {
+      "code": "1100",
+      "name": "Patient Receivables",
+      "type": "Asset",
+      "debit": 0,
+      "credit": 500,
+      "note": ""
+     }
+    ],
+    "debit": 500,
+    "credit": 500,
+    "auto": true,
+    "by": "Sunil (Cashier)",
+    "role": "Cashier",
+    "at": "2026-12-09T10:02:24.308Z"
+   },
+   {
+    "id": "jv_mxfylt4k7gczn",
+    "no": "JV/26-27/0004",
+    "date": "2026-12-09",
+    "narration": "Receipt RCP/26-27/0003 against INV/26-27/0001",
+    "source": "Receipt",
+    "refNo": "RCP/26-27/0003",
+    "lines": [
+     {
+      "code": "1010",
+      "name": "Bank Accounts",
+      "type": "Asset",
+      "debit": 1030,
+      "credit": 0,
+      "note": ""
+     },
+     {
+      "code": "1100",
+      "name": "Patient Receivables",
+      "type": "Asset",
+      "debit": 0,
+      "credit": 1030,
+      "note": ""
+     }
+    ],
+    "debit": 1030,
+    "credit": 1030,
+    "auto": true,
+    "by": "Sunil (Cashier)",
+    "role": "Cashier",
+    "at": "2026-12-09T10:02:24.308Z"
+   },
+   {
+    "id": "jv_mxfylt4ldqtj7",
+    "no": "JV/26-27/0005",
+    "date": "2026-12-09",
+    "narration": "Invoice INV/26-27/0002 · OPD billing",
+    "source": "Bill",
+    "refNo": "INV/26-27/0002",
+    "lines": [
+     {
+      "code": "1100",
+      "name": "Patient Receivables",
+      "type": "Asset",
+      "debit": 1045,
+      "credit": 0,
+      "note": ""
+     },
+     {
+      "code": "3000",
+      "name": "Hospital Revenue",
+      "type": "Income",
+      "debit": 0,
+      "credit": 1045,
+      "note": ""
+     }
+    ],
+    "debit": 1045,
+    "credit": 1045,
+    "auto": true,
+    "by": "Priya (Billing Executive)",
+    "role": "Billing Executive",
+    "at": "2026-12-09T10:02:24.309Z"
+   },
+   {
+    "id": "jv_mxfylt4lwhj1i",
+    "no": "JV/26-27/0006",
+    "date": "2026-12-09",
+    "narration": "Receipt RCP/26-27/0004 against INV/26-27/0002",
+    "source": "Receipt",
+    "refNo": "RCP/26-27/0004",
+    "lines": [
+     {
+      "code": "1000",
+      "name": "Cash in Hand",
+      "type": "Asset",
+      "debit": 500,
+      "credit": 0,
+      "note": ""
+     },
+     {
+      "code": "1100",
+      "name": "Patient Receivables",
+      "type": "Asset",
+      "debit": 0,
+      "credit": 500,
+      "note": ""
+     }
+    ],
+    "debit": 500,
+    "credit": 500,
+    "auto": true,
+    "by": "Sunil (Cashier)",
+    "role": "Cashier",
+    "at": "2026-12-09T10:02:24.309Z"
+   },
+   {
+    "id": "jv_mxfylt4l094b9",
+    "no": "JV/26-27/0007",
+    "date": "2026-10-28",
+    "narration": "Invoice INV/26-27/0003 · OPD billing",
+    "source": "Bill",
+    "refNo": "INV/26-27/0003",
+    "lines": [
+     {
+      "code": "1100",
+      "name": "Patient Receivables",
+      "type": "Asset",
+      "debit": 8500,
+      "credit": 0,
+      "note": ""
+     },
+     {
+      "code": "3000",
+      "name": "Hospital Revenue",
+      "type": "Income",
+      "debit": 0,
+      "credit": 8500,
+      "note": ""
+     }
+    ],
+    "debit": 8500,
+    "credit": 8500,
+    "auto": true,
+    "by": "Priya (Billing Executive)",
+    "role": "Billing Executive",
+    "at": "2026-12-09T10:02:24.310Z"
+   },
+   {
+    "id": "jv_mxfylt4mw288k",
+    "no": "JV/26-27/0008",
+    "date": "2026-12-09",
+    "narration": "Advance ADV/26-27/0002 from Ms. Sneha Kulkarni (UHID-000004)",
+    "source": "Advance",
+    "refNo": "ADV/26-27/0002",
+    "lines": [
+     {
+      "code": "1000",
+      "name": "Cash in Hand",
+      "type": "Asset",
+      "debit": 10000,
+      "credit": 0,
+      "note": ""
+     },
+     {
+      "code": "1200",
+      "name": "Patient Advances",
+      "type": "Liability",
+      "debit": 0,
+      "credit": 10000,
+      "note": ""
+     }
+    ],
+    "debit": 10000,
+    "credit": 10000,
+    "auto": true,
+    "by": "Sunil (Cashier)",
+    "role": "Cashier",
+    "at": "2026-12-09T10:02:24.310Z"
+   },
+   {
+    "id": "jv_mxfylt4na6zk9",
+    "no": "JV/26-27/0009",
+    "date": "2026-12-09",
+    "narration": "Refund REF/26-27/0001 approved against ADV/26-27/0002",
+    "source": "Refund",
+    "refNo": "REF/26-27/0001",
+    "lines": [
+     {
+      "code": "3000",
+      "name": "Hospital Revenue",
+      "type": "Income",
+      "debit": 4000,
+      "credit": 0,
+      "note": ""
+     },
+     {
+      "code": "2200",
+      "name": "Refunds Payable",
+      "type": "Liability",
+      "debit": 0,
+      "credit": 4000,
+      "note": ""
+     }
+    ],
+    "debit": 4000,
+    "credit": 4000,
+    "auto": true,
+    "by": "Vikas (Finance Manager)",
+    "role": "Finance Manager",
+    "at": "2026-12-09T10:02:24.311Z"
+   },
+   {
+    "id": "jv_mxfylt4om11jx",
+    "no": "JV/26-27/0010",
+    "date": "2026-12-09",
+    "narration": "Refund REF/26-27/0001 paid",
+    "source": "Refund Payment",
+    "refNo": "REF/26-27/0001",
+    "lines": [
+     {
+      "code": "2200",
+      "name": "Refunds Payable",
+      "type": "Liability",
+      "debit": 4000,
+      "credit": 0,
+      "note": ""
+     },
+     {
+      "code": "1000",
+      "name": "Cash in Hand",
+      "type": "Asset",
+      "debit": 0,
+      "credit": 4000,
+      "note": ""
+     }
+    ],
+    "debit": 4000,
+    "credit": 4000,
+    "auto": true,
+    "by": "Sunil (Cashier)",
+    "role": "Cashier",
+    "at": "2026-12-09T10:02:24.312Z"
+   },
+   {
+    "id": "jv_mxfylt4pxt73h",
+    "no": "JV/26-27/0011",
+    "date": "2026-12-09",
+    "narration": "Invoice INV/26-27/0004 · OPD billing",
+    "source": "Bill",
+    "refNo": "INV/26-27/0004",
+    "lines": [
+     {
+      "code": "1100",
+      "name": "Patient Receivables",
+      "type": "Asset",
+      "debit": 4500,
+      "credit": 0,
+      "note": ""
+     },
+     {
+      "code": "3000",
+      "name": "Hospital Revenue",
+      "type": "Income",
+      "debit": 0,
+      "credit": 4500,
+      "note": ""
+     }
+    ],
+    "debit": 4500,
+    "credit": 4500,
+    "auto": true,
+    "by": "Priya (Billing Executive)",
+    "role": "Billing Executive",
+    "at": "2026-12-09T10:02:24.313Z"
+   },
+   {
+    "id": "jv_mxfylt4pa6lkj",
+    "no": "JV/26-27/0012",
+    "date": "2026-12-09",
+    "narration": "Receipt RCP/26-27/0007 against INV/26-27/0004",
+    "source": "Receipt",
+    "refNo": "RCP/26-27/0007",
+    "lines": [
+     {
+      "code": "1010",
+      "name": "Bank Accounts",
+      "type": "Asset",
+      "debit": 4500,
+      "credit": 0,
+      "note": ""
+     },
+     {
+      "code": "1100",
+      "name": "Patient Receivables",
+      "type": "Asset",
+      "debit": 0,
+      "credit": 4500,
+      "note": ""
+     }
+    ],
+    "debit": 4500,
+    "credit": 4500,
+    "auto": true,
+    "by": "Sunil (Cashier)",
+    "role": "Cashier",
+    "at": "2026-12-09T10:02:24.313Z"
+   },
+   {
+    "id": "jv_mxfylt4pyn8f3",
+    "no": "JV/26-27/0013",
+    "date": "2026-12-09",
+    "narration": "Invoice INV/26-27/0005 · IPD billing",
+    "source": "Bill",
+    "refNo": "INV/26-27/0005",
+    "lines": [
+     {
+      "code": "1110",
+      "name": "Insurance / TPA Receivables",
+      "type": "Asset",
+      "debit": 74562,
+      "credit": 0,
+      "note": ""
+     },
+     {
+      "code": "3000",
+      "name": "Hospital Revenue",
+      "type": "Income",
+      "debit": 0,
+      "credit": 74400,
+      "note": ""
+     },
+     {
+      "code": "2100",
+      "name": "GST Payable",
+      "type": "Liability",
+      "debit": 0,
+      "credit": 162,
+      "note": ""
+     }
+    ],
+    "debit": 74562,
+    "credit": 74562,
+    "auto": true,
+    "by": "Priya (Billing Executive)",
+    "role": "Billing Executive",
+    "at": "2026-12-09T10:02:24.313Z"
+   },
+   {
+    "id": "jv_mxfylt4te096a",
+    "no": "JV/26-27/0014",
+    "date": "2026-12-09",
+    "narration": "Claim CLM/26-27/0001 settled by Star Health",
+    "source": "Claim Settlement",
+    "refNo": "CLM/26-27/0001",
+    "lines": [
+     {
+      "code": "1010",
+      "name": "Bank Accounts",
+      "type": "Asset",
+      "debit": 60000,
+      "credit": 0,
+      "note": ""
+     },
+     {
+      "code": "1100",
+      "name": "Patient Receivables",
+      "type": "Asset",
+      "debit": 2000,
+      "credit": 0,
+      "note": ""
+     },
+     {
+      "code": "1100",
+      "name": "Patient Receivables",
+      "type": "Asset",
+      "debit": 8000,
+      "credit": 0,
+      "note": ""
+     },
+     {
+      "code": "1110",
+      "name": "Insurance / TPA Receivables",
+      "type": "Asset",
+      "debit": 0,
+      "credit": 70000,
+      "note": ""
+     }
+    ],
+    "debit": 70000,
+    "credit": 70000,
+    "auto": true,
+    "by": "Vikas (Finance Manager)",
+    "role": "Finance Manager",
+    "at": "2026-12-09T10:02:24.317Z"
+   },
+   {
+    "id": "jv_mxfylt4ty9w9h",
+    "no": "JV/26-27/0015",
+    "date": "2026-12-09",
+    "narration": "Invoice INV/26-27/0006 · OPD billing",
+    "source": "Bill",
+    "refNo": "INV/26-27/0006",
+    "lines": [
+     {
+      "code": "1110",
+      "name": "Insurance / TPA Receivables",
+      "type": "Asset",
+      "debit": 4400,
+      "credit": 0,
+      "note": ""
+     },
+     {
+      "code": "3000",
+      "name": "Hospital Revenue",
+      "type": "Income",
+      "debit": 0,
+      "credit": 4400,
+      "note": ""
+     }
+    ],
+    "debit": 4400,
+    "credit": 4400,
+    "auto": true,
+    "by": "Priya (Billing Executive)",
+    "role": "Billing Executive",
+    "at": "2026-12-09T10:02:24.317Z"
+   },
+   {
+    "id": "jv_mxfylt4un5ne7",
+    "no": "JV/26-27/0016",
+    "date": "2026-12-09",
+    "narration": "Invoice INV/26-27/0007 · OPD billing",
+    "source": "Bill",
+    "refNo": "INV/26-27/0007",
+    "lines": [
+     {
+      "code": "1100",
+      "name": "Patient Receivables",
+      "type": "Asset",
+      "debit": 400,
+      "credit": 0,
+      "note": ""
+     },
+     {
+      "code": "3000",
+      "name": "Hospital Revenue",
+      "type": "Income",
+      "debit": 0,
+      "credit": 400,
+      "note": ""
+     }
+    ],
+    "debit": 400,
+    "credit": 400,
+    "auto": true,
+    "by": "Priya (Billing Executive)",
+    "role": "Billing Executive",
+    "at": "2026-12-09T10:02:24.318Z"
+   },
+   {
+    "id": "jv_mxfylt4uz7zd5",
+    "no": "JV/26-27/0017",
+    "date": "2026-12-09",
+    "narration": "Invoice INV/26-27/0007 cancelled · Raised on the wrong patient",
+    "source": "Bill Cancellation",
+    "refNo": "INV/26-27/0007",
+    "lines": [
+     {
+      "code": "3000",
+      "name": "Hospital Revenue",
+      "type": "Income",
+      "debit": 400,
+      "credit": 0,
+      "note": ""
+     },
+     {
+      "code": "1100",
+      "name": "Patient Receivables",
+      "type": "Asset",
+      "debit": 0,
+      "credit": 400,
+      "note": ""
+     }
+    ],
+    "debit": 400,
+    "credit": 400,
+    "auto": true,
+    "by": "Vikas (Finance Manager)",
+    "role": "Finance Manager",
+    "at": "2026-12-09T10:02:24.318Z"
+   },
+   {
+    "id": "jv_mxfylt4v7na1n",
+    "no": "JV/26-27/0018",
+    "date": "2026-12-09",
+    "narration": "Invoice INV/26-27/0008 · OPD billing",
+    "source": "Bill",
+    "refNo": "INV/26-27/0008",
+    "lines": [
+     {
+      "code": "1100",
+      "name": "Patient Receivables",
+      "type": "Asset",
+      "debit": 3500,
+      "credit": 0,
+      "note": ""
+     },
+     {
+      "code": "3000",
+      "name": "Hospital Revenue",
+      "type": "Income",
+      "debit": 0,
+      "credit": 3500,
+      "note": ""
+     }
+    ],
+    "debit": 3500,
+    "credit": 3500,
+    "auto": true,
+    "by": "Priya (Billing Executive)",
+    "role": "Billing Executive",
+    "at": "2026-12-09T10:02:24.319Z"
+   },
+   {
+    "id": "jv_mxfylt4xxhzif",
+    "no": "JV/26-27/0019",
+    "date": "2026-12-09",
+    "narration": "MedSupply Pvt Ltd invoice MS-4471 · Medical Consumables",
+    "source": "Payable",
+    "refNo": "AP/26-27/0001",
+    "lines": [
+     {
+      "code": "4000",
+      "name": "Operating Expenses",
+      "type": "Expense",
+      "debit": 50000,
+      "credit": 0,
+      "note": ""
+     },
+     {
+      "code": "2100",
+      "name": "GST Payable",
+      "type": "Liability",
+      "debit": 6000,
+      "credit": 0,
+      "note": ""
+     },
+     {
+      "code": "2000",
+      "name": "Sundry Creditors",
+      "type": "Liability",
+      "debit": 0,
+      "credit": 56000,
+      "note": ""
+     }
+    ],
+    "debit": 56000,
+    "credit": 56000,
+    "auto": true,
+    "by": "Vikas (Finance Manager)",
+    "role": "Finance Manager",
+    "at": "2026-12-09T10:02:24.321Z"
+   },
+   {
+    "id": "jv_mxfylt4ycgnpo",
+    "no": "JV/26-27/0020",
+    "date": "2026-12-09",
+    "narration": "Paid MedSupply Pvt Ltd against MS-4471",
+    "source": "Vendor Payment",
+    "refNo": "AP/26-27/0001",
+    "lines": [
+     {
+      "code": "2000",
+      "name": "Sundry Creditors",
+      "type": "Liability",
+      "debit": 30000,
+      "credit": 0,
+      "note": ""
+     },
+     {
+      "code": "1010",
+      "name": "Bank Accounts",
+      "type": "Asset",
+      "debit": 0,
+      "credit": 30000,
+      "note": ""
+     }
+    ],
+    "debit": 30000,
+    "credit": 30000,
+    "auto": true,
+    "by": "Vikas (Finance Manager)",
+    "role": "Finance Manager",
+    "at": "2026-12-09T10:02:24.322Z"
+   },
+   {
+    "id": "jv_mxfylt4zjs203",
+    "no": "JV/26-27/0021",
+    "date": "2026-11-04",
+    "narration": "CleanCare Services invoice CC-208 · Housekeeping",
+    "source": "Payable",
+    "refNo": "AP/26-27/0002",
+    "lines": [
+     {
+      "code": "4000",
+      "name": "Operating Expenses",
+      "type": "Expense",
+      "debit": 12000,
+      "credit": 0,
+      "note": ""
+     },
+     {
+      "code": "2100",
+      "name": "GST Payable",
+      "type": "Liability",
+      "debit": 2160,
+      "credit": 0,
+      "note": ""
+     },
+     {
+      "code": "2000",
+      "name": "Sundry Creditors",
+      "type": "Liability",
+      "debit": 0,
+      "credit": 14160,
+      "note": ""
+     }
+    ],
+    "debit": 14160,
+    "credit": 14160,
+    "auto": true,
+    "by": "Vikas (Finance Manager)",
+    "role": "Finance Manager",
+    "at": "2026-12-09T10:02:24.323Z"
+   },
+   {
+    "id": "jv_mxfylt5098b9a",
+    "no": "JV/26-27/0022",
+    "date": "2026-12-09",
+    "narration": "Transfer Cash in Hand - Billing Counter to HDFC Bank - Current A/c",
+    "source": "Bank Transfer",
+    "refNo": "DEP-DEMO",
+    "lines": [
+     {
+      "code": "1010",
+      "name": "Bank Accounts",
+      "type": "Asset",
+      "debit": 1000,
+      "credit": 0,
+      "note": ""
+     },
+     {
+      "code": "1000",
+      "name": "Cash in Hand",
+      "type": "Asset",
+      "debit": 0,
+      "credit": 1000,
+      "note": ""
+     }
+    ],
+    "debit": 1000,
+    "credit": 1000,
+    "auto": true,
+    "by": "Sunil (Cashier)",
+    "role": "Cashier",
+    "at": "2026-12-09T10:02:24.324Z"
+   },
+   {
+    "id": "jv_mxfylt52ujpqn",
+    "no": "JV/26-27/0023",
+    "date": "2026-12-09",
+    "narration": "Electricity & Water paid to State Electricity Board",
+    "source": "Expense",
+    "refNo": "EXP/26-27/0001",
+    "lines": [
+     {
+      "code": "4000",
+      "name": "Operating Expenses",
+      "type": "Expense",
+      "debit": 8500,
+      "credit": 0,
+      "note": ""
+     },
+     {
+      "code": "1010",
+      "name": "Bank Accounts",
+      "type": "Asset",
+      "debit": 0,
+      "credit": 8500,
+      "note": ""
+     }
+    ],
+    "debit": 8500,
+    "credit": 8500,
+    "auto": true,
+    "by": "Anita (Accounts Manager)",
+    "role": "Accounts Manager",
+    "at": "2026-12-09T10:02:24.326Z"
+   },
+   {
+    "id": "jv_mxfylt53gnua3",
+    "no": "JV/26-27/0024",
+    "date": "2026-12-09",
+    "narration": "Bank charges for the month",
+    "source": "Manual",
+    "refNo": "BC-DEMO",
+    "lines": [
+     {
+      "code": "4000",
+      "name": "Operating Expenses",
+      "type": "Expense",
+      "debit": 1180,
+      "credit": 0,
+      "note": "Bank charges"
+     },
+     {
+      "code": "1010",
+      "name": "Bank Accounts",
+      "type": "Asset",
+      "debit": 0,
+      "credit": 1180,
+      "note": ""
+     }
+    ],
+    "debit": 1180,
+    "credit": 1180,
+    "auto": false,
+    "by": "Ramesh (Accountant)",
+    "role": "Accountant",
+    "at": "2026-12-09T10:02:24.327Z"
+   },
+   {
+    "id": "jv_mxymfo9zkc9hw",
+    "no": "JV/26-27/0025",
+    "date": "2026-12-22",
+    "narration": "Invoice INV/26-27/0009 · OPD billing",
+    "source": "Bill",
+    "refNo": "INV/26-27/0009",
+    "lines": [
+     {
+      "code": "1100",
+      "name": "Patient Receivables",
+      "type": "Asset",
+      "debit": 4118,
+      "credit": 0,
+      "note": ""
+     },
+     {
+      "code": "3000",
+      "name": "Hospital Revenue",
+      "type": "Income",
+      "debit": 0,
+      "credit": 4118,
+      "note": ""
+     }
+    ],
+    "debit": 4118,
+    "credit": 4118,
+    "auto": true,
+    "by": "finance (Finance Controller)",
+    "role": "Finance Controller",
+    "at": "2026-12-22T11:29:20.039Z"
+   },
+   {
+    "id": "jv_mxymlfhesz23f",
+    "no": "JV/26-27/0026",
+    "date": "2026-12-22",
+    "narration": "Receipt RCP/26-27/0009 against INV/26-27/0009",
+    "source": "Receipt",
+    "refNo": "RCP/26-27/0009",
+    "lines": [
+     {
+      "code": "1010",
+      "name": "Bank Accounts",
+      "type": "Asset",
+      "debit": 4000,
+      "credit": 0,
+      "note": ""
+     },
+     {
+      "code": "1100",
+      "name": "Patient Receivables",
+      "type": "Asset",
+      "debit": 0,
+      "credit": 4000,
+      "note": ""
+     }
+    ],
+    "debit": 4000,
+    "credit": 4000,
+    "auto": true,
+    "by": "finance (Finance Controller)",
+    "role": "Finance Controller",
+    "at": "2026-12-22T11:33:48.578Z"
+   },
+   {
+    "id": "jv_mxyq8vxuk797g",
+    "no": "JV/26-27/0027",
+    "date": "2026-12-22",
+    "narration": "Invoice INV/26-27/0010 · IPD billing",
+    "source": "Bill",
+    "refNo": "INV/26-27/0010",
+    "lines": [
+     {
+      "code": "1100",
+      "name": "Patient Receivables",
+      "type": "Asset",
+      "debit": 23386,
+      "credit": 0,
+      "note": ""
+     },
+     {
+      "code": "3000",
+      "name": "Hospital Revenue",
+      "type": "Income",
+      "debit": 0,
+      "credit": 23386,
+      "note": ""
+     }
+    ],
+    "debit": 23386,
+    "credit": 23386,
+    "auto": true,
+    "by": "finance (Finance Controller)",
+    "role": "Finance Controller",
+    "at": "2026-12-22T13:16:01.842Z"
+   },
+   {
+    "id": "jv_mxyq99q9emztz",
+    "no": "JV/26-27/0028",
+    "date": "2026-12-22",
+    "narration": "Receipt RCP/26-27/0010 against INV/26-27/0010",
+    "source": "Receipt",
+    "refNo": "RCP/26-27/0010",
+    "lines": [
+     {
+      "code": "1010",
+      "name": "Bank Accounts",
+      "type": "Asset",
+      "debit": 23386,
+      "credit": 0,
+      "note": ""
+     },
+     {
+      "code": "1100",
+      "name": "Patient Receivables",
+      "type": "Asset",
+      "debit": 0,
+      "credit": 23386,
+      "note": ""
+     }
+    ],
+    "debit": 23386,
+    "credit": 23386,
+    "auto": true,
+    "by": "finance (Finance Controller)",
+    "role": "Finance Controller",
+    "at": "2026-12-22T13:16:19.713Z"
+   }
+  ],
+  "audit": [
+   {
+    "id": "fau_mxfylt4ish0dd",
+    "at": "2026-12-09T10:02:24.306Z",
+    "area": "Billing",
+    "action": "Bill created",
+    "ref": "OPD/26-27/0001",
+    "note": "Mr. Rahul Sharma (UHID-000001) · OPD · Rs. 1800",
+    "by": "Priya (Billing Executive)",
+    "role": "Billing Executive"
+   },
+   {
+    "id": "fau_mxfylt4imqc8x",
+    "at": "2026-12-09T10:02:24.306Z",
+    "area": "Advance Payments",
+    "action": "Advance collected",
+    "ref": "ADV/26-27/0001",
+    "note": "Mr. Rahul Sharma (UHID-000001) · Rs. 500",
+    "by": "Sunil (Cashier)",
+    "role": "Cashier"
+   },
+   {
+    "id": "fau_mxfylt4jdqs4m",
+    "at": "2026-12-09T10:02:24.307Z",
+    "area": "Discount Approvals",
+    "action": "Discount requested",
+    "ref": "DSC/26-27/0001",
+    "note": "OPD/26-27/0001 · Mr. Rahul Sharma (UHID-000001) · 15%",
+    "by": "Priya (Billing Executive)",
+    "role": "Billing Executive"
+   },
+   {
+    "id": "fau_mxfylt4jdtie4",
+    "at": "2026-12-09T10:02:24.307Z",
+    "area": "Discount Approvals",
+    "action": "Discount approved",
+    "ref": "DSC/26-27/0001",
+    "note": "OPD/26-27/0001 · 15%",
+    "by": "Vikas (Finance Manager)",
+    "role": "Finance Manager"
+   },
+   {
+    "id": "fau_mxfylt4j297wg",
+    "at": "2026-12-09T10:02:24.307Z",
+    "area": "Billing",
+    "action": "Final invoice generated",
+    "ref": "INV/26-27/0001",
+    "note": "Rs. 1530 · General",
+    "by": "Priya (Billing Executive)",
+    "role": "Billing Executive"
+   },
+   {
+    "id": "fau_mxfylt4kxom7c",
+    "at": "2026-12-09T10:02:24.308Z",
+    "area": "Advance Payments",
+    "action": "Advance adjusted",
+    "ref": "ADV/26-27/0001",
+    "note": "OPD/26-27/0001 · Rs. 500",
+    "by": "Sunil (Cashier)",
+    "role": "Cashier"
+   },
+   {
+    "id": "fau_mxfylt4knekvd",
+    "at": "2026-12-09T10:02:24.308Z",
+    "area": "Payment Collection",
+    "action": "Payment received",
+    "ref": "RCP/26-27/0003",
+    "note": "OPD/26-27/0001 · UPI · Rs. 1030",
+    "by": "Sunil (Cashier)",
+    "role": "Cashier"
+   },
+   {
+    "id": "fau_mxfylt4l4502a",
+    "at": "2026-12-09T10:02:24.309Z",
+    "area": "Billing",
+    "action": "Bill created",
+    "ref": "OPD/26-27/0002",
+    "note": "Ms. Priya Patil (UHID-000002) · OPD · Rs. 1045",
+    "by": "Priya (Billing Executive)",
+    "role": "Billing Executive"
+   },
+   {
+    "id": "fau_mxfylt4luxipi",
+    "at": "2026-12-09T10:02:24.309Z",
+    "area": "Billing",
+    "action": "Final invoice generated",
+    "ref": "INV/26-27/0002",
+    "note": "Rs. 1045 · General",
+    "by": "Priya (Billing Executive)",
+    "role": "Billing Executive"
+   },
+   {
+    "id": "fau_mxfylt4lhyun8",
+    "at": "2026-12-09T10:02:24.309Z",
+    "area": "Payment Collection",
+    "action": "Payment received",
+    "ref": "RCP/26-27/0004",
+    "note": "OPD/26-27/0002 · Cash · Rs. 500",
+    "by": "Sunil (Cashier)",
+    "role": "Cashier"
+   },
+   {
+    "id": "fau_mxfylt4logon9",
+    "at": "2026-12-09T10:02:24.309Z",
+    "area": "Billing",
+    "action": "Bill created",
+    "ref": "OPD/26-27/0003",
+    "note": "Mr. Amit Deshmukh (UHID-000003) · OPD · Rs. 8500",
+    "by": "Priya (Billing Executive)",
+    "role": "Billing Executive"
+   },
+   {
+    "id": "fau_mxfylt4mlds93",
+    "at": "2026-12-09T10:02:24.310Z",
+    "area": "Billing",
+    "action": "Final invoice generated",
+    "ref": "INV/26-27/0003",
+    "note": "Rs. 8500 · General",
+    "by": "Priya (Billing Executive)",
+    "role": "Billing Executive"
+   },
+   {
+    "id": "fau_mxfylt4m4124s",
+    "at": "2026-12-09T10:02:24.310Z",
+    "area": "Advance Payments",
+    "action": "Advance collected",
+    "ref": "ADV/26-27/0002",
+    "note": "Ms. Sneha Kulkarni (UHID-000004) · Rs. 10000",
+    "by": "Sunil (Cashier)",
+    "role": "Cashier"
+   },
+   {
+    "id": "fau_mxfylt4mqp9jr",
+    "at": "2026-12-09T10:02:24.310Z",
+    "area": "Refund Management",
+    "action": "Refund requested",
+    "ref": "REF/26-27/0001",
+    "note": "Ms. Sneha Kulkarni (UHID-000004) · ADV/26-27/0002 · Rs. 4000",
+    "by": "Sunil (Cashier)",
+    "role": "Cashier"
+   },
+   {
+    "id": "fau_mxfylt4nsyets",
+    "at": "2026-12-09T10:02:24.311Z",
+    "area": "Refund Management",
+    "action": "Refund approved",
+    "ref": "REF/26-27/0001",
+    "note": "ADV/26-27/0002 · Rs. 4000 · Verified with the ward",
+    "by": "Vikas (Finance Manager)",
+    "role": "Finance Manager"
+   },
+   {
+    "id": "fau_mxfylt4o4mvek",
+    "at": "2026-12-09T10:02:24.312Z",
+    "area": "Refund Management",
+    "action": "Refund paid",
+    "ref": "REF/26-27/0001",
+    "note": "Cash · Rs. 4000",
+    "by": "Sunil (Cashier)",
+    "role": "Cashier"
+   },
+   {
+    "id": "fau_mxfylt4pfi04q",
+    "at": "2026-12-09T10:02:24.313Z",
+    "area": "Billing",
+    "action": "Bill created",
+    "ref": "OPD/26-27/0004",
+    "note": "Mr. Vikas Joshi (UHID-000005) · OPD · Rs. 4500",
+    "by": "Priya (Billing Executive)",
+    "role": "Billing Executive"
+   },
+   {
+    "id": "fau_mxfylt4py720r",
+    "at": "2026-12-09T10:02:24.313Z",
+    "area": "Billing",
+    "action": "Final invoice generated",
+    "ref": "INV/26-27/0004",
+    "note": "Rs. 4500 · General",
+    "by": "Priya (Billing Executive)",
+    "role": "Billing Executive"
+   },
+   {
+    "id": "fau_mxfylt4p0r1wp",
+    "at": "2026-12-09T10:02:24.313Z",
+    "area": "Payment Collection",
+    "action": "Payment received",
+    "ref": "RCP/26-27/0007",
+    "note": "OPD/26-27/0004 · Card · Rs. 4500",
+    "by": "Sunil (Cashier)",
+    "role": "Cashier"
+   },
+   {
+    "id": "fau_mxfylt4psouxu",
+    "at": "2026-12-09T10:02:24.313Z",
+    "area": "Billing",
+    "action": "Bill created",
+    "ref": "IPD/26-27/0001",
+    "note": "Mr. Ramesh Gupta (UHID-000009) · IPD · Rs. 74562",
+    "by": "Priya (Billing Executive)",
+    "role": "Billing Executive"
+   },
+   {
+    "id": "fau_mxfylt4pu8rdw",
+    "at": "2026-12-09T10:02:24.313Z",
+    "area": "Billing",
+    "action": "Final invoice generated",
+    "ref": "INV/26-27/0005",
+    "note": "Rs. 74562 · Insurance / TPA",
+    "by": "Priya (Billing Executive)",
+    "role": "Billing Executive"
+   },
+   {
+    "id": "fau_mxfylt4q4sm1s",
+    "at": "2026-12-09T10:02:24.314Z",
+    "area": "TPA Claims",
+    "action": "Claim created",
+    "ref": "CLM/26-27/0001",
+    "note": "IPD/26-27/0001 · Star Health · Rs. 70000",
+    "by": "Priya (Billing Executive)",
+    "role": "Billing Executive"
+   },
+   {
+    "id": "fau_mxfylt4qb203d",
+    "at": "2026-12-09T10:02:24.314Z",
+    "area": "TPA Claims",
+    "action": "Claim Pre-Auth Approved",
+    "ref": "CLM/26-27/0001",
+    "note": "IPD/26-27/0001 · Star Health",
+    "by": "Priya (Billing Executive)",
+    "role": "Billing Executive"
+   },
+   {
+    "id": "fau_mxfylt4qn0a48",
+    "at": "2026-12-09T10:02:24.314Z",
+    "area": "TPA Claims",
+    "action": "Claim Submitted",
+    "ref": "CLM/26-27/0001",
+    "note": "IPD/26-27/0001 · Star Health",
+    "by": "Priya (Billing Executive)",
+    "role": "Billing Executive"
+   },
+   {
+    "id": "fau_mxfylt4rj0huu",
+    "at": "2026-12-09T10:02:24.315Z",
+    "area": "TPA Claims",
+    "action": "Claim Query Raised",
+    "ref": "CLM/26-27/0001",
+    "note": "IPD/26-27/0001 · Star Health",
+    "by": "Priya (Billing Executive)",
+    "role": "Billing Executive"
+   },
+   {
+    "id": "fau_mxfylt4rb65lq",
+    "at": "2026-12-09T10:02:24.315Z",
+    "area": "TPA Claims",
+    "action": "Claim Submitted",
+    "ref": "CLM/26-27/0001",
+    "note": "IPD/26-27/0001 · Star Health",
+    "by": "Priya (Billing Executive)",
+    "role": "Billing Executive"
+   },
+   {
+    "id": "fau_mxfylt4s321ep",
+    "at": "2026-12-09T10:02:24.316Z",
+    "area": "TPA Claims",
+    "action": "Claim Approved",
+    "ref": "CLM/26-27/0001",
+    "note": "IPD/26-27/0001 · Star Health",
+    "by": "Vikas (Finance Manager)",
+    "role": "Finance Manager"
+   },
+   {
+    "id": "fau_mxfylt4temfid",
+    "at": "2026-12-09T10:02:24.317Z",
+    "area": "TPA Claims",
+    "action": "Claim settled",
+    "ref": "CLM/26-27/0001",
+    "note": "Star Health · Rs. 60000 · shortfall Rs. 8000",
+    "by": "Vikas (Finance Manager)",
+    "role": "Finance Manager"
+   },
+   {
+    "id": "fau_mxfylt4tqo8mm",
+    "at": "2026-12-09T10:02:24.317Z",
+    "area": "Billing",
+    "action": "Bill created",
+    "ref": "OPD/26-27/0005",
+    "note": "Mr. Suresh Pawar (UHID-000007) · OPD · Rs. 4400",
+    "by": "Priya (Billing Executive)",
+    "role": "Billing Executive"
+   },
+   {
+    "id": "fau_mxfylt4t2q796",
+    "at": "2026-12-09T10:02:24.317Z",
+    "area": "Billing",
+    "action": "Final invoice generated",
+    "ref": "INV/26-27/0006",
+    "note": "Rs. 4400 · Insurance / TPA",
+    "by": "Priya (Billing Executive)",
+    "role": "Billing Executive"
+   },
+   {
+    "id": "fau_mxfylt4tvn7we",
+    "at": "2026-12-09T10:02:24.317Z",
+    "area": "TPA Claims",
+    "action": "Claim created",
+    "ref": "CLM/26-27/0002",
+    "note": "OPD/26-27/0005 · HDFC ERGO · Rs. 4400",
+    "by": "Priya (Billing Executive)",
+    "role": "Billing Executive"
+   },
+   {
+    "id": "fau_mxfylt4u99u4p",
+    "at": "2026-12-09T10:02:24.318Z",
+    "area": "TPA Claims",
+    "action": "Claim Pre-Auth Approved",
+    "ref": "CLM/26-27/0002",
+    "note": "OPD/26-27/0005 · HDFC ERGO",
+    "by": "Priya (Billing Executive)",
+    "role": "Billing Executive"
+   },
+   {
+    "id": "fau_mxfylt4uq5rma",
+    "at": "2026-12-09T10:02:24.318Z",
+    "area": "Billing",
+    "action": "Bill created",
+    "ref": "OPD/26-27/0006",
+    "note": "Mr. Rahul Sharma (UHID-000001) · OPD · Rs. 400",
+    "by": "Priya (Billing Executive)",
+    "role": "Billing Executive"
+   },
+   {
+    "id": "fau_mxfylt4uh7hav",
+    "at": "2026-12-09T10:02:24.318Z",
+    "area": "Billing",
+    "action": "Final invoice generated",
+    "ref": "INV/26-27/0007",
+    "note": "Rs. 400 · General",
+    "by": "Priya (Billing Executive)",
+    "role": "Billing Executive"
+   },
+   {
+    "id": "fau_mxfylt4u9l77b",
+    "at": "2026-12-09T10:02:24.318Z",
+    "area": "Billing",
+    "action": "Bill cancelled",
+    "ref": "OPD/26-27/0006",
+    "note": "Raised on the wrong patient",
+    "by": "Vikas (Finance Manager)",
+    "role": "Finance Manager"
+   },
+   {
+    "id": "fau_mxfylt4va14u1",
+    "at": "2026-12-09T10:02:24.319Z",
+    "area": "Billing",
+    "action": "Bill created",
+    "ref": "OPD/26-27/0007",
+    "note": "Ms. Kavita Naik (UHID-000008) · OPD · Rs. 3500",
+    "by": "Priya (Billing Executive)",
+    "role": "Billing Executive"
+   },
+   {
+    "id": "fau_mxfylt4vsl4oo",
+    "at": "2026-12-09T10:02:24.319Z",
+    "area": "Billing",
+    "action": "Final invoice generated",
+    "ref": "INV/26-27/0008",
+    "note": "Rs. 3500 · General",
+    "by": "Priya (Billing Executive)",
+    "role": "Billing Executive"
+   },
+   {
+    "id": "fau_mxfylt4w70m6z",
+    "at": "2026-12-09T10:02:24.320Z",
+    "area": "Discount Approvals",
+    "action": "Discount requested",
+    "ref": "DSC/26-27/0002",
+    "note": "OPD/26-27/0007 · Ms. Kavita Naik (UHID-000008) · 20%",
+    "by": "Priya (Billing Executive)",
+    "role": "Billing Executive"
+   },
+   {
+    "id": "fau_mxfylt4w4aacm",
+    "at": "2026-12-09T10:02:24.320Z",
+    "area": "Receivables & Payables",
+    "action": "Payable recorded",
+    "ref": "AP/26-27/0001",
+    "note": "MedSupply Pvt Ltd · Rs. 56000",
+    "by": "Ramesh (Accountant)",
+    "role": "Accountant"
+   },
+   {
+    "id": "fau_mxfylt4xbkcd9",
+    "at": "2026-12-09T10:02:24.321Z",
+    "area": "Receivables & Payables",
+    "action": "Payable approved",
+    "ref": "AP/26-27/0001",
+    "note": "MedSupply Pvt Ltd · Rs. 56000",
+    "by": "Vikas (Finance Manager)",
+    "role": "Finance Manager"
+   },
+   {
+    "id": "fau_mxfylt4yx44yg",
+    "at": "2026-12-09T10:02:24.322Z",
+    "area": "Receivables & Payables",
+    "action": "Vendor paid",
+    "ref": "AP/26-27/0001",
+    "note": "MedSupply Pvt Ltd · NEFT / RTGS · Rs. 30000",
+    "by": "Vikas (Finance Manager)",
+    "role": "Finance Manager"
+   },
+   {
+    "id": "fau_mxfylt4yj3l6t",
+    "at": "2026-12-09T10:02:24.322Z",
+    "area": "Receivables & Payables",
+    "action": "Payable recorded",
+    "ref": "AP/26-27/0002",
+    "note": "CleanCare Services · Rs. 14160",
+    "by": "Ramesh (Accountant)",
+    "role": "Accountant"
+   },
+   {
+    "id": "fau_mxfylt4z8zeiz",
+    "at": "2026-12-09T10:02:24.323Z",
+    "area": "Receivables & Payables",
+    "action": "Payable approved",
+    "ref": "AP/26-27/0002",
+    "note": "CleanCare Services · Rs. 14160",
+    "by": "Vikas (Finance Manager)",
+    "role": "Finance Manager"
+   },
+   {
+    "id": "fau_mxfylt50asany",
+    "at": "2026-12-09T10:02:24.324Z",
+    "area": "Cash & Bank",
+    "action": "Transfer",
+    "ref": "CASH-01",
+    "note": "Rs. 1000 · Counter cash deposited in the bank",
+    "by": "Sunil (Cashier)",
+    "role": "Cashier"
+   },
+   {
+    "id": "fau_mxfylt51eu35x",
+    "at": "2026-12-09T10:02:24.325Z",
+    "area": "Expense Management",
+    "action": "Voucher raised",
+    "ref": "EXP/26-27/0001",
+    "note": "Electricity & Water · State Electricity Board · Rs. 8500",
+    "by": "Ramesh (Accountant)",
+    "role": "Accountant"
+   },
+   {
+    "id": "fau_mxfylt51lb3f3",
+    "at": "2026-12-09T10:02:24.325Z",
+    "area": "Expense Management",
+    "action": "Voucher approved",
+    "ref": "EXP/26-27/0001",
+    "note": "Electricity & Water · Rs. 8500",
+    "by": "Anita (Accounts Manager)",
+    "role": "Accounts Manager"
+   },
+   {
+    "id": "fau_mxfylt52g63we",
+    "at": "2026-12-09T10:02:24.326Z",
+    "area": "Expense Management",
+    "action": "Voucher paid",
+    "ref": "EXP/26-27/0001",
+    "note": "State Electricity Board · Net Banking · Rs. 8500",
+    "by": "Anita (Accounts Manager)",
+    "role": "Accounts Manager"
+   },
+   {
+    "id": "fau_mxfylt53u8gjr",
+    "at": "2026-12-09T10:02:24.327Z",
+    "area": "Expense Management",
+    "action": "Voucher raised",
+    "ref": "EXP/26-27/0002",
+    "note": "Housekeeping · Local Stationers · Rs. 2688",
+    "by": "Ramesh (Accountant)",
+    "role": "Accountant"
+   },
+   {
+    "id": "fau_mxfylt53092kg",
+    "at": "2026-12-09T10:02:24.327Z",
+    "area": "Accounting",
+    "action": "Journal voucher posted",
+    "ref": "JV/26-27/0024",
+    "note": "Bank charges for the month · Rs. 1180",
+    "by": "Ramesh (Accountant)",
+    "role": "Accountant"
+   },
+   {
+    "id": "fau_mxfylt544bhot",
+    "at": "2026-12-09T10:02:24.328Z",
+    "area": "Cash & Bank",
+    "action": "Shift closed",
+    "ref": "SHF/26-27/0001",
+    "note": "Counted 6000 against 6000 · matched. ",
+    "by": "Sunil (Cashier)",
+    "role": "Cashier"
+   },
+   {
+    "id": "fau_mxymfo9ze9ofk",
+    "at": "2026-12-22T11:29:20.039Z",
+    "area": "Billing",
+    "action": "Bill created",
+    "ref": "OPD/26-27/0008",
+    "note": "Mr. abhi khrade (UHID-000012) · OPD · Rs. 4118",
+    "by": "finance (Finance Controller)",
+    "role": "Finance Controller"
+   },
+   {
+    "id": "fau_mxymfoa0o23nf",
+    "at": "2026-12-22T11:29:20.040Z",
+    "area": "Billing",
+    "action": "Final invoice generated",
+    "ref": "INV/26-27/0009",
+    "note": "Rs. 4118 · General",
+    "by": "finance (Finance Controller)",
+    "role": "Finance Controller"
+   },
+   {
+    "id": "fau_mxymlfhejf29f",
+    "at": "2026-12-22T11:33:48.578Z",
+    "area": "Payment Collection",
+    "action": "Payment received",
+    "ref": "RCP/26-27/0009",
+    "note": "OPD/26-27/0008 · Cash · Rs. 4000",
+    "by": "finance (Finance Controller)",
+    "role": "Finance Controller"
+   },
+   {
+    "id": "fau_mxyq8vxucfpcj",
+    "at": "2026-12-22T13:16:01.842Z",
+    "area": "Billing",
+    "action": "Bill created",
+    "ref": "IPD/26-27/0002",
+    "note": "Mr. abhi khrade (UHID-000012) · IPD · Rs. 23386",
+    "by": "finance (Finance Controller)",
+    "role": "Finance Controller"
+   },
+   {
+    "id": "fau_mxyq8vxutrm4f",
+    "at": "2026-12-22T13:16:01.842Z",
+    "area": "Billing",
+    "action": "Final invoice generated",
+    "ref": "INV/26-27/0010",
+    "note": "Rs. 23386 · General",
+    "by": "finance (Finance Controller)",
+    "role": "Finance Controller"
+   },
+   {
+    "id": "fau_mxyq99q96wmsx",
+    "at": "2026-12-22T13:16:19.713Z",
+    "area": "Payment Collection",
+    "action": "Payment received",
+    "ref": "RCP/26-27/0010",
+    "note": "IPD/26-27/0002 · Cash · Rs. 23386",
+    "by": "finance (Finance Controller)",
+    "role": "Finance Controller"
+   }
+  ],
+  "counters": {
+   "OPD/26-27": 8,
+   "ADV/26-27": 2,
+   "RCP/26-27": 10,
+   "BK/26-27": 13,
+   "JV/26-27": 28,
+   "DSC/26-27": 2,
+   "INV/26-27": 10,
+   "REF/26-27": 1,
+   "IPD/26-27": 2,
+   "CLM/26-27": 2,
+   "AP/26-27": 2,
+   "VPY/26-27": 1,
+   "EXP/26-27": 2,
+   "EPY/26-27": 1,
+   "SHF/26-27": 1
+  }
+ }
+}
