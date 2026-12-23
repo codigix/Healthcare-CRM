@@ -13,6 +13,7 @@ import { buildPrescriptionPdf } from '@/data/prescriptionPdf';
 import { buildCertificatePdf } from '@/data/patientPdf';
 import PdfViewerDialog from '@/features/reception/PdfViewerDialog';
 import { PrescriptionStep } from '@/features/consultation/ConsultationWorkspace';
+import { SearchSelect, type Opt } from '@/features/consultation/SearchSelect';
 
 const errText = (e: unknown) => (e instanceof DbError ? e.message : e instanceof Error ? e.message : 'Something went wrong. Please try again.');
 const dmy = (d?: string) => (d ? String(d).slice(0, 10).split('-').reverse().join('/') : '');
@@ -20,6 +21,11 @@ interface P { enc: Row; patient: Row; readOnly: boolean; notify: (m: string, bad
 const F = ({ label, children, className = '' }: { label: string; children: React.ReactNode; className?: string }) => <label className={`evs-f2 ${className}`}><span>{label}</span><div>{children}</div></label>;
 const IconBtns = ({ onAdd, onClear, addTitle = 'Add', testId }: { onAdd: () => void; onClear: () => void; addTitle?: string; testId: string }) => <span className="flex gap-1.5"><button type="button" className="ecl-ibtn" style={{ width: 36, height: 28 }} onClick={onAdd} title={addTitle} data-testid={`${testId}-add`}><Plus size={16} /></button><button type="button" className="ecl-ibtn" style={{ width: 36, height: 28 }} onClick={onClear} title="Clear" data-testid={`${testId}-clear`}><Eraser size={16} /></button></span>;
 const UNITS = ['tablet', 'capsule', 'sachet', 'puff', 'ml', 'drop', 'unit'];
+/** '' for an empty value (the seed uses '-' for no strength). */
+const clean = (v: unknown) => { const s = String(v ?? '').trim(); return s === '-' ? '' : s; };
+/** Usual dose unit and route from the medicine's name / form ('' = keep what is chosen). */
+const unitOf = (s: string) => { const t = s.toLowerCase(); if (/cap/.test(t)) return 'capsule'; if (/tab/.test(t)) return 'tablet'; if (/sachet/.test(t)) return 'sachet'; if (/syrup|suspension|solution|\binj|injection|vial|infusion/.test(t)) return 'ml'; if (/drop/.test(t)) return 'drop'; if (/inhaler|puff|rotacap/.test(t)) return 'puff'; return ''; };
+const routeOf = (s: string) => { const t = s.toLowerCase(); if (/\biv\b|infusion|vial/.test(t)) return 'Injection (IV)'; if (/\binj|injection|ampoule/.test(t)) return 'Injection (IM)'; if (/eye drop/.test(t)) return 'Eye drops'; if (/ear drop/.test(t)) return 'Ear drops'; if (/nasal/.test(t)) return 'Nasal'; if (/cream|ointment|gel|lotion/.test(t)) return 'Topical'; if (/inhaler|rotacap|respule/.test(t)) return 'Inhalation'; if (/tab|cap|syrup|suspension|sachet/.test(t)) return 'Oral'; return ''; };
 const DUR = [['Day', 1], ['Week', 7], ['Month', 30]] as const;
 
 // ---------------------------------------------------------------- prescription medicine (eClinic form + grid)
@@ -44,6 +50,7 @@ const blankForm = { medicine: '', dose: '', unit: 'tablet', frequency: '', days:
 function RxDraft({ enc, rx, readOnly, notify, onOrder }: { enc: Row; rx: Row; readOnly: boolean; notify: (m: string, bad?: boolean) => void; onOrder: () => void }) {
   const db = useDb(); const items: RxLine[] = (rx.items || []).filter((l: RxLine) => l.medicine);
   const [f, setF] = useState({ ...blankForm }); const [confirm, setConfirm] = useState(false); const [busy, setBusy] = useState(false);
+  const [newMed, setNewMed] = useState<string | null>(null);
   const [showAdvice, setShowAdvice] = useState(!!(enc.adviceText || enc.followUpDate || (enc.adviceFlags || []).length));
   const set = (k: keyof typeof blankForm) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF((x) => ({ ...x, [k]: e.target.value }));
   const persist = (next: RxLine[], ok: string) => { try { saveDraft(rx.id, { items: next.length ? next : [blankLine()], advice: rx.advice || '', investigationAdvice: rx.investigationAdvice || '', followUpDate: rx.followUpDate || '' }); if (ok) notify(ok); return true; } catch (e) { notify(errText(e), true); return false; } };
@@ -70,11 +77,23 @@ function RxDraft({ enc, rx, readOnly, notify, onOrder }: { enc: Row; rx: Row; re
     } catch (x) { notify(errText(x), true); } finally { setBusy(false); }
   };
   const stock = f.medicine ? stockFor(db, { ...blankLine(), medicine: f.medicine }) : undefined;
+  // Medicine Master (pharmacy stock list), active only, A-Z
+  const medOpts: Opt[] = (db.medicineStock || []).filter((m) => m.status !== 'Inactive').sort((a, b) => String(a.name).localeCompare(String(b.name))).map((m) => {
+    const st = clean(m.strength); const name = String(m.name); const n = Number(m.stock) || 0;
+    return { value: name, title: st && !name.toLowerCase().includes(st.toLowerCase()) ? `${name} ${st}` : name, sub: [clean(m.generic) && clean(m.generic).toLowerCase() !== name.toLowerCase() ? clean(m.generic) : '', clean(m.form)].filter(Boolean).join(' · '), right: n > 0 ? `Stock ${n}` : 'Out of stock', rightColor: n > 0 ? '#1d7a43' : '#c62828', search: `${name} ${m.generic || ''} ${m.strength || ''} ${m.form || ''}` };
+  });
+  const applyNewMed = () => { const n = (newMed || '').trim().replace(/\s+/g, ' '); if (n.length < 3) return notify('Enter the medicine name (at least 3 characters).', true); const m = db.medicineStock.find((x) => String(x.name).toLowerCase() === n.toLowerCase()); pickMed(m ? String(m.name) : n); setNewMed(null); };
+  const pickMed = (v: string) => { const m = db.medicineStock.find((x) => String(x.name).toLowerCase() === v.toLowerCase()); const t = `${v} ${m?.form || ''}`; setF((x) => ({ ...x, medicine: v, unit: unitOf(t) || x.unit, route: routeOf(t) || x.route })); };
   return (<div data-testid="rx-editor">
     <h3>Prescription Medicine {!readOnly && <button type="button" className="ecl-ibtn evs-save" onClick={onOrder} data-testid="rx-order-test"><FlaskConical size={15} /><span>Order lab / radiology test</span></button>}</h3>
-    <datalist id="rx-med-list">{db.medicineStock.map((m) => <option key={m.id} value={m.name} />)}</datalist>
     {!readOnly && <div className="evs-rxform">
-      <F label="Medicine" className="span2"><input list="rx-med-list" value={f.medicine} onChange={set('medicine')} data-testid="rx-medicine" /></F>
+      <F label="Medicine *" className="span2"><SearchSelect value={f.medicine} options={medOpts} onChange={pickMed} placeholder="Select medicine" searchPlaceholder="Search medicine, generic or strength..." emptyText={medOpts.length ? 'Type a medicine name.' : 'No medicines in the Medicine Master yet. Type the name.'} typedNote="not in the Medicine Master" addLabel="Add medicine not in the list" onAddNew={(t) => setNewMed(t)} testId="rx-medicine" /></F>
+      {newMed !== null && <div className="span2" style={{ border: '1px solid #9cc3e6', background: '#f3f8fd', padding: '8px 10px' }} data-testid="rx-newmed">
+        <F label="New Medicine *"><span className="flex gap-1.5"><input autoFocus value={newMed} onChange={(e) => setNewMed(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); applyNewMed(); } }} placeholder="Name with strength, e.g. Pantoprazole 40 mg tab" data-testid="rx-newmed-name" />
+          <button type="button" className="ecl-ibtn evs-save" onClick={applyNewMed} data-testid="rx-newmed-use"><Plus size={15} /><span>Use</span></button>
+          <button type="button" className="ecl-ibtn" style={{ background: '#6b7785' }} onClick={() => setNewMed(null)}><span>Cancel</span></button></span></F>
+        <p className="evs-sub" style={{ margin: '4px 0 0' }}>Goes on this prescription only. The pharmacy adds it to the Medicine Master (with price and stock); until then it shows as not in stock.</p>
+      </div>}
       {f.medicine && <p className="evs-stock span2">{stock ? <>Pharmacy stock: <b style={{ color: Number(stock.stock) > 0 ? '#1d7a43' : '#b3261e' }}>{stock.stock}</b> · Rs. {stock.unitPrice} each</> : 'Not in the pharmacy stock list. The pharmacy may mark it unavailable.'}</p>}
       <F label="Dosage"><span className="flex gap-1.5"><input type="number" min={0} step="0.5" value={f.dose} onChange={set('dose')} style={{ width: 80 }} data-testid="rx-dose" /><select value={f.unit} onChange={set('unit')} data-testid="rx-unit">{UNITS.map((u) => <option key={u}>{u}</option>)}</select></span></F>
       <F label="Frequency"><select value={f.frequency} onChange={set('frequency')} data-testid="rx-frequency"><option value="">Select</option>{FREQUENCIES.map((x) => <option key={x}>{x}</option>)}</select></F>

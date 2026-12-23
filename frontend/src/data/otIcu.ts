@@ -90,14 +90,27 @@ export const OT_ROOM_TYPE = 'Operation Theatre';
 export interface OtRoom { id: string; name: string; status: string; ward: string; notes: string }
 /** OT rooms come from the Rooms Master (Admin > Hospital Admin > Wards & Rooms), room type "Operation Theatre".
  *  Only a room with status Available in an active ward can be booked; there is no built-in default list. */
-export const otRoomList = (db: Db): OtRoom[] => db.rooms
-  .filter((r) => String(r.roomType || '') === OT_ROOM_TYPE)
-  .map((r) => {
+/** A ward / room that is clearly an operation theatre by its name ("OT Ward", "OT-78", "Operation Theatre", "Surgical Theatre"). */
+const OT_NAME = /(^|[^a-z])ot([^a-z]|$)|operation|theat/i;
+export const otRoomList = (db: Db): OtRoom[] => {
+  const out: OtRoom[] = [];
+  for (const r of db.rooms) {
     const ward = db.wards.find((w) => w.id === r.wardId);
-    const wardOff = ward && String(ward.status || 'Active') !== 'Active';
-    return { id: r.id, name: String(r.roomNumber), status: wardOff ? 'Inactive' : String(r.status || 'Available'), ward: String(ward?.name || ''), notes: String(r.description || '') };
-  })
-  .sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+    const wardOff = !!ward && String(ward.status || 'Active') !== 'Active';
+    const wardName = String(ward?.name || '');
+    if (String(r.roomType || '') === OT_ROOM_TYPE) {
+      out.push({ id: r.id, name: String(r.roomNumber), status: wardOff ? 'Inactive' : String(r.status || 'Available'), ward: wardName, notes: String(r.description || '') });
+      continue;
+    }
+    // A room in an OT ward (or named as an OT) kept as an ordinary room with beds: each bed is one OT table (e.g. OT-78-B1, -B2, -B3).
+    if (!OT_NAME.test(wardName) && !OT_NAME.test(String(r.roomNumber || '')) && !OT_NAME.test(String(r.roomType || ''))) continue;
+    const beds = db.beds.filter((b) => b.roomId === r.id);
+    const roomOff = String(r.status || 'Available') !== 'Available';
+    if (!beds.length) { out.push({ id: r.id, name: String(r.roomNumber), status: wardOff ? 'Inactive' : String(r.status || 'Available'), ward: wardName, notes: String(r.description || '') }); continue; }
+    for (const b of beds) out.push({ id: b.id, name: String(b.bedNumber), status: wardOff ? 'Inactive' : roomOff ? String(r.status) : String(b.status || 'Available'), ward: `${wardName}${wardName ? ' · ' : ''}Room ${r.roomNumber}`, notes: String(r.description || '') });
+  }
+  return out.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
+};
 /** Names of the OT rooms that can be booked now. */
 export const otRooms = (db: Db) => otRoomList(db).filter((r) => r.status === 'Available').map((r) => r.name);
 // ================================================================ OT
@@ -260,27 +273,54 @@ export function startOt(id: string, user: IpdUser): Row {
 }
 
 export interface OtCompleteIn { procedureDone: string; anaesthesiaType: string; findings: string; complications: string; postOpNotes: string; endDate: string; endTime: string; billable: boolean; serviceId: string; chargeAmount: string }
+/** Saved in a bill (not cancelled) already? Then its charge can no longer be changed here. */
+export const otBilled = (id: string) => { try { return getFin().bills.some((b: any) => b.status !== 'Cancelled' && (b.lines || []).some((l: any) => l.ref === `ot:${id}`)); } catch { return false; } };
+
+/** OT team / admin: correct the notes and the charge of a completed surgery (all optional). The charge is locked once it is in a saved bill. */
+export function editCompletedOt(id: string, i: Omit<OtCompleteIn, 'endDate' | 'endTime'>, user: IpdUser): Row {
+  need(otIcuCan.manageOt(user), 'Only the OT team can edit a completed surgery');
+  let out: Row | undefined;
+  transaction((tx) => {
+    const db = getDb(); const r = otOf(db, id); need(r.status === 'Completed', 'Only a completed surgery can be edited here');
+    const a = db.admissions.find((x) => x.id === r.admissionId);
+    const amt = Number(i.chargeAmount);
+    need(String(i.chargeAmount ?? '').trim() === '' || (Number.isFinite(amt) && amt >= 0), 'The charge must be a number');
+    const billable = !!i.billable && amt > 0;
+    const billed = otBilled(id);
+    if (billed) need(billable === !!r.billable && (!billable || amt === Number(r.chargeAmount)), 'This OT charge is already in a saved IPD bill, so the charge cannot be changed here. Change it in IPD Billing.');
+    need(!i.serviceId || db.services.some((s) => s.id === i.serviceId), 'The selected service is not in the service master');
+    out = tx.update('otRequests', id, {
+      procedureDone: i.procedureDone.trim() || String(r.procedure || ''), anaesthesiaType: String(i.anaesthesiaType || '').trim(),
+      findings: String(i.findings || '').trim(), complications: String(i.complications || '').trim(), postOpNotes: String(i.postOpNotes || '').trim(),
+      billable, serviceId: billable ? i.serviceId : '', chargeAmount: billable ? amt : 0, editedAt: new Date().toISOString(), editedBy: byName(user), history: step(r, 'Completed', user, 'Completion details edited'),
+    });
+    if (a) log(tx, a, 'OT edited', `${r.otNo}: completion details edited${billable ? `; charge Rs. ${amt}` : '; not billable'}`, user);
+  });
+  return out!;
+}
+
 export function completeOt(id: string, i: OtCompleteIn, user: IpdUser): Row {
   need(otIcuCan.manageOt(user), 'Only the OT team can complete a surgery');
   let out: Row | undefined;
   transaction((tx) => {
     const db = getDb(); const r = otOf(db, id); need(r.status === 'In Progress', 'Only a surgery in progress can be completed');
     const a = db.admissions.find((x) => x.id === r.admissionId); need(a, 'This admission no longer exists');
-    need(i.procedureDone.trim().length >= 3, 'Enter the procedure performed');
-    need(ANAESTHESIA_TYPES.includes(i.anaesthesiaType), 'Choose the anaesthesia type');
-    need(i.postOpNotes.trim().length >= 3, 'Enter the post-operative notes / orders');
-    const end = new Date(`${i.endDate}T${i.endTime}:00`); need(!isNaN(end.getTime()), 'Enter the end date and time');
-    need(end.toISOString() >= String(r.startedAt), 'The end time cannot be before the start');
-    need(end.getTime() <= Date.now() + 60000, 'The end time cannot be in the future');
+    // Every completion field is optional: an empty procedure keeps the requested one; no charge = nothing goes to the bill.
+    i = { ...i, procedureDone: i.procedureDone.trim() || String(r.procedure || ''), anaesthesiaType: String(i.anaesthesiaType || '').trim(), postOpNotes: String(i.postOpNotes || '') };
+    // End time: recorded when Complete is clicked (no entry, no check). A time passed in is kept only if it is
+    // between the start and now; anything else falls back to now.
+    const given = i.endDate && i.endTime ? new Date(`${i.endDate}T${i.endTime}:00`) : null;
+    const end = given && !isNaN(given.getTime()) && given.toISOString() >= String(r.startedAt) && given.getTime() <= Date.now() ? given : new Date();
     const amt = Number(i.chargeAmount);
-    if (i.billable) need(Number.isFinite(amt) && amt > 0, 'Enter the procedure charge (or untick Billable)');
+    need(String(i.chargeAmount ?? '').trim() === '' || (Number.isFinite(amt) && amt >= 0), 'The charge must be a number');
+    if (!(amt > 0)) i = { ...i, billable: false }; // no charge entered: completed without a bill line (can be added in IPD Billing)
     need(!i.serviceId || db.services.some((s) => s.id === i.serviceId), 'The selected service is not in the service master');
     out = tx.update('otRequests', id, {
       status: 'Completed', endedAt: end.toISOString(), completedBy: byName(user), procedureDone: i.procedureDone.trim(), anaesthesiaType: i.anaesthesiaType,
       findings: i.findings.trim(), complications: i.complications.trim(), postOpNotes: i.postOpNotes.trim(),
       billable: !!i.billable, serviceId: i.billable ? i.serviceId : '', chargeAmount: i.billable ? amt : 0, history: step(r, 'Completed', user),
     });
-    log(tx, a!, 'OT completed', `${r.otNo}: ${i.procedureDone.trim()} completed (${i.anaesthesiaType} anaesthesia)${i.billable ? `; charge Rs. ${amt} to the IPD bill` : '; not billable'}`, user);
+    log(tx, a!, 'OT completed', `${r.otNo}: ${i.procedureDone.trim()} completed${i.anaesthesiaType ? ` (${i.anaesthesiaType} anaesthesia)` : ''}${i.billable ? `; charge Rs. ${amt} to the IPD bill` : '; not billable'}`, user);
   });
   return out!;
 }

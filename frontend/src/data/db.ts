@@ -32,7 +32,9 @@ export const EQUIP_COLLECTIONS = ['equipment', 'eqPlans', 'eqWorkOrders', 'eqCon
 export const IPD_COLLECTIONS = ['ipdEvents', 'ipdAdmissionRequests', 'ipdDischargeRequests', 'ipdRounds'] as const;
 // OT & ICU linked to the IPD admission: OT requests (request -> schedule -> surgery), ICU transfer requests, ICU chart notes, ICU service charges. Start empty.
 export const OT_ICU_COLLECTIONS = ['otRequests', 'icuRequests', 'icuNotes', 'icuCharges'] as const;
-export const COLLECTIONS = [...ADMIN_COLLECTIONS, ...RECEPTION_COLLECTIONS, ...CLINICAL_COLLECTIONS, ...LAB_COLLECTIONS, ...RAD_COLLECTIONS, ...EQUIP_COLLECTIONS, ...IPD_COLLECTIONS, ...OT_ICU_COLLECTIONS] as const;
+/** Diagnosis names added by doctors / nurses from the prescription form (on top of the built-in ICD-10 list). */
+export const DX_COLLECTIONS = ['diagnosisMaster'] as const;
+export const COLLECTIONS = [...ADMIN_COLLECTIONS, ...RECEPTION_COLLECTIONS, ...CLINICAL_COLLECTIONS, ...LAB_COLLECTIONS, ...RAD_COLLECTIONS, ...EQUIP_COLLECTIONS, ...IPD_COLLECTIONS, ...OT_ICU_COLLECTIONS, ...DX_COLLECTIONS] as const;
 export type CollectionName = (typeof COLLECTIONS)[number];
 export type Db = Record<CollectionName, Row[]>;
 

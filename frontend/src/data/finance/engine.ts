@@ -80,7 +80,10 @@ const need = (ok: any, message: string) => { if (!ok) throw new FinError(message
 
 /** The price of a service for a payer type, from the tariff master (falls back to any active tariff). */
 export function tariffPrice(db: Db, serviceId: string, payerType: string): number {
-  const rows = db.tariffs.filter((t) => t.serviceId === serviceId && t.status !== 'Inactive');
+  // latest price in force (same rule as the Charge / Lab / Radiology Masters show): newest effective date first, future dates last
+  const today = new Date().toISOString().slice(0, 10);
+  const rows = db.tariffs.filter((t) => t.serviceId === serviceId && t.status !== 'Inactive')
+    .sort((a, b) => Number(String(a.effectiveFrom || '') > today) - Number(String(b.effectiveFrom || '') > today) || String(b.effectiveFrom || '').localeCompare(String(a.effectiveFrom || '')));
   const exact = rows.find((t) => t.payerType === payerType);
   return num((exact || rows[0])?.price);
 }
@@ -136,7 +139,8 @@ export function chargeSuggestions(db: Db, o: { patientId: string; type: 'OPD' | 
   for (const t of tests) {
     const cat = t.category === 'Radiology' ? 'Radiology' : 'Laboratory';
     const svc = testService(db, String(t.testName), cat);
-    push({ serviceId: svc?.id || '', name: String(t.testName || svc?.name || cat), category: cat, qty: 1, rate: svc ? tariffPrice(db, svc.id, o.payerType) : 0, gstPct: 0, source: `${cat} order`, notes: String(t.status), ref: `dx:${t.id}` });
+    const rate = svc ? tariffPrice(db, svc.id, o.payerType) : 0;
+    push({ serviceId: svc?.id || '', name: String(t.testName || svc?.name || cat), category: cat, qty: 1, rate, gstPct: 0, source: rate > 0 ? `${cat} order` : `${cat} order - no fee set in ${cat === 'Radiology' ? 'Radiology' : 'Lab'} Master, enter the rate`, notes: String(t.status), ref: `dx:${t.id}` });
   }
 
   if (o.type === 'IPD') {
@@ -161,7 +165,21 @@ export function chargeSuggestions(db: Db, o: { patientId: string; type: 'OPD' | 
         for (const b of ph.bills.filter((x: FRec) => x.patientId === o.patientId && x.status === 'Posted to IPD Bill')) {
           push({ serviceId: '', name: `Pharmacy - ${b.no}`, category: 'Pharmacy', qty: 1, rate: money(b.postedAmount || b.net), gstPct: 0, source: 'Pharmacy bill (GST included)', notes: `${b.lines?.length || 0} medicine(s)`, ref: `phb:${b.id}` });
         }
+        // Ward medicines dispensed for this admission (doctor's IPD prescriptions) whose pharmacy bill is still unpaid.
+        for (const b of ph.bills.filter((x: FRec) => x.admissionId === adm.id && x.status !== 'Posted to IPD Bill' && x.status !== 'Cancelled' && Number(x.balance) > 0.004)) {
+          push({ serviceId: '', name: `Pharmacy - ${b.no}`, category: 'Pharmacy', qty: 1, rate: money(b.balance), gstPct: 0, source: 'Ward medicines dispensed (GST included)', notes: `${b.lines?.length || 0} medicine(s)`, ref: `phb:${b.id}` });
+        }
       } catch { /* pharmacy store unavailable: the line can be added by hand */ }
+      // Doctor visits (Daily Doctor Rounds) of this stay: one line per doctor per day (ref round:<admission>:<doctor>:<day>).
+      // Rate: a "doctor visit / round" service in the Charge Master, else the doctor's IPD visit fee, else the consultation fee; editable here.
+      const visitSvc = db.services.find((s) => s.status !== 'Inactive' && /doctor visit|ipd visit|visit fee|round/i.test(String(s.name)));
+      const perDay = new Map<string, Row[]>();
+      for (const r of (db.ipdRounds || []).filter((x) => x.admissionId === adm.id)) { const k = `${r.doctorId}:${String(r.at).slice(0, 10)}`; perDay.set(k, [...(perDay.get(k) || []), r]); }
+      for (const [k, rs] of perDay) {
+        const doc = db.staff.find((s) => s.id === rs[0].doctorId);
+        const rate = (visitSvc ? tariffPrice(db, visitSvc.id, o.payerType) : 0) || num(doc?.ipdVisitFee) || num(doc?.consultationFee);
+        push({ serviceId: visitSvc?.id || '', name: `Doctor visit - ${doc?.name || rs[0].doctorName || 'Doctor'}`, category: 'Consultation', qty: 1, rate, gstPct: 0, source: `Daily round ${String(rs[0].at).slice(0, 10)}${rs.length > 1 ? ` (${rs.length} visits)` : ''}`, notes: rs.map((r) => r.condition).filter(Boolean).join(', '), ref: `round:${adm.id}:${k}` });
+      }
     }
   }
   return out;

@@ -21,13 +21,27 @@ import {
   ANAESTHESIA_TYPES, CONSENT_STATES, OT_BOOKED, OT_HOLDS_SLOT, OT_PENDING, OT_PRIORITIES, OT_STATUSES, PREOP_ITEMS,
   cancelOt, checkOtSlot, checklistDone, completeOt, isBilled, otDay, otEnd, otIcuCan, otPriority, otRoomList, rejectOt, saveOtChecklist,
   scheduleOt, startOt,
+  otBilled, editCompletedOt,
 } from '@/data/otIcu';
 import { useMounted } from '@/features/admin/ui';
 import { Btn, Dialog, F, IpdPage, Note, errText, money, useIpdUser } from '@/features/ipd/parts';
 import { Badge, Bar, DoctorSelect, OtRequestDialog, dt, nowTime, todayStr } from './parts';
 
-type Act = 'view' | 'schedule' | 'reject' | 'cancel' | 'checklist' | 'start' | 'complete';
-const tm = (iso?: string) => (iso ? new Date(iso).toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' }) : '-');
+type Act = 'view' | 'schedule' | 'reject' | 'cancel' | 'checklist' | 'start' | 'complete' | 'surgery' | 'edit';
+const tm = (iso?: string) => (iso ? new Date(iso).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true }) : '-');
+
+/** Time picker that always shows AM / PM (the browser time box follows the PC's 24-hour setting). Value stays "HH:mm" (24 h). */
+function Time12({ value, onChange, testid }: { value: string; onChange: (v: string) => void; testid?: string }) {
+  const [h24, m] = (/^\d{2}:\d{2}$/.test(value) ? value : '09:00').split(':').map(Number);
+  const ap = h24 >= 12 ? 'PM' : 'AM'; const h12 = h24 % 12 || 12;
+  const put = (h: number, mi: number, a: string) => onChange(`${String((h % 12) + (a === 'PM' ? 12 : 0)).padStart(2, '0')}:${String(mi).padStart(2, '0')}`);
+  const mins = Array.from({ length: 12 }, (_, i) => i * 5); if (!mins.includes(m)) mins.push(m); mins.sort((a, b) => a - b);
+  return (<span className="flex gap-1.5" data-testid={testid}>
+    <select value={h12} onChange={(e) => put(Number(e.target.value), m, ap)} style={{ width: 70 }} aria-label="Hour" data-testid={testid && `${testid}-h`}>{Array.from({ length: 12 }, (_, i) => i + 1).map((x) => <option key={x} value={x}>{String(x).padStart(2, '0')}</option>)}</select>
+    <select value={m} onChange={(e) => put(h12, Number(e.target.value), ap)} style={{ width: 70 }} aria-label="Minutes" data-testid={testid && `${testid}-m`}>{mins.map((x) => <option key={x} value={x}>{String(x).padStart(2, '0')}</option>)}</select>
+    <select value={ap} onChange={(e) => put(h12, m, e.target.value)} style={{ width: 70 }} aria-label="AM or PM" data-testid={testid && `${testid}-ap`}><option>AM</option><option>PM</option></select>
+  </span>);
+}
 const dOnly = (iso?: string) => (iso ? new Date(iso).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '-');
 /** requests saved as 'Approved' before scheduling moved to Reception are simply pending */
 export const otStatus = (r: Row) => (String(r.status) === 'Approved' ? 'Requested' : String(r.status));
@@ -96,9 +110,10 @@ export default function OtManagementPage() {
     const s = otStatus(r); const b: [Act, string, string?][] = [['view', OT_BOOKED.includes(s) ? 'View Schedule' : 'View']];
     if (desk && s === 'Requested') b.push(['schedule', 'Schedule OT', '#1d7a43'], ['reject', 'Reject', '#b3261e']);
     if (desk && OT_BOOKED.includes(s)) b.push(['schedule', 'Reschedule', '#3a46b5'], ['cancel', 'Cancel OT', '#6b7480']);
-    if (preop && OT_BOOKED.includes(s)) b.push(['checklist', 'Pre-op Checklist', '#d98a3a']);
-    if (clin && s === 'Ready for Surgery') b.push(['start', 'Start Surgery', '#b3261e']);
-    if (clin && s === 'In Progress') b.push(['complete', 'Complete', '#1d7a43']);
+    // OT team: one Surgery Form (checklist -> start -> complete). Nursing: the pre-op checklist only.
+    if (clin && (OT_BOOKED.includes(s) || s === 'In Progress')) b.push(['surgery', s === 'In Progress' ? 'Surgery Form · Complete' : s === 'Ready for Surgery' ? 'Surgery Form · Start' : 'Surgery Form', s === 'In Progress' ? '#1d7a43' : '#b3261e']);
+    else if (preop && OT_BOOKED.includes(s)) b.push(['checklist', 'Pre-op Checklist', '#d98a3a']);
+    if (clin && s === 'Completed') b.push(['edit', 'Edit', '#3a46b5']);
     return b;
   };
   const pat = (r: Row) => { const p = patientOf(db, r.patientId); return <><Link href={`/front-office/profile/${r.patientId}?tab=otIcu&from=${encodeURIComponent(path)}`} className="evs-link" style={{ fontSize: 12 }}>{fullName(p) || '-'}</Link><div className="evs-sub">{p?.uhid} · {p?.gender}</div></>; };
@@ -218,6 +233,8 @@ function OtActionDialog({ act, r, user, onClose, onDone }: { act: Act; r: Row; u
   const head = <><RequestHead db={db} r={r} />{err && <p className="evs-note bad" role="alert" style={{ margin: '0 0 10px' }} data-testid="ota-error">{err}</p>}</>;
   const close = <Btn color="#6b7480" onClick={onClose}><span>Close</span></Btn>;
 
+  if (act === 'edit') return <CompleteDialog edit r={r} a={db.admissions.find((x) => x.id === r.admissionId)} head={head} user={user} onClose={onClose} onDone={onDone} setErr={setErr} />;
+  if (act === 'surgery') return <SurgeryFlow r={r} user={user} onClose={onClose} onDone={onDone} />;
   if (act === 'schedule') return <ScheduleDialog r={r} head={head} user={user} onClose={onClose} onDone={onDone} setErr={setErr} />;
   if (act === 'checklist') return <ChecklistDialog r={r} head={head} user={user} onClose={onClose} onDone={onDone} setErr={setErr} />;
   if (act === 'complete') return <CompleteDialog r={r} a={db.admissions.find((x) => x.id === r.admissionId)} head={head} user={user} onClose={onClose} onDone={onDone} setErr={setErr} />;
@@ -289,7 +306,7 @@ function ScheduleDialog({ r, head, user, onClose, onDone, setErr }: { r: Row; he
   const durationMin = Number(f.hours) * 60 + Number(f.mins);
   const input = { otRoom: f.otRoom, surgeonId: f.surgeonId, anaesthetistId: f.anaesthetistId, date: f.date, time: f.time, durationMin, remarks: f.remarks };
   const start = /^\d{4}-\d{2}-\d{2}$/.test(f.date) && /^\d{2}:\d{2}$/.test(f.time) ? new Date(`${f.date}T${f.time}:00`) : null;
-  const endText = start && durationMin > 0 ? `${new Date(start.getTime() + durationMin * 60000).toLocaleString('en-GB', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' })}` : '-';
+  const endText = start && durationMin > 0 ? `${new Date(start.getTime() + durationMin * 60000).toLocaleString('en-GB', { day: '2-digit', month: 'short' })}, ${tm(new Date(start.getTime() + durationMin * 60000).toISOString())}` : '-';
   const roomDay = db.otRequests.filter((x) => x.id !== r.id && OT_HOLDS_SLOT.includes(String(x.status)) && x.otRoom === f.otRoom && otDay(x) === f.date)
     .sort((x, y) => String(x.scheduledAt).localeCompare(String(y.scheduledAt)));
   const off = rooms.filter((x) => x.status !== 'Available');
@@ -302,13 +319,13 @@ function ScheduleDialog({ r, head, user, onClose, onDone, setErr }: { r: Row; he
       <h4 style={{ fontSize: 13, fontWeight: 700, color: '#0d3b6e', borderBottom: '2px solid #bad7f2', padding: '4px 0', margin: '4px 0 10px' }}>OT Scheduling Details</h4>
       <div className="evs-grid2">
         <F label="OT Room" req><select value={f.otRoom} onChange={(e) => upd('otRoom', e.target.value)} data-testid="ota-room"><option value="">Select OT room</option>{avail.map((x) => <option key={x.id} value={x.name}>{x.name}{x.ward ? ` · ${x.ward}` : ''}</option>)}</select>
-          {!rooms.length && <div className="evs-sub" style={{ marginTop: 3, color: '#b3261e' }}>No OT room in the Rooms Master. Add a room with room type Operation Theatre (Admin › Wards &amp; Rooms).</div>}
+          {!rooms.length && <div className="evs-sub" style={{ marginTop: 3, color: '#b3261e' }}>No OT room in the Rooms Master. Add a room with room type Operation Theatre, or in a ward named &quot;OT&quot; (Admin › Wards &amp; Rooms).</div>}
           {rooms.length > 0 && !avail.length && <div className="evs-sub" style={{ marginTop: 3, color: '#b3261e' }}>No OT room is Available now.</div>}
           {off.length > 0 && <div className="evs-sub" style={{ marginTop: 3 }}>Not bookable: {off.map((x) => `${x.name} (${x.status})`).join(', ')}</div>}</F>
         <F label="Surgeon" req><DoctorSelect db={db} value={f.surgeonId} onChange={(v) => upd('surgeonId', v)} assignedId={r.doctorId} testid="ota-surgeon" placeholder="Select surgeon" /></F>
         <F label="Anaesthetist" req><AnaesthetistSelect db={db} value={f.anaesthetistId} onChange={(v) => upd('anaesthetistId', v)} /></F>
         <F label="OT Date" req><input type="date" value={f.date} min={todayStr()} onChange={(e) => upd('date', e.target.value)} data-testid="ota-date" /></F>
-        <F label="Start Time" req><input type="time" value={f.time} onChange={(e) => upd('time', e.target.value)} data-testid="ota-time" /></F>
+        <F label="Start Time" req><Time12 value={f.time} onChange={(v) => upd('time', v)} testid="ota-time" /></F>
         <F label="Expected Duration" req><span className="flex gap-1.5 items-center">
           <select value={f.hours} onChange={(e) => upd('hours', e.target.value)} data-testid="ota-hours" style={{ width: 80 }}>{Array.from({ length: 13 }, (_, h) => <option key={h} value={h}>{h} h</option>)}</select>
           <select value={f.mins} onChange={(e) => upd('mins', e.target.value)} data-testid="ota-mins" style={{ width: 90 }}>{[0, 15, 30, 45].map((m) => <option key={m} value={m}>{m} min</option>)}</select></span></F>
@@ -331,12 +348,18 @@ function ScheduleDialog({ r, head, user, onClose, onDone, setErr }: { r: Row; he
   );
 }
 
-function ChecklistDialog({ r, head, user, onClose, onDone, setErr }: { r: Row; head: React.ReactNode; user: any; onClose: () => void; onDone: (m: string) => void; setErr: (m: string) => void }) {
+/** bare: the form only (inside the Surgery Form), not its own window. */
+const Wrap = ({ bare, title, onClose, width, children }: { bare?: boolean; title: string; onClose: () => void; width: number; children: React.ReactNode }) =>
+  bare ? <>{children}</> : <Dialog title={title} onClose={onClose} testid="ota" width={width}>{children}</Dialog>;
+
+function ChecklistDialog({ r, head, user, onClose, onDone, setErr, bare, onStart }: { r: Row; head: React.ReactNode; user: any; onClose: () => void; onDone: (m: string) => void; setErr: (m: string) => void; bare?: boolean; onStart?: () => void }) {
   const [cl, setCl] = useState<Record<string, boolean>>({ ...(r.checklist || {}) });
   const [consent, setConsent] = useState(String(r.consentStatus || 'Pending')); const [note, setNote] = useState(String(r.consentNote || ''));
   const all = PREOP_ITEMS.every((it) => cl[it.key]) && consent === 'Obtained';
+  const save = () => { setErr(''); try { const x = saveOtChecklist(r.id, cl, consent, note, user); onDone(`${r.otNo}: checklist saved - ${x.status}.`); return true; } catch (e) { setErr(errText(e)); return false; } };
   return (
-    <Dialog title="Pre-operative Checklist & Consent" onClose={onClose} testid="ota" width={860}>{head}
+    <Wrap bare={bare} title="Pre-operative Checklist & Consent" onClose={onClose} width={860}>{head}
+      {bare && <label style={{ display: 'inline-flex', alignItems: 'center', gap: 6, fontSize: 12, margin: '0 0 6px', cursor: 'pointer', color: '#1b4f80' }}><input type="checkbox" style={{ width: 14, height: 14 }} checked={PREOP_ITEMS.every((it) => cl[it.key])} onChange={(e) => setCl(Object.fromEntries(PREOP_ITEMS.map((it) => [it.key, e.target.checked])))} data-testid="ota-cl-all" /> Tick all</label>}
       <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '6px 20px', margin: '4px 0 10px' }}>
         {PREOP_ITEMS.map((it) => <label key={it.key} style={{ display: 'flex', alignItems: 'center', gap: 8, fontSize: 12.5, cursor: 'pointer' }}><input type="checkbox" style={{ width: 15, height: 15 }} checked={!!cl[it.key]} onChange={(e) => setCl((x) => ({ ...x, [it.key]: e.target.checked }))} data-testid={`ota-cl-${it.key}`} />{it.label}</label>)}
       </div>
@@ -345,36 +368,72 @@ function ChecklistDialog({ r, head, user, onClose, onDone, setErr }: { r: Row; h
         <F label="Consent note"><input value={note} onChange={(e) => setNote(e.target.value)} placeholder="Signed by patient / relative, witness" data-testid="ota-consent-note" /></F>
       </div>
       <p className="evs-sub" style={{ margin: '6px 0 0' }}>Status after saving: <Badge v={all ? 'Ready for Surgery' : 'Pre-op Pending'} /></p>
-      <Bar><Btn color="#6b7480" onClick={onClose}><span>Close</span></Btn><Btn onClick={() => { setErr(''); try { const x = saveOtChecklist(r.id, cl, consent, note, user); onDone(`${r.otNo}: checklist saved - ${x.status}.`); } catch (e) { setErr(errText(e)); } }} testid="ota-cl-save"><span>Save Checklist</span></Btn></Bar>
-    </Dialog>
+      <Bar><Btn color="#6b7480" onClick={onClose}><span>Close</span></Btn><Btn onClick={save} testid="ota-cl-save"><span>Save Checklist</span></Btn>
+        {onStart && all && <Btn color="#b3261e" onClick={() => { if (save()) onStart(); }} testid="ota-cl-save-start"><span>Save &amp; Start Surgery</span></Btn>}</Bar>
+    </Wrap>
   );
 }
 
-function CompleteDialog({ r, a, head, user, onClose, onDone, setErr }: { r: Row; a?: Row; head: React.ReactNode; user: any; onClose: () => void; onDone: (m: string) => void; setErr: (m: string) => void }) {
+function CompleteDialog({ r, a, head, user, onClose, onDone, setErr, bare, edit }: { r: Row; a?: Row; head: React.ReactNode; user: any; onClose: () => void; onDone: (m: string) => void; setErr: (m: string) => void; bare?: boolean; edit?: boolean }) {
   const db = useDb();
   const procs = db.services.filter((s) => s.status !== 'Inactive' && ['Procedure', 'Package', 'Other'].includes(String(s.category)));
   const payer = String(a?.billingCategory || 'General');
-  const [f, setF] = useState({ procedureDone: String(r.procedure || ''), anaesthesiaType: 'General', findings: '', complications: '', postOpNotes: '', endDate: todayStr(), endTime: nowTime(), billable: true, serviceId: '', chargeAmount: '' });
+  const [f, setF] = useState(edit
+    ? { procedureDone: String(r.procedureDone || r.procedure || ''), anaesthesiaType: String(r.anaesthesiaType || ''), findings: String(r.findings || ''), complications: String(r.complications || ''), postOpNotes: String(r.postOpNotes || ''), endDate: '', endTime: '', billable: !!r.billable || !r.chargeAmount, serviceId: String(r.serviceId || ''), chargeAmount: Number(r.chargeAmount) > 0 ? String(r.chargeAmount) : '' }
+    : { procedureDone: String(r.procedure || ''), anaesthesiaType: 'General', findings: '', complications: '', postOpNotes: '', endDate: '', endTime: '', billable: true, serviceId: '', chargeAmount: '' });
+  const billed = edit && otBilled(r.id);
+  const saveEdit = () => { setErr(''); try { editCompletedOt(r.id, f, user); onDone(`${r.otNo}: completion details updated.${f.billable && Number(f.chargeAmount) > 0 && !billed ? ' The charge will appear in IPD Billing for this admission.' : ''}`); } catch (e) { setErr(errText(e)); } };
   const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement>) => setF((x) => ({ ...x, [k]: e.target.value }));
   const pickService = (id: string) => setF((x) => ({ ...x, serviceId: id, chargeAmount: id ? String(tariffPrice(db, id, payer) || x.chargeAmount) : x.chargeAmount }));
   return (
-    <Dialog title="Complete Surgery" onClose={onClose} testid="ota" width={900}>{head}
+    <Wrap bare={bare} title={edit ? 'Edit Completed Surgery' : 'Complete Surgery'} onClose={onClose} width={900}>{head}
       <F label="Started"><span>{dt(r.startedAt)} · {r.otRoom} · {staffName(db, r.surgeonId)} / {staffName(db, r.anaesthetistId)}</span></F>
       <div className="evs-grid2">
-        <F label="Procedure performed" req wide><input value={f.procedureDone} onChange={set('procedureDone')} data-testid="ota-proc" /></F>
-        <F label="Anaesthesia" req><select value={f.anaesthesiaType} onChange={set('anaesthesiaType')} data-testid="ota-anaes">{ANAESTHESIA_TYPES.map((x) => <option key={x}>{x}</option>)}</select></F>
-        <F label="Ended" req><span className="flex gap-1.5"><input type="date" value={f.endDate} max={todayStr()} onChange={set('endDate')} data-testid="ota-end-date" /><input type="time" value={f.endTime} onChange={set('endTime')} data-testid="ota-end-time" /></span></F>
+        <F label="Procedure performed" wide><input value={f.procedureDone} onChange={set('procedureDone')} data-testid="ota-proc" /></F>
+        <F label="Anaesthesia"><select value={f.anaesthesiaType} onChange={set('anaesthesiaType')} data-testid="ota-anaes">{ANAESTHESIA_TYPES.map((x) => <option key={x}>{x}</option>)}</select></F>
+        <F label="Ended"><span className="evs-sub">{edit ? dt(r.endedAt) : 'Recorded automatically when you click Complete Surgery'}</span></F>
         <F label="Findings" wide><textarea rows={2} value={f.findings} onChange={set('findings')} placeholder="Operative findings" data-testid="ota-findings" /></F>
         <F label="Complications" wide><input value={f.complications} onChange={set('complications')} placeholder="None" data-testid="ota-complications" /></F>
-        <F label="Post-op notes / orders" req wide><textarea rows={3} value={f.postOpNotes} onChange={set('postOpNotes')} placeholder="Shift to ward / ICU, monitoring, drains, diet, medicines" data-testid="ota-postop" /></F>
+        <F label="Post-op notes / orders" wide><textarea rows={3} value={f.postOpNotes} onChange={set('postOpNotes')} placeholder="Shift to ward / ICU, monitoring, drains, diet, medicines" data-testid="ota-postop" /></F>
       </div>
       <h4 style={{ fontSize: 13, fontWeight: 700, color: '#0d3b6e', borderBottom: '2px solid #bad7f2', padding: '4px 0', margin: '6px 0 10px' }}>Charge to IPD bill ({r.admissionNo})</h4>
       <div className="evs-grid2">
-        <F label="Billable"><label style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><input type="checkbox" style={{ width: 15, height: 15 }} checked={f.billable} onChange={(e) => setF((x) => ({ ...x, billable: e.target.checked }))} data-testid="ota-billable" /> Add this procedure to the IPD bill</label></F><span />
-        {f.billable && <><F label="Service"><select value={f.serviceId} onChange={(e) => pickService(e.target.value)} data-testid="ota-service"><option value="">Select from service master (optional)</option>{procs.map((s) => <option key={s.id} value={s.id}>{s.name} · Rs. {tariffPrice(db, s.id, payer)}</option>)}</select></F>
-          <F label="Charge (Rs.)" req><input type="number" min={0} value={f.chargeAmount} onChange={set('chargeAmount')} data-testid="ota-charge" /></F></>}
+        <F label="Billable"><label style={{ display: 'inline-flex', alignItems: 'center', gap: 6 }}><input type="checkbox" style={{ width: 15, height: 15 }} checked={f.billable} disabled={!!billed} onChange={(e) => setF((x) => ({ ...x, billable: e.target.checked }))} data-testid="ota-billable" /> Add this procedure to the IPD bill</label></F><span />
+        {f.billable && <><F label="Service"><select value={f.serviceId} disabled={!!billed} onChange={(e) => pickService(e.target.value)} data-testid="ota-service"><option value="">Select from service master (optional)</option>{procs.map((s) => <option key={s.id} value={s.id}>{s.name} · Rs. {tariffPrice(db, s.id, payer)}</option>)}</select></F>
+          <F label="Charge (Rs.)"><input type="number" min={0} value={f.chargeAmount} disabled={!!billed} onChange={set('chargeAmount')} data-testid="ota-charge" /></F></>}
+        {billed && <p className="evs-sub" style={{ gridColumn: '1 / -1', color: '#b26a00', margin: 0 }}>This charge is already in a saved IPD bill, so it is locked here. Change it in IPD Billing.</p>}
       </div>
-      <Bar><Btn color="#6b7480" onClick={onClose}><span>Close</span></Btn><Btn color="#1d7a43" onClick={() => { setErr(''); try { completeOt(r.id, f, user); onDone(`${r.otNo} completed.${f.billable ? ' The charge will appear in IPD Billing for this admission.' : ''}`); } catch (e) { setErr(errText(e)); } }} testid="ota-complete"><span>Complete Surgery</span></Btn></Bar>
+      <Bar><Btn color="#6b7480" onClick={onClose}><span>Close</span></Btn>{edit ? <Btn color="#1d7a43" onClick={saveEdit} testid="ota-edit-save"><span>Save Changes</span></Btn> : <Btn color="#1d7a43" onClick={() => { setErr(''); try { completeOt(r.id, f, user); onDone(`${r.otNo} completed.${f.billable && Number(f.chargeAmount) > 0 ? ' The charge will appear in IPD Billing for this admission.' : ' No charge was entered, so nothing was added to the IPD bill (it can be added in IPD Billing with Add Charge).'}`); } catch (e) { setErr(errText(e)); } }} testid="ota-complete"><span>Complete Surgery</span></Btn>}</Bar>
+    </Wrap>
+  );
+}
+
+/**
+ * OT team: one Surgery Form for the whole OT day of a booking. It opens at the current step and moves on by itself:
+ *   1. Pre-op checklist + consent  ->  2. Start surgery  ->  3. Complete (notes + charge to the IPD bill).
+ * Same rules and saves as the separate buttons (saveOtChecklist, startOt, completeOt).
+ */
+function SurgeryFlow({ r, user, onClose, onDone }: { r: Row; user: any; onClose: () => void; onDone: (m: string) => void }) {
+  const db = useDb(); const [err, setErr] = useState(''); const [ok, setOk] = useState('');
+  const s = otStatus(r); const step = s === 'In Progress' ? 3 : s === 'Ready for Surgery' ? 2 : 1;
+  const head = <><RequestHead db={db} r={r} />
+    <div style={{ display: 'flex', gap: 6, margin: '0 0 10px' }} data-testid="otflow-steps">
+      {['Pre-op Checklist', 'Start Surgery', 'Complete'].map((l, i) => { const n = i + 1; const done = n < step; const on = n === step; return (
+        <div key={l} style={{ flex: 1, display: 'flex', alignItems: 'center', gap: 8, padding: '7px 10px', border: `1px solid ${on ? '#1b6fb8' : done ? '#9fd3b4' : '#dbe3ec'}`, background: on ? '#e8f2fc' : done ? '#eef9f1' : '#f7f9fb', fontSize: 12.5, fontWeight: on ? 700 : 500, color: done ? '#1d7a43' : on ? '#0d3b6e' : '#7a8592' }}>
+          <span style={{ width: 20, height: 20, borderRadius: 10, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', background: done ? '#1d7a43' : on ? '#1b6fb8' : '#c3ccd6', color: '#fff', fontSize: 11 }}>{done ? '✓' : n}</span>{l}
+        </div>); })}
+    </div>
+    {ok && !err && <p className="evs-note ok" role="status" style={{ margin: '0 0 10px' }} data-testid="otflow-ok">{ok}</p>}
+    {err && <p className="evs-note bad" role="alert" style={{ margin: '0 0 10px' }} data-testid="ota-error">{err}</p>}</>;
+  const start = () => { setErr(''); try { startOt(r.id, user); setOk(`${r.otNo}: surgery started in ${r.otRoom}. Fill in the completion details when the surgery ends.`); } catch (e) { setErr(errText(e)); } };
+  return (
+    <Dialog title={`Surgery Form · ${r.otNo}`} onClose={onClose} testid="otflow" width={920}>
+      {step === 1 && <ChecklistDialog bare r={r} head={head} user={user} onClose={onClose} onDone={setOk} setErr={setErr} onStart={start} />}
+      {step === 2 && <>{head}
+        <F label="Scheduled"><span>{dt(r.scheduledAt)} - {tm(otEnd(r))} · {r.otRoom} · {staffName(db, r.surgeonId)} / {staffName(db, r.anaesthetistId)}</span></F>
+        <p className="evs-note ok" style={{ margin: '6px 0' }}>Checklist complete and consent obtained ({r.consentNote || 'consent recorded'}).</p>
+        <Bar><Btn color="#6b7480" onClick={onClose}><span>Close</span></Btn><Btn color="#b3261e" onClick={start} testid="otflow-start"><span>Start Surgery</span></Btn></Bar></>}
+      {step === 3 && <CompleteDialog bare r={r} a={db.admissions.find((x) => x.id === r.admissionId)} head={head} user={user} onClose={onClose} onDone={onDone} setErr={setErr} />}
     </Dialog>
   );
 }

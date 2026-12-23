@@ -17,6 +17,8 @@ import { myDoctorId } from '@/features/doctor/DoctorAppointments';
 import { CompleteStep, PharmacyStep } from '@/features/consultation/ConsultationWorkspace';
 import { AdvicePanel, CertificatePanel, InvestigationPanel, RxPanel } from '@/features/consultation/VisitPanels';
 import { Dialog } from '@/features/ipd/parts';
+import { SearchSelect, type Opt } from '@/features/consultation/SearchSelect';
+import { addDiagnosisName, diagnosisNames } from '@/data/diagnosisMaster';
 import ConsultationList from '@/features/consultation/ConsultationList';
 import QuickCheckup, { OrderTestDialog } from '@/features/consultation/QuickCheckup';
 import TriageDialog from '@/features/consultation/TriageDialog';
@@ -246,16 +248,39 @@ export function Diagnosis({ enc, readOnly, notify, doctorName }: P) {
   useEffect(() => { setF((x) => ({ ...x, category: list.length ? x.category : 'Primary' })); }, [list.length]);
   const toDx = (x: any): Dx & Record<string, any> => ({ ...blankDx(x.category), type: x.category, name: x.name, icd10: x.icd10, status: x.dxType === 'Principal' ? 'Confirmed' : 'Provisional', notes: '', attendance: x.attendance, dxType: x.dxType, drg: x.drg, dxStatus: x.dxStatus, adverse: x.adverse, by: doctorName });
   const persist = (next: Dx[], ok: string) => { try { saveDiagnosis(enc.id, next); notify(ok); return true; } catch (e) { notify(errText(e), true); return false; } };
-  const add = () => { if (!enc.id) return notify('The diagnosis can be saved once the doctor starts this visit.', true); if (persist([...list, toDx(f)], 'Diagnosis saved.')) setF({ ...blank(), category: 'Secondary' }); };
+  const add = () => { if (!enc.id) return notify('The diagnosis can be saved once the doctor starts this visit.', true); if (!f.name.trim()) return notify('Select the diagnosis.', true); if (persist([...list, toDx(f)], 'Diagnosis saved.')) setF({ ...blank(), category: 'Secondary' }); };
   const del = (i: number) => persist(list.filter((_, j) => j !== i), 'Diagnosis removed.');
   const sel = (k: string, opts: string[], blankOpt = false) => <select value={(f as any)[k]} onChange={(e) => setF({ ...f, [k]: e.target.value })} disabled={readOnly} data-testid={`dx-${k}`}>{blankOpt && <option value="">Select</option>}{opts.map((o) => <option key={o}>{o}</option>)}</select>;
+  // diagnosis list: built-in ICD-10 list + names added by doctors / nurses + names used on earlier visits
+  const db = useDb(); const me = useAuthStore((s) => s.user);
+  const dxOpts = useMemo<Opt[]>(() => diagnosisNames(db).map((d) => ({ value: d.name, title: d.name, sub: [d.icd10 && `ICD-10 ${d.icd10}`, d.source === 'Added' ? `added${d.by ? ` by ${d.by}` : ''}` : d.source === 'Used before' ? 'used before' : ''].filter(Boolean).join(' · '), right: d.icd10, search: `${d.name} ${d.icd10}` })), [db]);
+  const [addDx, setAddDx] = useState<{ name: string; icd10: string } | null>(null);
+  const saveNewDx = () => {
+    if (!addDx) return;
+    try { const r = addDiagnosisName(addDx.name, addDx.icd10, { name: me?.name || doctorName, role: String(me?.role || '') }); setF((x) => ({ ...x, name: r.name, icd10: r.icd10 || '' })); setAddDx(null); notify(`"${r.name}" added to the diagnosis list and selected.`); }
+    catch (e) { notify(errText(e), true); }
+  };
+  const icdOpts = useMemo<Opt[]>(() => ICD10.map(([c, n]) => ({ value: c, title: c, sub: n, search: `${c} ${n}` })), []);
+  const pickDx = (v: string, o?: Opt) => setF((x) => ({ ...x, name: v, icd10: v ? (o?.right || (v === x.name ? x.icd10 : '')) : '' }));
+  const pickIcd = (v: string) => { const hit = ICD10.find(([c]) => c.toLowerCase() === v.toLowerCase()); setF((x) => ({ ...x, icd10: v, name: x.name.trim() || !hit ? x.name : hit[1] })); };
   return (<>
     <h3>Diagnosis</h3>
     {!readOnly && <div className="evs-grid2">
       <Row2 label="Attendance">{sel('attendance', ATTENDANCE)}</Row2><span />
       <Row2 label="Type">{sel('dxType', ['Provisional', 'Principal'])}</Row2><Row2 label="Category">{sel('category', ['Primary', 'Secondary'])}</Row2>
-      <Row2 label="Diagnosis"><input value={f.name} onChange={(e) => setF({ ...f, name: e.target.value })} data-testid="dx-name" /></Row2><span />
-      <Row2 label="D-GRG Code"><input value={f.drg} onChange={(e) => setF({ ...f, drg: e.target.value })} data-testid="dx-drg" /></Row2><Row2 label="ICD-10"><input list="icd10-list" value={f.icd10} onChange={(e) => { const v = e.target.value; const hit = ICD10.find(([c]) => c.toLowerCase() === v.trim().toLowerCase()); setF({ ...f, icd10: v, name: f.name.trim() || !hit ? f.name : hit[1] }); }} placeholder="ICD-10, pick or type" data-testid="dx-icd10" /><datalist id="icd10-list">{ICD10.map(([c, n]) => <option key={c} value={c}>{n}</option>)}</datalist></Row2>
+      <Row2 label="Diagnosis *"><SearchSelect value={f.name} options={dxOpts} onChange={pickDx} placeholder="Select diagnosis" searchPlaceholder="Search diagnosis name or ICD-10 code..." emptyText="Type the diagnosis name." typedNote="use once, not saved to the list" addLabel="Add new diagnosis to the list" onAddNew={(t) => setAddDx({ name: t, icd10: '' })} testId="dx-name" /></Row2><span />
+      {addDx && <div style={{ gridColumn: '1 / -1', border: '1px solid #9cc3e6', background: '#f3f8fd', padding: '10px 12px' }} data-testid="dx-new">
+        <b style={{ fontSize: 12.5, color: '#1b4f80' }}>Add new diagnosis to the list</b> <span className="evs-sub">(doctor or nurse; it is then available in every prescription)</span>
+        <div className="evs-grid2" style={{ marginTop: 8 }}>
+          <Row2 label="Diagnosis Name *"><input autoFocus value={addDx.name} onChange={(e) => setAddDx({ ...addDx, name: e.target.value })} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); saveNewDx(); } }} placeholder="e.g. Acute Gastritis" data-testid="dx-new-name" /></Row2>
+          <Row2 label="ICD-10 Code"><input value={addDx.icd10} onChange={(e) => setAddDx({ ...addDx, icd10: e.target.value.toUpperCase() })} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); saveNewDx(); } }} placeholder="Optional, e.g. K29.1" data-testid="dx-new-icd" /></Row2>
+        </div>
+        <div className="flex gap-2 justify-end" style={{ marginTop: 8 }}>
+          <button type="button" className="ecl-ibtn" style={{ background: '#6b7785' }} onClick={() => setAddDx(null)} data-testid="dx-new-cancel"><span>Cancel</span></button>
+          <button type="button" className="ecl-ibtn evs-save" onClick={saveNewDx} data-testid="dx-new-save"><Save size={15} /><span>Save &amp; select</span></button>
+        </div>
+      </div>}
+      <Row2 label="D-GRG Code"><input value={f.drg} onChange={(e) => setF({ ...f, drg: e.target.value })} data-testid="dx-drg" /></Row2><Row2 label="ICD-10"><SearchSelect value={f.icd10} options={icdOpts} display={f.icd10 ? <><b>{f.icd10}</b>{icdOpts.find((o) => o.value === f.icd10) && <span className="evs-sub"> · {icdOpts.find((o) => o.value === f.icd10)?.sub}</span>}</> : undefined} onChange={pickIcd} placeholder="Filled from the diagnosis, or pick" searchPlaceholder="Search ICD-10 code or name..." typedNote="code not in the list" testId="dx-icd10" /></Row2>
       <Row2 label="Status of Diagnosis">{sel('dxStatus', ['New', 'Follow-up', 'Resolved'])}</Row2><Row2 label="Adverse Effect">{sel('adverse', ['None', 'Allergic reaction', 'Drug side effect'], true)}</Row2>
       <div className="flex gap-2 justify-end" style={{ gridColumn: '1 / -1' }}><button type="button" className="ecl-ibtn" style={{ width: 40 }} onClick={add} title="Add diagnosis" data-testid="dx-add"><Plus size={17} /></button><button type="button" className="ecl-ibtn" style={{ width: 40 }} onClick={() => setF(blank())} title="Clear" data-testid="dx-clear"><Eraser size={17} /></button></div></div>}
     <div style={{ overflowX: 'auto' }}><table className="evs-table" data-testid="dx-table"><thead><tr>{['SN', 'Attendance', 'Type', 'Category', 'Diagnosis', 'Visit Type', 'ICD-10', 'D-GRG Code', 'Status Of Diagnosis', 'Adverse Effect', 'User Name', ''].map((h, i) => <th key={i}>{h}</th>)}</tr></thead>

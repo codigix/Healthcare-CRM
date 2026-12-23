@@ -166,7 +166,9 @@ export function DispensingPage() {
   const setEntry = (i: number, av: LineAvail, p: Partial<Entry>) => setEntries({ ...entries, [i]: { ...entry(i, av), ...p } });
   const p = o ? patientOf(db, o.patientId) : undefined;
   const allergyHits = o ? ((p?.allergies || []) as Row[]).filter((a) => (o.lines || []).some((l: Row) => { const n = String(a.name || '').toLowerCase(); return n.length > 2 && `${l.medicine} ${l.generic}`.toLowerCase().includes(n); })) : [];
-  const total = o ? (o.lines || []).reduce((a: number, l: Row, i: number) => { const av = avs[i]; const e = entry(i, av); return a + Number(e.qty || 0) * (Number(av?.med?.unitPrice) || 0); }, 0) : 0;
+  /** Qty the Amount is worked out on: what is dispensed now, or (line already dispensed / order closed) what was dispensed. */
+  const amtQty = (l: Row, av: LineAvail | undefined, e: Entry) => ((av && ['Dispensed', 'Unavailable'].includes(av.state)) || !o || o.closed || o.status === 'Cancelled' ? Number(l.dispensedQty) || 0 : Number(e.qty || 0));
+  const total = o ? (o.lines || []).reduce((a: number, l: Row, i: number) => { const av = avs[i]; const e = entry(i, av); return a + amtQty(l, av, e) * (Number(av?.med?.unitPrice) || 0); }, 0) : 0;
   const go = () => {
     setMsg(null);
     if (!o) return;
@@ -208,7 +210,7 @@ export function DispensingPage() {
                     {av.expired.map((x) => <option key={x.id} value={x.id} disabled>{x.batchNo} · EXPIRED {fmtDate(x.expiryDate)}</option>)}
                   </select>}{b && <div className="evs-sub">Rack {b.location || '-'} · MRP {rs(b.mrp)}</div>}</td>
                   <td style={{ width: 90 }}>{closed || !av.item ? <PhPill status={av.state} /> : <input type="number" min={0} max={av.remaining} value={e.qty} onChange={(x) => setEntry(i, av, { qty: x.target.value })} data-testid={`dsp-qty-${i}`} />}</td>
-                  <td className="num">{rs(av.med?.unitPrice)}</td><td className="num">{rs(Number(e.qty || 0) * (Number(av.med?.unitPrice) || 0))}</td>
+                  <td className="num">{rs(av.med?.unitPrice)}</td><td className="num">{rs(amtQty(l, av, e) * (Number(av.med?.unitPrice) || 0))}</td>
                   <td>{!closed && av.item && av.remaining > av.usableQty && !ph.awaiting.some((w) => w.orderId === o.id && w.index === i) && <PPBtn perm="purchase.create" small color="#d98a3a" onClick={() => setPr([{ itemId: av.item!.id, qty: String(Math.max(av.remaining - av.usableQty, av.item!.reorderLevel || 0)), estRate: '', orderId: o.id, index: i, remarks: `For ${o.rxNo}` }])} testid={`dsp-pr-${i}`}><ShoppingCart size={12} /><span>PR</span></PPBtn>}
                     {ph.awaiting.some((w) => w.orderId === o.id && w.index === i) && <PhPill status="Awaiting Stock" />}</td></tr>); })}</tbody>
               <tfoot><tr><td colSpan={9}>Total (GST included)</td><td className="num">{rs(total)}</td><td /></tr></tfoot></table></div>
