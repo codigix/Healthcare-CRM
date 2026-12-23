@@ -1,7 +1,8 @@
 /**
- * Browser JSON database for the Billing & Financial Management module (frontend only, no backend).
+ * JSON database for the Billing & Financial Management module, kept on the shared server
+ * (backend/data/store/finance.json, see ../serverStore.ts) so every user sees the same data.
  *
- * The Finance module keeps only its OWN records here, under its own localStorage key:
+ * The Finance module keeps only its OWN records here, in its own document:
  *   packages     package master (what a package covers and what it costs)
  *   bills        OPD and IPD bills / invoices with their charge lines
  *   advances     advance payments taken from a patient and how much of each is used
@@ -20,6 +21,7 @@
  * hospital DB. Pharmacy bills are read from the pharmacy store. Neither is written to by this module.
  */
 import { useSyncExternalStore } from 'react';
+import { markChanged, registerStore } from '../serverStore';
 
 export type FRec = { id: string; [key: string]: any };
 export const FIN_COLLECTIONS = ['packages', 'bills', 'advances', 'payments', 'refunds', 'discounts', 'claims', 'vendorBills', 'expenses', 'accounts', 'bankTxns', 'journals', 'audit'] as const;
@@ -56,26 +58,15 @@ let state: FinDb | null = null;
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
 
-function persist() {
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
-  catch { throw new FinError('The browser storage is full, so this change could not be saved.'); }
-}
+/** Sends the change to the shared server (a moment later, only the records that changed). */
+function persist() { markChanged('finance'); }
 
-function load(): FinDb {
-  if (state) return state;
-  if (typeof window === 'undefined') return SERVER_DB;
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) { state = { ...fresh(), ...JSON.parse(raw) } as FinDb; return state; }
-  } catch { /* damaged data: start again */ }
-  state = fresh();
-  try { persist(); } catch { /* storage unavailable: keep working in memory */ }
-  return state;
-}
-
-if (typeof window !== 'undefined') {
-  window.addEventListener('storage', (e) => { if (e.key === STORAGE_KEY) { state = null; emit(); } });
-}
+/** The data loaded from the server (pages are shown only after it is loaded); the starter data before that and on the server render. */
+function load(): FinDb { return state ?? SERVER_DB; }
+registerStore({
+  key: 'finance', legacyKey: STORAGE_KEY, get: () => state, set: (next: FinDb) => { state = next; emit(); },
+  initial: fresh, upgrade: (saved: any) => ({ ...fresh(), ...saved }) as FinDb,
+});
 
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
 export const getFin = (): FinDb => load();

@@ -1,11 +1,13 @@
 /**
- * Browser JSON database for the Human Resources module (frontend only, no backend).
- * The whole module lives in ONE JSON document in localStorage under its own key, so it never touches the data of the
- * other modules. First visit loads the starter data from seed.json. Pages read with useHr() and write with commit(),
- * which applies a change to a copy and saves it only if no rule failed (an HrError is shown to the user).
+ * JSON database for the Human Resources module.
+ * The whole module is ONE JSON document, kept on the shared server (backend/data/store/hr.json, see ../serverStore.ts),
+ * so every user sees the same data. It never touches the data of the other modules. The first time, the server copy is
+ * started from the starter data in seed.json. Pages read with useHr() and write with commit(), which applies a change
+ * to a copy and keeps it only if no rule failed (an HrError is shown to the user); the change is then sent to the server.
  */
 import { useSyncExternalStore } from 'react';
 import seed from './seed.json';
+import { markChanged, registerStore } from '../serverStore';
 
 export type Rec = { id?: any; [key: string]: any };
 export const MASTER_COLLECTIONS = ['departments', 'designations', 'shifts', 'leaveTypes', 'holidays', 'salaryComponents', 'salaryStructures'] as const;
@@ -27,10 +29,8 @@ let state: HrDb | null = null;
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
 
-function persist() {
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
-  catch { throw new HrError('The browser storage is full, so this change could not be saved.'); }
-}
+/** Sends the change to the shared server (a moment later, only the records that changed). */
+function persist() { markChanged('hr'); }
 /** Brings already-saved data up to the Nov-2026 PF rules without touching paid/approved runs:
  *  - effective-dated EPF/EPS/EDLI ceilings (EPF & EDLI to 25,000 from 17 Sep 2026, EPS pensionable wage kept at 15,000);
  *  - a separate EPS ceiling in settings;
@@ -77,14 +77,9 @@ function upgrade(saved: any): HrDb {
   addDemoEmployee(out, s);
   return retire(out);
 }
-function load(): HrDb {
-  if (state) return state;
-  if (typeof window === 'undefined') return SERVER_DB;
-  try { const raw = localStorage.getItem(STORAGE_KEY); if (raw) { state = upgrade(JSON.parse(raw)); try { persist(); } catch { /* keep in memory */ } return state; } } catch { /* damaged data: start again */ }
-  state = fresh(); try { persist(); } catch { /* keep in memory */ }
-  return state;
-}
-if (typeof window !== 'undefined') window.addEventListener('storage', (e) => { if (e.key === STORAGE_KEY) { state = null; emit(); } });
+/** The data loaded from the server (pages are shown only after it is loaded); the starter data before that and on the server render. */
+function load(): HrDb { return state ?? SERVER_DB; }
+registerStore({ key: 'hr', legacyKey: STORAGE_KEY, get: () => state, set: (next: HrDb) => { state = next; emit(); }, initial: fresh, upgrade });
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
 export const getHr = (): HrDb => load();
 export const useHr = (): HrDb => useSyncExternalStore(subscribe, load, () => SERVER_DB);

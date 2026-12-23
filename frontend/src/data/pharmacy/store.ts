@@ -1,7 +1,8 @@
 /**
- * Browser JSON database for the Pharmacy module (frontend only, no backend).
+ * JSON database for the Pharmacy module, kept on the shared server
+ * (backend/data/store/pharmacy.json, see ../serverStore.ts) so every user sees the same data.
  *
- * The Pharmacy module keeps only its OWN records here, under its own localStorage key:
+ * The Pharmacy module keeps only its OWN records here, in its own document:
  *   links       medicine (main DB `medicineStock` row) -> inventory item (whose batches in the Pharmacy Store are the stock)
  *   meta        pharmacy-only attributes of a medicine (drug schedule, rack, storage, MRP)
  *   dispenses   what was handed over, batch by batch, against a prescription
@@ -15,6 +16,7 @@
  * prescriptions and pharmacy orders live in the main hospital DB. Both are changed only through their own public functions.
  */
 import { useSyncExternalStore } from 'react';
+import { markChanged, registerStore } from '../serverStore';
 
 export type PRec = { id: string; [key: string]: any };
 export const PH_COLLECTIONS = ['dispenses', 'bills', 'returns', 'cdChecks', 'awaiting', 'audit'] as const;
@@ -39,26 +41,15 @@ let state: PhDb | null = null;
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
 
-function persist() {
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
-  catch { throw new PhError('The browser storage is full, so this change could not be saved.'); }
-}
+/** Sends the change to the shared server (a moment later, only the records that changed). */
+function persist() { markChanged('pharmacy'); }
 
-function load(): PhDb {
-  if (state) return state;
-  if (typeof window === 'undefined') return SERVER_DB;
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) { state = { ...fresh(), ...JSON.parse(raw) } as PhDb; return state; }
-  } catch { /* damaged data: start again */ }
-  state = fresh();
-  try { persist(); } catch { /* storage unavailable: keep working in memory */ }
-  return state;
-}
-
-if (typeof window !== 'undefined') {
-  window.addEventListener('storage', (e) => { if (e.key === STORAGE_KEY) { state = null; emit(); } });
-}
+/** The data loaded from the server (pages are shown only after it is loaded); the starter data before that and on the server render. */
+function load(): PhDb { return state ?? SERVER_DB; }
+registerStore({
+  key: 'pharmacy', legacyKey: STORAGE_KEY, get: () => state, set: (next: PhDb) => { state = next; emit(); },
+  initial: fresh, upgrade: (saved: any) => ({ ...fresh(), ...saved }) as PhDb,
+});
 
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
 export const getPh = (): PhDb => load();

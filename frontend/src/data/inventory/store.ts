@@ -1,15 +1,16 @@
 /**
- * Browser JSON database for the Inventory & Procurement module (frontend only, no backend).
+ * JSON database for the Inventory & Procurement module.
  *
- * - The whole module lives in ONE JSON document in localStorage, under its own key, so it never
- *   touches the data of the other modules.
- * - The first visit loads the starter data from seed.json.
- * - Pages read with `useInv()` and write with `commit()`, which applies a change to a copy and saves it only
+ * - The whole module is ONE JSON document, kept on the shared server (backend/data/store/inventory.json,
+ *   see ../serverStore.ts), so every user sees the same data. It never touches the data of the other modules.
+ * - The first time, the server copy is started from the starter data in seed.json.
+ * - Pages read with `useInv()` and write with `commit()`, which applies a change to a copy and keeps it only
  *   if no rule failed (an `InvError` is shown to the user and nothing is saved). One action = one save, so a
- *   GRN, its stock entries and its ledger lines are always saved together.
+ *   GRN, its stock entries and its ledger lines are always sent to the server together.
  */
 import { useSyncExternalStore } from 'react';
 import seed from './seed.json';
+import { markChanged, registerStore } from '../serverStore';
 
 export type Rec = { id: string; [key: string]: any };
 export const MASTER_COLLECTIONS = ['categories', 'manufacturers', 'brands', 'units', 'items', 'vendors', 'warehouses', 'budgets', 'history'] as const;
@@ -32,10 +33,8 @@ let state: InvDb | null = null;
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
 
-function persist() {
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
-  catch { throw new InvError('The browser storage is full, so this change could not be saved.'); }
-}
+/** Sends the change to the shared server (a moment later, only the records that changed). */
+function persist() { markChanged('inventory'); }
 
 /** Data saved by an older version: keep every saved record, add starter masters it does not have yet, and new collections. */
 function upgrade(saved: any): InvDb {
@@ -49,26 +48,9 @@ function upgrade(saved: any): InvDb {
   return out as InvDb;
 }
 
-function load(): InvDb {
-  if (state) return state;
-  if (typeof window === 'undefined') return SERVER_DB;
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      state = upgrade(JSON.parse(raw));
-      try { persist(); } catch { /* keep working in memory */ }
-      return state;
-    }
-  } catch { /* damaged data: start again from the starter data */ }
-  state = fresh();
-  try { persist(); } catch { /* storage unavailable: keep working in memory */ }
-  return state;
-}
-
-if (typeof window !== 'undefined') {
-  // Another browser tab changed the data: reload it.
-  window.addEventListener('storage', (e) => { if (e.key === STORAGE_KEY) { state = null; emit(); } });
-}
+/** The data loaded from the server (pages are shown only after it is loaded); the starter data before that and on the server render. */
+function load(): InvDb { return state ?? SERVER_DB; }
+registerStore({ key: 'inventory', legacyKey: STORAGE_KEY, get: () => state, set: (next: InvDb) => { state = next; emit(); }, initial: fresh, upgrade });
 
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
 export const getInv = (): InvDb => load();

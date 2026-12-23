@@ -60,6 +60,7 @@ import refillRoutes from './routes/refills';
 import consentRoutes from './routes/consents';
 import patientDocumentRoutes from './routes/patient-documents';
 import hospitalRoutes from './routes/hospital';
+import storeRoutes from './routes/store';
 
 console.log('Registering routes...');
 app.use('/api/auth', authRoutes);
@@ -97,6 +98,8 @@ app.use('/api/pharmacy/refills', refillRoutes);
 app.use('/api/consents', consentRoutes);
 app.use('/api/patient-documents', patientDocumentRoutes);
 app.use('/api/hospital', hospitalRoutes);
+// Shared JSON files for the browser modules (admin, HR, inventory, finance, pharmacy): see routes/store.ts.
+app.use('/api/store', storeRoutes);
 console.log('✓ All routes registered');
 
 // Reports DB reachability too, so monitors/deploys detect a dead database

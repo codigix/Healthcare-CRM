@@ -4,6 +4,7 @@ import { usePathname, useSearchParams } from "next/navigation";
 import DashboardLayout from "./DashboardLayout";
 import React, { useEffect, Suspense } from "react";
 import { useUIStore } from "@/lib/store";
+import DataServerGate from "@/components/DataServerGate";
 
 function NavigationEvents() {
  const pathname = usePathname();
@@ -33,11 +34,11 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
 
  // Do not wrap the login page or the base redirecting page in the DashboardLayout
  if (pathname === '/login' || pathname === '/') {
- return <>{children}</>;
+ return <DataServerGate>{children}</DataServerGate>;
  }
 
  return (
- <>
+ <DataServerGate>
  <Suspense fallback={null}>
  <NavigationEvents />
  </Suspense>
@@ -50,6 +51,6 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
  sidebar spinner show the click was received); the next page then appears with
  its real UI immediately. Only data regions inside pages show placeholders. */}
  <DashboardLayout>{children}</DashboardLayout>
- </>
+ </DataServerGate>
  );
 }

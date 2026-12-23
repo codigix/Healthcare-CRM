@@ -18,6 +18,9 @@ jobs:
           username: ${{ secrets.VPS_USER }}
           key: ${{ secrets.VPS_SSH_KEY }}
           script_stop: true   # stop at the first failing command
+          # The default is 10 minutes, shorter than install + both builds: the deploy was cut off mid-build
+          # and never reached the restart, leaving the live site broken.
+          command_timeout: 30m
           script: |
             set -e            # never restart the apps if any build step failed
             cd /var/www/Healthcare-CRM
@@ -31,10 +34,15 @@ jobs:
             npm run build
             cd ..
 
-            # Frontend (Next.js)
+            # Frontend (Next.js). Build into a separate folder so the running site keeps serving its own
+            # files during the build; swap the new build in only once it is complete, right before the restart.
             cd frontend
             npm ci
-            npm run build
+            rm -rf .next-build
+            NEXT_DIST_DIR=.next-build npm run build
+            rm -rf .next-old
+            if [ -d .next ]; then mv .next .next-old; fi
+            mv .next-build .next
             cd ..
 
             # Restart PM2 apps (only reached if everything above succeeded)

@@ -1,7 +1,8 @@
 /**
- * Browser JSON database for the Hospital Administration module (frontend only, no backend, no SQL).
+ * JSON database for the Hospital Administration module (no SQL).
  *
- * - Everything lives in ONE JSON document saved in localStorage, so it survives a refresh.
+ * - Everything lives in ONE JSON document kept on the shared server (backend/data/store/hospital-admin.json,
+ *   see ./serverStore.ts), so every user on every computer sees the same data.
  * - Pages use `useDb()` / `useCollection()` to read and `create` / `update` / `remove` to write.
  * - Rules (required fields, unique values, parent must exist, delete protection) live here, so every
  *   screen behaves the same. A rule failure throws a `DbError` whose message is shown to the user.
@@ -10,6 +11,7 @@
 import { useSyncExternalStore } from 'react';
 import { buildSeed, buildReceptionSeed, buildClinicalSeed } from './seed';
 import { slotError, todayStr } from './slots';
+import { markChanged, refreshNow, registerStore } from './serverStore';
 
 export type Row = { id: string; createdAt: string; updatedAt: string; [key: string]: any };
 
@@ -50,53 +52,36 @@ let state: Db | null = null;
 const listeners = new Set<() => void>();
 const emit = () => listeners.forEach((l) => l());
 
-function persist() {
-  try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
-  catch { throw new DbError('The browser storage is full, so this change could not be saved. Export your data and clear old records.'); }
+/** Sends the change to the shared server (a moment later, only the records that changed). */
+function persist() { markChanged('hospital-admin'); }
+
+/** Data saved by an older version: keep every saved record and add the starter data of modules it did not have yet. */
+function upgradeDb(saved: any): Db {
+  const merged: Db = { ...emptyDb(), ...saved };
+  // Data saved before Module B existed: add the reception starter data, keep every admin edit.
+  const missing = RECEPTION_COLLECTIONS.filter((c) => saved[c] === undefined);
+  if (missing.length) { const seed = buildReceptionSeed(merged); for (const c of missing) merged[c] = seed[c]; }
+  // Data saved before the clinical records existed: add the starter prescriptions and lab orders.
+  const missingClin = CLINICAL_COLLECTIONS.filter((c) => saved[c] === undefined);
+  if (missingClin.length) { const cs = buildClinicalSeed(merged); for (const c of missingClin) merged[c] = cs[c]; }
+  return merged;
 }
 
-function load(): Db {
-  if (state) return state;
-  if (typeof window === 'undefined') return SERVER_DB;
-  try {
-    const raw = localStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      const saved = JSON.parse(raw);
-      const merged: Db = { ...emptyDb(), ...saved };
-      // Data saved before Module B existed: add the reception starter data, keep every admin edit.
-      const missing = RECEPTION_COLLECTIONS.filter((c) => saved[c] === undefined);
-      if (missing.length) {
-        const seed = buildReceptionSeed(merged);
-        for (const c of missing) merged[c] = seed[c];
-        state = merged;
-        try { persist(); } catch { /* storage unavailable: keep working in memory */ }
-      }
-      // Data saved before the clinical records existed: add the starter prescriptions and lab orders.
-      const missingClin = CLINICAL_COLLECTIONS.filter((c) => saved[c] === undefined);
-      if (missingClin.length) {
-        const cs = buildClinicalSeed(merged);
-        for (const c of missingClin) merged[c] = cs[c];
-        state = merged;
-        try { persist(); } catch { /* storage unavailable: keep working in memory */ }
-      }
-      state = merged;
-      return state;
-    }
-  } catch { /* damaged data: fall through to the starter data */ }
-  state = { ...emptyDb(), ...buildSeed() }; // collections without starter data (e.g. samples) start as empty lists
-  try { persist(); } catch { /* storage unavailable: keep working in memory */ }
-  return state;
-}
+/** The data loaded from the server (pages are shown only after it is loaded); empty lists before that and on the server render. */
+function load(): Db { return state ?? SERVER_DB; }
+registerStore({
+  key: 'hospital-admin', legacyKey: STORAGE_KEY, get: () => state, set: (next: Db) => { state = next; emit(); },
+  initial: () => ({ ...emptyDb(), ...buildSeed() }), // collections without starter data (e.g. samples) start as empty lists
+  upgrade: upgradeDb,
+});
 
-if (typeof window !== 'undefined') {
-  // Another browser tab changed the data: reload it.
-  window.addEventListener('storage', (e) => { if (e.key === STORAGE_KEY) { state = null; emit(); } });
-}
-
-/** Re-read the saved data before a write that must not race another tab (bed allocation). Every write is saved at once, so nothing is lost. */
+/**
+ * Called before a write that must not race another user (bed allocation): asks the server for its newest data.
+ * Other users' changes also arrive on their own every few seconds.
+ */
 export function reloadFromStorage() {
   if (typeof window === 'undefined') return;
-  try { if (localStorage.getItem(STORAGE_KEY)) state = null; } catch { /* storage unavailable: keep the in-memory data */ }
+  refreshNow('hospital-admin');
 }
 
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
