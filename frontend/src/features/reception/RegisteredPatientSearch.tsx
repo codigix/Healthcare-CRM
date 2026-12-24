@@ -29,7 +29,15 @@ export default function RegisteredPatientSearch({ onClose, onSelect, onBook, inl
 
   const pages = Math.max(1, Math.ceil(rows.length / size)); const cur = Math.min(page, pages); const shown = rows.slice((cur - 1) * size, cur * size);
   const first = Math.max(1, Math.min(cur - 4, pages - 9)); const nums = Array.from({ length: Math.min(10, pages) }, (_, i) => first + i);
-  const flag = (p: Row): 'dead' | 'emergency' | 'admitted' | '' => { const c = careStatus(db, p); return c.value === 'Deceased' ? 'dead' : p.patientType === 'Emergency' ? 'emergency' : c.value === 'Admitted' ? 'admitted' : ''; };
+  // Emergency patient: registered as Emergency, an Emergency visit today or still open, or admitted as an Emergency admission.
+  const emergencyIds = useMemo(() => {
+    const today = new Date().toLocaleDateString('en-CA');
+    const ids = new Set<string>();
+    for (const a of db.appointments) if (a.visitType === 'Emergency' && (a.date === today || ['Checked-in', 'In consultation'].includes(String(a.status))) && !['Cancelled', 'No-show'].includes(String(a.status))) ids.add(String(a.patientId));
+    for (const a of db.admissions) if (a.status === 'Admitted' && a.admissionType === 'Emergency') ids.add(String(a.patientId));
+    return ids;
+  }, [db.appointments, db.admissions]);
+  const flag = (p: Row): 'dead' | 'emergency' | 'admitted' | 'discharged' | '' => { const c = careStatus(db, p); return c.value === 'Deceased' ? 'dead' : (p.patientType === 'Emergency' || emergencyIds.has(p.id)) ? 'emergency' : c.value === 'Admitted' ? 'admitted' : c.value === 'Discharged' ? 'discharged' : ''; };
   const search = () => { setApplied({ ...f }); setPage(1); };
   const clear = () => { setF({ ...EMPTY }); setApplied({ ...EMPTY }); setPage(1); };
   const inp = (k: keyof typeof EMPTY, type = 'text') => <input type={type} value={f[k]} onChange={(e) => setF((x) => ({ ...x, [k]: e.target.value }))} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); search(); } }} data-testid={`rps-${k}`} />;
@@ -54,6 +62,7 @@ export default function RegisteredPatientSearch({ onClose, onSelect, onBook, inl
               <span className="ecl-key"><i style={{ background: '#fff200' }} />Admitted Patient</span>
               <span className="ecl-key"><i style={{ background: '#ff4d3d' }} />Emergency Patient</span>
               <span className="ecl-key"><i style={{ background: '#3f9c8a' }} />Expired Patient</span>
+              <span className="ecl-key"><i style={{ background: '#7ed957' }} />Discharged Patient</span>
             </div>
             <div className="flex gap-1.5"><button type="button" className="ecl-ibtn" style={{ width: 50 }} title="Search" onClick={search} data-testid="rps-search"><Search size={18} /></button><button type="button" className="ecl-ibtn" style={{ width: 50 }} title="Clear" onClick={clear} data-testid="rps-clear"><Eraser size={18} /></button></div>
           </div>

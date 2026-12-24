@@ -12,6 +12,7 @@ import { ADMISSION_TYPES, EDITABLE, PAYER_CATEGORIES, admissionNoOf, billingCate
 import { useMounted } from '@/features/admin/ui';
 import PatientRegistrationPage from '@/app/(reception-front-office)/front-office/registration/page';
 import AdmissionPage from './AdmissionPage';
+import { ErBadge } from '@/features/common/ErBadge';
 import { AdmissionCard, Btn, Dialog, F, IpdPage, Note, Section, Stat, errText, fmtD, money, useIpdUser } from './parts';
 
 const statusColor = (s: string) => (s === 'Admitted' ? '#d98a3a' : s === 'Discharged' ? '#1d7a43' : '#6b7480');
@@ -104,7 +105,7 @@ export default function PatientListPage() {
           <tbody>{list.map((a, i) => { const p = patientOf(db, a.patientId); const d = disOf(a); return (
             <tr key={a.id} data-adm={admissionNoOf(a)}>
               <td>{i + 1}</td><td><b>{admissionNoOf(a)}</b><div className="evs-sub">{a.admissionType}</div></td><td>{p?.uhid}</td>
-              <td><Link href={`/front-office/profile/${a.patientId}`} className="evs-link" style={{ fontSize: 12, fontWeight: 600, textDecoration: 'none' }}>{fullName(p)}</Link><div className="evs-sub">{p?.gender} · {p?.phone}</div></td>
+              <td><Link href={`/front-office/profile/${a.patientId}`} className="evs-link" style={{ fontSize: 12, fontWeight: 600, textDecoration: 'none' }}>{fullName(p)}</Link><div className="evs-sub">{p?.gender} · {p?.phone}</div><ErBadge db={db} patientId={a.patientId} /></td>
               <td style={{ whiteSpace: 'nowrap' }}>{dateTimeOf(a.admittedAt)}</td><td>{a.wardName || '-'}</td><td><b>{a.bedNumber}</b></td>
               <td>{staffName(db, a.doctorId)}<div className="evs-sub">{deptName(db, a.departmentId)}</div></td>              <td><b style={{ color: statusColor(String(a.status)) }}>{a.status}</b>{d && <div className="evs-sub">{d.dischargeType}</div>}</td>
               <td style={{ whiteSpace: 'nowrap' }}>{d ? `${fmtD(d.dischargeDate)} ${d.dischargeTime || ''}` : a.dischargedAt ? dateTimeOf(a.dischargedAt) : '-'}</td>

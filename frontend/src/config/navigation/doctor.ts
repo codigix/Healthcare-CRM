@@ -18,6 +18,7 @@ export const doctorMenu: NavItem[] = [
         tourId: "patients-nav",
         subItems: [
           { label: "Patient Visits", href: "/doctor/consultations" },
+          { label: "Emergency Queue", href: "/doctor/emergency-queue" },
           { label: "Visit History", href: "/doctor/visit-history" },
         ]
       },

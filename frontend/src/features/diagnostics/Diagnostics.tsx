@@ -15,6 +15,7 @@ import { todayStr } from '@/data/slots';
 import { isActive } from '@/data/consultation';
 import { useMounted } from '@/features/admin/ui';
 import { Alert, Field, PatientSearchBox, Pill, SmallBtn, btnGhost, btnPrimary, errMsg, inputCls, openDataUrl } from '@/features/reception/parts';
+import { ErBadge } from '@/features/common/ErBadge';
 import { myDoctorId } from '@/features/doctor/DoctorAppointments';
 
 const card = 'bg-dark-secondary border border-gray-800 rounded-2xl';
@@ -306,7 +307,7 @@ export function DoctorRequests({ category }: { category: Category }) {
           <tr key={g.requestNo} data-req={g.requestNo}>
             <td>{i + 1}</td>
             <td style={{ whiteSpace: 'nowrap' }}><b>{g.requestNo}</b></td><td style={{ whiteSpace: 'nowrap' }}>{dateTimeOf(g.orderedAt)}</td>
-            <td style={{ minWidth: 150 }}><Link href={`/front-office/profile/${g.patientId}`} className="evs-link" style={{ fontSize: 12, fontWeight: 600, textDecoration: 'none' }}>{fullName(p)}</Link><div className="evs-sub">{p?.uhid} · {p ? `${ageOf(p.dob)} / ${p.gender}` : ''}</div></td>
+            <td style={{ minWidth: 150 }}><Link href={`/front-office/profile/${g.patientId}`} className="evs-link" style={{ fontSize: 12, fontWeight: 600, textDecoration: 'none' }}>{fullName(p)}</Link><div className="evs-sub">{p?.uhid} · {p ? `${ageOf(p.dob)} / ${p.gender}` : ''}</div><ErBadge db={db} patientId={g.patientId} /></td>
             <td style={{ minWidth: 200 }}><div className="flex flex-wrap gap-1">{g.tests.map((x) => <span key={x.id} style={{ padding: '1px 6px', fontSize: 11, border: '1px solid', ...(x.status === 'Completed' ? (x.abnormal ? { background: '#fdeceb', borderColor: '#f3b8b4', color: '#b3261e' } : { background: '#e9f7ee', borderColor: '#b6e0c4', color: '#1d7a43' }) : x.status === 'Cancelled' ? { background: '#f1f3f5', borderColor: '#d9dee5', color: '#8a94a0', textDecoration: 'line-through' } : { background: '#fff', borderColor: '#cfd8e3', color: '#2f3b49' }) }}>{x.testName}</span>)}</div><div className="evs-sub" style={{ marginTop: 3 }}>{done} of {g.tests.length} reported</div></td>
             <td><Pill value={prioTone(g.priority)} label={g.priority} /></td>
             <td><Pill value={tone(g.status === 'In progress' ? 'In process' : g.status)} label={g.status === 'Ordered' ? (isLab ? 'Waiting for sample' : 'Waiting for scan') : g.status} />{ready(g) && <div className="evs-sub" style={{ color: '#1d7a43', marginTop: 3 }}>Result ready</div>}</td>
@@ -352,7 +353,7 @@ export function DoctorResults({ category }: { category: Category }) {
           <tr key={o.id} data-order={o.id} style={o.abnormal && !o.reviewedAt ? { background: '#fff6f5' } : undefined}>
             <td>{i + 1}</td>
             <td style={{ whiteSpace: 'nowrap' }}>{dateTimeOf(o.completedAt)}<div className="evs-sub">{o.requestNo}</div></td>
-            <td style={{ minWidth: 150 }}><Link href={`/front-office/profile/${o.patientId}`} className="evs-link" style={{ fontSize: 12, fontWeight: 600, textDecoration: 'none' }}>{fullName(p)}</Link><div className="evs-sub">{p?.uhid}</div></td>
+            <td style={{ minWidth: 150 }}><Link href={`/front-office/profile/${o.patientId}`} className="evs-link" style={{ fontSize: 12, fontWeight: 600, textDecoration: 'none' }}>{fullName(p)}</Link><div className="evs-sub">{p?.uhid}</div><ErBadge db={db} patientId={o.patientId} /></td>
             <td><b style={{ fontWeight: 600 }}>{o.testName}</b></td>
             <td style={{ maxWidth: 340, ...(o.abnormal ? { color: '#b3261e', fontWeight: 600 } : {}) }}>{o.abnormal && <AlertTriangle size={13} className="inline mr-1" />}{o.result || 'See the attached report.'}{o.reportedBy && <div className="evs-sub" style={{ fontWeight: 400 }}>by {o.reportedBy}</div>}</td>
             <td><Report o={o} /></td>
@@ -412,7 +413,7 @@ export function DepartmentQueue({ category }: { category: Category }) {
           <tr key={o.id} className="border-b border-gray-800 align-top" data-order={o.id}>
             <td className="px-4 py-3 font-medium text-white whitespace-nowrap">{o.requestNo || '-'}<span className="block text-xs text-gray-400 font-normal">{dateTimeOf(o.orderedAt)}</span></td>
             <td className="px-4 py-3"><Pill value={prioTone(o.priority)} label={o.priority || 'Routine'} /></td>
-            <td className="px-4 py-3 min-w-[160px] text-white">{fullName(p)}<span className="block text-xs text-gray-500">{p?.uhid} · {p ? `${ageOf(p.dob)} / ${p.gender}` : ''}</span></td>
+            <td className="px-4 py-3 min-w-[160px] text-white">{fullName(p)}<span className="block text-xs text-gray-500">{p?.uhid} · {p ? `${ageOf(p.dob)} / ${p.gender}` : ''}</span><ErBadge db={db} patientId={o.patientId} /></td>
             <td className="px-4 py-3 min-w-[180px]">{o.testName}{isLab ? <span className="block text-xs text-gray-500">{o.specimen}{o.fasting === 'Yes' ? ' · fasting needed' : ''}{o.sampleId ? ` · ${o.sampleId}` : ''}</span> : <span className="block text-xs text-gray-500">{o.bodyPart}{o.laterality && o.laterality !== 'Not applicable' ? ` (${o.laterality})` : ''} · contrast {o.contrast}{o.pregnant === 'Yes' ? ' · PREGNANT' : ''}</span>}<span className="block text-xs text-gray-400">{o.clinicalHistory}</span></td>
             <td className="px-4 py-3">{staffName(db, o.doctorId)}</td>
             <td className="px-4 py-3"><Pill value={tone(o.status)} label={label(o.status, o.category)} />{o.abnormal && <span className="block text-[11px] text-red-500">Abnormal</span>}</td>

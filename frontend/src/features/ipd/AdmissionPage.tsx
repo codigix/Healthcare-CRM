@@ -18,6 +18,13 @@ const blank = (): Omit<AdmitInput, 'patientId'> => ({ ...(() => { const n = nowP
 /** Kin and payer come from the registration record, so the desk only checks them. */
 const fromPatient = (p: Row) => ({ kinName: String(p.emergencyName || ''), kinRelation: String(p.emergencyRelation || ''), kinMobile: String(p.emergencyPhone || ''), kinAddress: String(p.kinAddress || (p.kinSame === 'Yes' ? p.address : '') || ''), kinSuburb: String(p.kinSuburb || (p.kinSame === 'Yes' ? p.suburb : '') || ''), kinPostalCode: String(p.kinCode || (p.kinSame === 'Yes' ? p.pincode : '') || ''), kinCity: String(p.kinCity || (p.kinSame === 'Yes' ? p.city : '') || ''), payer: PAYER_CATEGORIES.includes(String(p.payer)) ? String(p.payer) : 'Private Cash' });
 
+/** True when the doctor's open Emergency request asks for an ICU bed: the bed picker then opens on the ICU ward. */
+function icuNeeded(db: any, patientId?: string): boolean {
+  if (!patientId) return false;
+  return (db.ipdAdmissionRequests || []).some((x: Row) => x.patientId === patientId && (x.status === 'Pending' || x.status === 'Accepted') && /bed needed/.test(String(x.notes || ''))
+    && !db.admissions.some((a: Row) => a.patientId === patientId && String(a.admittedAt || '') > String(x.requestedAt || '')));
+}
+
 /** The doctor's open admission request (Pending, or Accepted and not yet admitted) fills diagnosis, type, department and doctor. */
 function fromRequest(db: any, patientId: string): Record<string, string> {
   const r = (db.ipdAdmissionRequests || [])
@@ -95,7 +102,7 @@ export default function AdmissionPage({ patientId, onDone }: { patientId?: strin
           <F label="Reason / provisional diagnosis" req wide><input value={f.diagnosis} onChange={set('diagnosis')} placeholder="e.g. Acute gastroenteritis with dehydration" data-testid="adm-diagnosis" /></F>
         </Section>
         <Section title="Bed Allocation" right={<button type="button" className="evs-link" onClick={() => setMapOpen(true)} data-testid="adm-open-map">open bed map</button>}>
-          <BedPicker db={db} value={f.bedId} onChange={(id) => setF((x) => ({ ...x, bedId: id }))} testid="adm-bed" />
+          <BedPicker key={`${patient?.id || ''}-${icuNeeded(db, patient?.id)}`} db={db} value={f.bedId} onChange={(id) => setF((x) => ({ ...x, bedId: id }))} testid="adm-bed" preferWardType={icuNeeded(db, patient?.id) ? 'ICU' : undefined} />
         </Section>
         <div className="flex justify-end gap-2">
           <Btn color="#6b7480" onClick={() => { setPatient(null); setF(blank()); setMsg(null); }}><Eraser size={14} /><span>Clear</span></Btn>

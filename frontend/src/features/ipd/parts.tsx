@@ -7,6 +7,7 @@ import { useAuthStore } from '@/lib/store';
 import { DbError, type Db, type Row } from '@/data/db';
 import { dateTimeOf, deptName, fullName, patientOf, staffName } from '@/data/receptionActions';
 import { admissionNoOf, allBeds, bedInfo, billEstimate, losDays, occupantOf } from '@/data/ipd';
+import { ErBadge } from '@/features/common/ErBadge';
 import { SearchSelect } from '@/features/reception/parts';
 
 export const useIpdUser = () => useAuthStore((s) => s.user) as { name?: string; role?: string; department?: string } | null;
@@ -65,7 +66,7 @@ export function AdmissionCard({ db, a }: { db: Db; a: Row }) {
   return (
     <div style={{ background: '#f5f8fc', border: '1px solid #cfd8e3', padding: '10px 14px', marginBottom: 12 }} data-testid="adm-card">
       <div className="evs-grid3">
-        {cell('Admission No.', admissionNoOf(a))}{cell('Patient', <Link href={`/front-office/profile/${a.patientId}`} className="evs-link" style={{ fontSize: 12.5 }}>{fullName(p)}</Link>)}{cell('UHID / Reg. No.', p?.uhid)}
+        {cell('Admission No.', admissionNoOf(a))}{cell('Patient', <><Link href={`/front-office/profile/${a.patientId}`} className="evs-link" style={{ fontSize: 12.5 }}>{fullName(p)}</Link><ErBadge db={db} patientId={a.patientId} block={false} /></>)}{cell('UHID / Reg. No.', p?.uhid)}
         {cell('Age / Gender', `${ageOf(p?.dob)} / ${p?.gender || '-'}`)}{cell('Admitted', dateTimeOf(a.admittedAt))}{cell('Stay', `${losDays(a)} day(s)`)}
         {cell('Ward / Bed', `${b?.ward?.name || a.wardName || '-'} / ${a.bedNumber}`)}{cell('Floor', b?.floor?.name)}{cell('Bed category', b?.category || a.bedCategory)}
         {cell('Doctor', staffName(db, a.doctorId))}{cell('Department', deptName(db, a.departmentId))}{cell('Payer / Billing', `${a.payer || p?.payer || '-'} / ${a.billingCategory || '-'}`)}
@@ -76,19 +77,29 @@ export function AdmissionCard({ db, a }: { db: Db; a: Row }) {
 }
 
 /** Floor -> ward -> bed category -> bed. Lists only beds that can take a patient (Available, or Reserved with the note shown). */
-export function BedPicker({ db, value, onChange, exclude, testid }: { db: Db; value: string; onChange: (id: string) => void; exclude?: string; testid: string }) {
+export function BedPicker({ db, value, onChange, exclude, testid, preferWardType }: { db: Db; value: string; onChange: (id: string) => void; exclude?: string; testid: string; preferWardType?: string }) {
   const [floor, setFloor] = React.useState(''); const [ward, setWard] = React.useState(''); const [cat, setCat] = React.useState('');
   const beds = allBeds(db).filter((i) => i.bed.id !== exclude);
   const free = beds.filter((i) => ['Available', 'Reserved'].includes(String(i.bed.status)) && !occupantOf(db, i.bed.id));
-  const floors = [...new Map(beds.filter((i) => i.floor).map((i) => [i.floor!.id, i.floor!])).values()].sort((a, b) => Number(a.floorNumber) - Number(b.floorNumber));
-  const wards = [...new Map(beds.filter((i) => i.ward && (!floor || i.floor?.id === floor)).map((i) => [i.ward!.id, i.ward!])).values()];
+  // Optional: preselect the first ward of this type that has a free bed (e.g. ICU for an Emergency ICU request). Only when nothing is chosen yet.
+  React.useEffect(() => {
+    if (!preferWardType || ward || value) return;
+    const hit = free.find((i) => String(i.ward?.wardType || '').toLowerCase() === preferWardType.toLowerCase());
+    if (hit?.ward) { setFloor(hit.floor?.id || ''); setWard(hit.ward.id); }
+  }, [preferWardType]); // eslint-disable-line react-hooks/exhaustive-deps
+  // every active ward of Ward & Room Management is listed, also one without beds yet (its bed list then says no free bed)
+  const activeWards = db.wards.filter((w) => String(w.status || 'Active') !== 'Inactive');
+  const floorIds = new Set([...activeWards.map((w) => String(w.floorId || '')), ...beds.map((i) => String(i.floor?.id || ''))].filter(Boolean));
+  const floors = db.floors.filter((f) => floorIds.has(f.id)).sort((a, b) => Number(a.floorNumber) - Number(b.floorNumber));
+  const wards = activeWards.filter((w) => !floor || w.floorId === floor);
+  const bedsIn = (wid: string) => free.filter((i) => i.ward?.id === wid).length;
   const cats = [...new Set(beds.filter((i) => (!floor || i.floor?.id === floor) && (!ward || i.ward?.id === ward)).map((i) => i.category).filter(Boolean))];
   const list = free.filter((i) => (!floor || i.floor?.id === floor) && (!ward || i.ward?.id === ward) && (!cat || i.category === cat));
   const sel = bedInfo(db, value);
   return (
     <div className="evs-grid2" data-testid={testid}>
       <F label="Floor"><select value={floor} onChange={(e) => { setFloor(e.target.value); setWard(''); onChange(''); }} data-testid={`${testid}-floor`}><option value="">All floors</option>{floors.map((f) => <option key={f.id} value={f.id}>{f.name}</option>)}</select></F>
-      <F label="Ward"><select value={ward} onChange={(e) => { setWard(e.target.value); onChange(''); }} data-testid={`${testid}-ward`}><option value="">All wards</option>{wards.map((w) => <option key={w.id} value={w.id}>{w.name} ({w.wardType})</option>)}</select></F>
+      <F label="Ward"><select value={ward} onChange={(e) => { setWard(e.target.value); onChange(''); }} data-testid={`${testid}-ward`}><option value="">All wards</option>{wards.map((w) => <option key={w.id} value={w.id}>{w.name} ({w.wardType}) · {bedsIn(w.id)} free</option>)}</select></F>
       <F label="Bed category"><select value={cat} onChange={(e) => { setCat(e.target.value); onChange(''); }} data-testid={`${testid}-cat`}><option value="">All categories</option>{cats.map((c) => <option key={c}>{c}</option>)}</select></F>
       <F label="Bed No." req><select value={value} onChange={(e) => onChange(e.target.value)} data-testid={`${testid}-bed`}><option value="">{list.length ? `Select (${list.length} free)` : 'No free bed for this choice'}</option>
         {list.map((i) => <option key={i.bed.id} value={i.bed.id}>{i.bed.bedNumber} · {i.ward?.name} · {i.category} · Rs. {i.price}/day{i.bed.status === 'Reserved' ? ` · RESERVED: ${i.bed.reservedFor || ''}` : ''}</option>)}</select>

@@ -8,6 +8,13 @@ import { LAB_TESTS, RADIOLOGY_TESTS, orderTest } from '@/data/clinical';
 import { blankDx, completeConsultation, discardDraft, prescriptionOfEncounter, saveDiagnosis, saveVitals, type Dx } from '@/data/consultation';
 import { CertificatePanel, RxPanel } from '@/features/consultation/VisitPanels';
 import { Dialog } from '@/features/ipd/parts';
+import { useAuthStore } from '@/lib/store';
+import { cancelAdmissionRequest, createAdmissionRequest } from '@/data/ipdRequests';
+import { ICU_TYPES } from '@/data/otIcu';
+
+// Emergency visits only: triage colour and the next step. Admit / ICU / OT raise the existing IPD admission request (urgency Emergency) for reception.
+export const TRIAGE = [['Red', '#d32f2f', 'Critical - immediate'], ['Yellow', '#f9a825', 'Urgent'], ['Green', '#2e7d32', 'Stable']] as const;
+const DISPOSITIONS = ['Discharge home', 'Admit to IPD', 'Transfer to ICU', 'Emergency OT'] as const;
 
 const errText = (e: unknown) => (e instanceof DbError ? e.message : e instanceof Error ? e.message : 'Something went wrong. Please try again.');
 
@@ -38,6 +45,11 @@ export default function QuickCheckup({ enc, patient, readOnly, notify, doctorNam
   const [fu, setFu] = useState<string>(String(enc.followUpDate || rx?.followUpDate || ''));
   const orderedTests = ((db as any).diagnosticOrders || []).filter((o: any) => o.appointmentId === enc.appointmentId && o.status !== 'Cancelled');
   const nTests = orderedTests.length;
+  const user = useAuthStore((s) => s.user);
+  const isEr = db.appointments.find((a) => a.id === enc.appointmentId)?.visitType === 'Emergency';
+  const [triage, setTriage] = useState<string>(String(enc.triage || ''));
+  const [dispo, setDispo] = useState<string>(String(enc.erDisposition || 'Discharge home'));
+  const [icuType, setIcuType] = useState<string>('ICU'); const [surgery, setSurgery] = useState('');
   const saveDx = () => { if (!(enc.diagnoses || []).length || notes.trim() !== initial) saveDiagnosis(enc.id, notes.trim() ? [{ ...blankDx(), name: notes.trim().slice(0, 300), status: 'Final' }] : []); };
   const pickMode = (m: 'none' | 'upload' | 'type') => { setMode(m); if (m === 'type') { try { saveDx(); } catch (e) { notify(errText(e), true); } } };
   const onFile = (f?: File) => {
@@ -48,7 +60,19 @@ export default function QuickCheckup({ enc, patient, readOnly, notify, doctorNam
   const send = () => {
     if (readOnly) return notify('This visit is read-only.', true);
     try {
+      if (isEr && !triage) throw new DbError('Choose the emergency priority (Red, Yellow or Green).');
+      if (isEr && dispo !== 'Discharge home' && notes.trim().length < 3) throw new DbError('Type the diagnosis / checkup notes first: they go on the admission request.');
+      if (isEr && dispo === 'Emergency OT' && surgery.trim().length < 3) throw new DbError('Type the surgery / procedure needed.');
       saveDx();
+      if (isEr) {
+        const already = db.ipdAdmissionRequests.some((r) => r.patientId === enc.patientId && r.status === 'Pending' && String(r.notes || '').includes(`(${enc.encounterNo})`));
+        if (dispo !== 'Discharge home' && !already) {
+          const need = dispo === 'Transfer to ICU' ? `${icuType} bed needed` : dispo === 'Emergency OT' ? `Emergency surgery needed: ${surgery.trim()}` : 'Admit to ward';
+          createAdmissionRequest({ patientId: enc.patientId, admissionType: 'Emergency', departmentId: String(enc.departmentId || ''), doctorId: String(enc.doctorId || ''), urgency: 'Emergency',
+            provisionalDiagnosis: notes.trim().slice(0, 300), notes: `From Emergency (${enc.encounterNo}), priority ${triage}: ${need}` }, user);
+        }
+        update('encounters', enc.id, { triage, erDisposition: dispo, erDispositionNote: dispo === 'Transfer to ICU' ? icuType : dispo === 'Emergency OT' ? surgery.trim() : '' });
+      }
       const draft = prescriptionOfEncounter(db, enc.id);
       if (draft && draft.status === 'Draft' && mode !== 'type') {
         if ((draft.items || []).some((m: any) => String(m?.medicine || '').trim())) throw new DbError('This visit has medicines typed but not approved. Choose Type Medicines to approve them, or remove them first.');
@@ -59,7 +83,7 @@ export default function QuickCheckup({ enc, patient, readOnly, notify, doctorNam
         update('encounters', enc.id, { uploadedRx: file.name });
       }
       completeConsultation(enc.id, { summaryNotes: notes.trim(), followUpDate: fu });
-      notify('Checkup saved and sent to reception.'); onDone();
+      notify(isEr && dispo !== 'Discharge home' ? `Checkup saved. Emergency admission request (${dispo}) sent to reception.` : 'Checkup saved and sent to reception.'); onDone();
     } catch (e) { notify(errText(e), true); }
   };
   const p = { enc, patient, readOnly, notify, doctorName };
@@ -67,6 +91,27 @@ export default function QuickCheckup({ enc, patient, readOnly, notify, doctorNam
   return (
     <section className={embedded ? '' : 'evs-panel'} data-testid="quick-checkup" style={embedded ? undefined : { maxWidth: 860, margin: '0 auto' }}>
       <div className="flex items-baseline justify-between" style={{ marginBottom: 12 }}>{embedded ? <span /> : <h3 style={{ margin: 0 }}>Quick Checkup</h3>}<span className="text-xs" style={{ color: '#64748b' }}>All fields are optional</span></div>
+
+      {isEr && <div style={{ border: '1px solid #f3b4b4', borderLeft: '5px solid #d32f2f', borderRadius: 4, marginBottom: 14, background: '#fff' }} data-testid="qc-er">
+        <div style={{ background: '#fdecea', padding: '7px 14px', fontWeight: 700, fontSize: 13, color: '#b71c1c', borderBottom: '1px solid #f3b4b4' }}>🚨 Emergency</div>
+        <div style={{ padding: '16px 16px 6px' }}>
+          <Line label="Emergency Priority *">
+            <div className="flex gap-2 flex-wrap" style={{ paddingTop: 2 }}>
+              {TRIAGE.map(([k, c, d]) => <button key={k} type="button" disabled={readOnly} onClick={() => setTriage(k)} data-testid={`qc-triage-${k}`}
+                style={{ padding: '5px 14px', fontSize: 12.5, fontWeight: 700, borderRadius: 3, border: `2px solid ${c}`, background: triage === k ? c : '#fff', color: triage === k ? '#fff' : c, cursor: readOnly ? 'default' : 'pointer' }}>{k} · {d}</button>)}
+            </div>
+          </Line>
+          <Line label="Next Step">
+            <div className="flex gap-5 flex-wrap text-sm" style={{ paddingTop: 6 }}>
+              {DISPOSITIONS.map((k) => <label key={k} className="flex items-center gap-1.5" style={{ whiteSpace: 'nowrap' }}><input type="radio" name="qc-dispo" checked={dispo === k} onChange={() => setDispo(k)} disabled={readOnly} data-testid={`qc-dispo-${k}`} />{k}</label>)}
+            </div>
+            {!readOnly && dispo === 'Transfer to ICU' && <div style={{ marginTop: 8 }}><select value={icuType} onChange={(e) => setIcuType(e.target.value)} data-testid="qc-icu-type" style={{ width: 200 }}>{ICU_TYPES.map((t) => <option key={t}>{t}</option>)}</select></div>}
+            {!readOnly && dispo === 'Emergency OT' && <div style={{ marginTop: 8 }}><input value={surgery} onChange={(e) => setSurgery(e.target.value)} placeholder="Surgery / procedure needed" data-testid="qc-surgery" style={{ width: '100%' }} /></div>}
+            {readOnly && enc.erDispositionNote && <div className="text-xs" style={{ marginTop: 6, color: '#475569' }}>{enc.erDispositionNote}</div>}
+            {!readOnly && dispo !== 'Discharge home' && <p className="text-xs" style={{ marginTop: 6, color: '#b71c1c' }}>On save, an <b>Emergency admission request</b> goes to reception, who admits the patient and gives the bed{dispo === 'Transfer to ICU' ? ' (ICU bed)' : dispo === 'Emergency OT' ? '; book the OT from the admission' : ''}.</p>}
+          </Line>
+        </div>
+      </div>}
 
       <Block title="1. Consultation">
         <Line label="Diagnosis / Checkup Notes"><textarea rows={4} value={notes} onChange={(e) => setNotes(e.target.value)} disabled={readOnly} placeholder="Type the diagnosis or checkup notes" data-testid="qc-notes" style={{ width: '100%', minHeight: 84 }} /></Line>
@@ -100,6 +145,71 @@ export default function QuickCheckup({ enc, patient, readOnly, notify, doctorNam
       {cert && <Dialog title="Medical Certificate" onClose={() => setCert(false)} testid="qc-cert-dialog" width={900} center><CertificatePanel {...p} /></Dialog>}
       {order && <OrderTestDialog enc={enc} onClose={() => setOrder(false)} notify={notify} />}
     </section>
+  );
+}
+
+/** The admission request raised from this emergency visit (its note carries the encounter no.), newest first. */
+export const erRequestOf = (db: any, enc: Row): Row | undefined => (db.ipdAdmissionRequests || [])
+  .filter((r: Row) => r.patientId === enc.patientId && String(r.notes || '').includes(`(${enc.encounterNo})`))
+  .sort((a: Row, b: Row) => String(b.requestedAt).localeCompare(String(a.requestedAt)))[0];
+
+/**
+ * Edit the emergency priority and next step of a finished emergency visit.
+ * While reception has not acted, the old request is withdrawn and a new one raised; once accepted, the change is refused
+ * (ICU / OT / discharge then go through the admission's own screens).
+ */
+export function EmergencyEditDialog({ enc, onClose, notify }: { enc: Row; onClose: () => void; notify: (m: string, bad?: boolean) => void }) {
+  const db = useDb(); const user = useAuthStore((s) => s.user);
+  const req = erRequestOf(db, enc);
+  const [triage, setTriage] = useState<string>(String(enc.triage || ''));
+  const [dispo, setDispo] = useState<string>(String(enc.erDisposition || 'Discharge home'));
+  const [icuType, setIcuType] = useState<string>(enc.erDisposition === 'Transfer to ICU' && enc.erDispositionNote ? String(enc.erDispositionNote) : 'ICU');
+  const [surgery, setSurgery] = useState<string>(enc.erDisposition === 'Emergency OT' ? String(enc.erDispositionNote || '') : '');
+  const [dx, setDx] = useState<string>(String(enc.summaryNotes || (enc.diagnoses || []).map((d: Dx) => d.name).filter(Boolean).join(', ') || ''));
+  const [err, setErr] = useState('');
+  const save = () => {
+    setErr('');
+    try {
+      if (!triage) throw new DbError('Choose the emergency priority (Red, Yellow or Green).');
+      if (dispo === 'Emergency OT' && surgery.trim().length < 3) throw new DbError('Type the surgery / procedure needed.');
+      if (dispo !== 'Discharge home' && dx.trim().length < 3) throw new DbError('Type the diagnosis (at least 3 characters): it goes on the admission request.');
+      const note = dispo === 'Transfer to ICU' ? icuType : dispo === 'Emergency OT' ? surgery.trim() : '';
+      const changed = dispo !== String(enc.erDisposition || 'Discharge home') || note !== String(enc.erDispositionNote || '') || triage !== String(enc.triage || '');
+      if (req && req.status === 'Accepted' && changed && dispo !== String(enc.erDisposition || '')) throw new DbError('Reception has already accepted the admission request, so the next step cannot be changed here. Use Bed Transfer / ICU / OT / Discharge on the admission.');
+      if (req && req.status === 'Pending' && changed) cancelAdmissionRequest(String(req.id), user); // withdraw the old request; a new one is raised below if still needed
+      const stillOpen = req && req.status === 'Accepted';
+      if (dispo !== 'Discharge home' && !stillOpen && (changed || !req || req.status === 'Rejected')) {
+        const need = dispo === 'Transfer to ICU' ? `${icuType} bed needed` : dispo === 'Emergency OT' ? `Emergency surgery needed: ${surgery.trim()}` : 'Admit to ward';
+        createAdmissionRequest({ patientId: enc.patientId, admissionType: 'Emergency', departmentId: String(enc.departmentId || ''), doctorId: String(enc.doctorId || ''), urgency: 'Emergency',
+          provisionalDiagnosis: dx.trim().slice(0, 300), notes: `From Emergency (${enc.encounterNo}), priority ${triage}: ${need}` }, user);
+      }
+      update('encounters', enc.id, { triage, erDisposition: dispo, erDispositionNote: note });
+      notify(dispo === 'Discharge home' ? `Saved: priority ${triage}, discharge home${req && req.status === 'Pending' ? '. The admission request was withdrawn.' : '.'}` : `Saved: priority ${triage}, ${dispo}. Emergency admission request sent to reception.`);
+      onClose();
+    } catch (e) { setErr(errText(e)); }
+  };
+  return (
+    <Dialog title="Edit Emergency Priority & Next Step" onClose={onClose} testid="er-edit-dialog" width={760} center>
+      {err && <p className="evs-note bad" role="alert">{err}</p>}
+      <p className="text-xs" style={{ margin: '0 0 12px', color: '#475569' }}>
+        Admission request: {req ? <b style={{ color: req.status === 'Pending' ? '#d98a3a' : req.status === 'Accepted' ? '#1d7a43' : '#9aa3ad' }}>{req.status === 'Rejected' && req.receptionNote === 'Cancelled by requester' ? 'Withdrawn' : req.status}</b> : <b>none</b>}{req?.notes ? ` · ${req.notes}` : ''}
+      </p>
+      <Line label="Emergency Priority *">
+        <div className="flex gap-2 flex-wrap" style={{ paddingTop: 2 }}>
+          {TRIAGE.map(([k, c, d]) => <button key={k} type="button" onClick={() => setTriage(k)} data-testid={`er-edit-triage-${k}`}
+            style={{ padding: '5px 14px', fontSize: 12.5, fontWeight: 700, borderRadius: 3, border: `2px solid ${c}`, background: triage === k ? c : '#fff', color: triage === k ? '#fff' : c, cursor: 'pointer' }}>{k} · {d}</button>)}
+        </div>
+      </Line>
+      <Line label="Next Step">
+        <div className="flex gap-5 flex-wrap text-sm" style={{ paddingTop: 6 }}>
+          {DISPOSITIONS.map((k) => <label key={k} className="flex items-center gap-1.5" style={{ whiteSpace: 'nowrap' }}><input type="radio" name="er-edit-dispo" checked={dispo === k} onChange={() => setDispo(k)} data-testid={`er-edit-dispo-${k}`} />{k}</label>)}
+        </div>
+        {dispo === 'Transfer to ICU' && <div style={{ marginTop: 8 }}><select value={icuType} onChange={(e) => setIcuType(e.target.value)} style={{ width: 200 }}>{ICU_TYPES.map((t) => <option key={t}>{t}</option>)}</select></div>}
+        {dispo === 'Emergency OT' && <div style={{ marginTop: 8 }}><input value={surgery} onChange={(e) => setSurgery(e.target.value)} placeholder="Surgery / procedure needed" style={{ width: '100%' }} /></div>}
+      </Line>
+      {dispo !== 'Discharge home' && <Line label="Diagnosis *"><input value={dx} onChange={(e) => setDx(e.target.value)} placeholder="Goes on the admission request" style={{ width: '100%' }} data-testid="er-edit-dx" /></Line>}
+      <div style={{ textAlign: 'right', marginTop: 8 }}><button type="button" className="ecl-ibtn evs-save" onClick={save} data-testid="er-edit-save"><Save size={16} /><span>Save Changes</span></button></div>
+    </Dialog>
   );
 }
 

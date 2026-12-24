@@ -13,6 +13,7 @@ import { fullName, patientOf, staffName } from '@/data/receptionActions';
 import { OT_HOLDS_SLOT, localDay, otDay, otEnd, otPriority, otRoomList, type OtRoom } from '@/data/otIcu';
 import { Dialog } from '@/features/ipd/parts';
 import { useMounted } from '@/features/admin/ui';
+import { ErBadge } from '@/features/common/ErBadge';
 import { Badge } from './parts';
 import { OtDetail, otStatus } from './OtRequestsPage';
 
@@ -61,7 +62,7 @@ function OtCard({ db, r, onOpen, extra }: { db: Db; r: Row; onOpen: (r: Row) => 
       style={{ display: 'block', width: '100%', textAlign: 'left', background: '#fff', border: '1px solid #dfe6ee', borderLeft: `4px solid ${c}`, borderRadius: 4, padding: '7px 9px', marginBottom: 7, cursor: 'pointer', fontSize: 12, boxShadow: '0 1px 2px rgba(0,0,0,.05)' }}>
       <div style={{ display: 'flex', alignItems: 'center', gap: 5, fontWeight: 700, color: c }}><Clock size={12} />{r.scheduledAt ? `${tm(r.scheduledAt)} - ${tm(otEnd(r))}` : 'Not scheduled'}<span style={{ marginLeft: 'auto', color: '#33445a', fontWeight: 600 }}>{r.otNo}</span></div>
       <div style={{ fontWeight: 600, color: '#1f2d3d', marginTop: 2 }}>{r.procedureDone || r.procedure}{em && <span style={{ marginLeft: 6, color: '#b3261e', fontSize: 10, fontWeight: 700 }}>EMERGENCY</span>}</div>
-      <div className="evs-sub" style={{ display: 'flex', alignItems: 'center', gap: 4 }}><UserRound size={11} />{fullName(patientOf(db, r.patientId)) || '-'} · {r.admissionNo}</div>
+      <div className="evs-sub" style={{ display: 'flex', alignItems: 'center', gap: 4 }}><UserRound size={11} />{fullName(patientOf(db, r.patientId)) || '-'} · {r.admissionNo}<ErBadge db={db} patientId={r.patientId} block={false} /></div>
       <div className="evs-sub" style={{ display: 'flex', alignItems: 'center', gap: 4 }}><MapPin size={11} />{r.otRoom || '-'}<Stethoscope size={11} style={{ marginLeft: 6 }} />{staffName(db, r.surgeonId) || staffName(db, r.doctorId) || '-'}</div>
       <div style={{ marginTop: 4, display: 'flex', alignItems: 'center', gap: 6, flexWrap: 'wrap' }}><Badge v={s} />{extra}</div>
     </button>);
@@ -195,7 +196,7 @@ export function EmergencyOtPage() {
             {list.map((r) => { const p = patientOf(db, r.patientId); const a = db.admissions.find((x) => x.id === r.admissionId); const late = s(r) === 'Requested' && now - new Date(r.requestedAt).getTime() > 30 * 60000; return (
               <tr key={r.id} style={{ background: s(r) === 'Requested' ? '#fff5f5' : undefined, boxShadow: !['Completed', 'Cancelled', 'Rejected'].includes(s(r)) ? 'inset 4px 0 0 #b3261e' : undefined }} data-testid={`em-row-${r.otNo}`}>
                 <td><b>{r.otNo}</b><div style={{ color: '#b3261e', fontWeight: 700, fontSize: 10.5 }}>EMERGENCY</div></td>
-                <td><b>{fullName(p) || '-'}</b><div className="evs-sub">{p?.uhid}</div></td>
+                <td><b>{fullName(p) || '-'}</b><div className="evs-sub">{p?.uhid}</div><ErBadge db={db} patientId={p?.id} /></td>
                 <td><b>{r.admissionNo}</b><div className="evs-sub">{a ? `${a.wardName} · ${a.bedNumber}` : '-'}</div></td>
                 <td><b>{r.procedureDone || r.procedure}</b><div className="evs-sub">{r.reason}</div></td>
                 <td style={{ whiteSpace: 'nowrap' }}>{dOnly(r.requestedAt)}<div className="evs-sub">{tm(r.requestedAt)} · {staffName(db, r.doctorId)}</div></td>

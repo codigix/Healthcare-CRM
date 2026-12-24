@@ -1,6 +1,6 @@
 {
- "version": 1,
- "updatedAt": "2026-12-23T05:45:18.741Z",
+ "version": 2,
+ "updatedAt": "2026-12-23T11:39:21.292Z",
  "data": {
   "dispenses": [
    {
@@ -477,6 +477,50 @@
     ],
     "billId": "phb_mxyngksxzi3ow",
     "billNo": "PHB/26-27/0008",
+    "orderStatus": "Dispensed",
+    "counselling": "",
+    "by": "pharmacy (Chief Pharmacist)",
+    "role": "Chief Pharmacist"
+   },
+   {
+    "id": "dsp_my028em1bomlm",
+    "no": "DSP/26-27/0009",
+    "date": "2026-12-23",
+    "at": "2026-12-23T11:39:20.953Z",
+    "orderId": "phar_my024bgjy4zg9",
+    "rxNo": "RX-2026-0008",
+    "patientId": "pati_mxzzsrkamb8qo",
+    "doctorId": "staf_mxn8yi5emep08",
+    "prescriber": "Dr. Milind Potdar",
+    "registrationNo": "",
+    "lines": [
+     {
+      "index": 0,
+      "medicineId": "med-4",
+      "itemId": "itm_mxep2gfkffpiq",
+      "medicine": "Amlodipine 5 mg",
+      "schedule": "Schedule H",
+      "qty": 4,
+      "unitPrice": 3,
+      "mrp": 3,
+      "gstPct": 12,
+      "amount": 12,
+      "taxable": 10.71,
+      "gst": 1.29,
+      "batches": [
+       {
+        "batchId": "bat_mxep2gflagl2a",
+        "batchNo": "OPEN-ED-4",
+        "expiryDate": "2027-12-08",
+        "qty": 4,
+        "rate": 2.25
+       }
+      ],
+      "cd": null
+     }
+    ],
+    "billId": "phb_my028em193qg2",
+    "billNo": "PHB/26-27/0009",
     "orderStatus": "Dispensed",
     "counselling": "",
     "by": "pharmacy (Chief Pharmacist)",
@@ -1162,6 +1206,69 @@
      }
     ],
     "dispenseId": "dsp_mxyngksyx9cll"
+   },
+   {
+    "id": "phb_my028em193qg2",
+    "no": "PHB/26-27/0009",
+    "date": "2026-12-23",
+    "dispenseNo": "DSP/26-27/0009",
+    "orderId": "phar_my024bgjy4zg9",
+    "rxNo": "RX-2026-0008",
+    "orderBillNo": "PB-2026-0007",
+    "patientId": "pati_mxzzsrkamb8qo",
+    "doctorId": "staf_mxn8yi5emep08",
+    "encounterId": "",
+    "patientType": "IPD",
+    "admissionId": "admi_my01yygsgbrg1",
+    "admissionNo": "IPD-2026-0005",
+    "lines": [
+     {
+      "index": 0,
+      "medicineId": "med-4",
+      "itemId": "itm_mxep2gfkffpiq",
+      "medicine": "Amlodipine 5 mg",
+      "schedule": "Schedule H",
+      "qty": 4,
+      "unitPrice": 3,
+      "mrp": 3,
+      "gstPct": 12,
+      "amount": 12,
+      "taxable": 10.71,
+      "gst": 1.29,
+      "batches": [
+       {
+        "batchId": "bat_mxep2gflagl2a",
+        "batchNo": "OPEN-ED-4",
+        "expiryDate": "2027-12-08",
+        "qty": 4,
+        "rate": 2.25
+       }
+      ],
+      "cd": null
+     }
+    ],
+    "gross": 12,
+    "discountPct": 0,
+    "discount": 0,
+    "net": 12,
+    "paid": 0,
+    "returned": 0,
+    "refunded": 0,
+    "balance": 12,
+    "payments": [],
+    "status": "Unpaid",
+    "createdAt": "2026-12-23T11:39:20.953Z",
+    "createdBy": "pharmacy (Chief Pharmacist)",
+    "log": [
+     {
+      "at": "2026-12-23T11:39:20.953Z",
+      "by": "pharmacy (Chief Pharmacist)",
+      "role": "Chief Pharmacist",
+      "action": "Bill raised",
+      "note": "Dispensing DSP/26-27/0009 · Rs. 12"
+     }
+    ],
+    "dispenseId": "dsp_my028em1bomlm"
    }
   ],
   "returns": [],
@@ -1397,6 +1504,16 @@
     "action": "Medicines dispensed",
     "ref": "RX-2026-0007",
     "note": "DSP/26-27/0008 · bill PHB/26-27/0008 · ORS sachet × 8 (OPEN-ED-3)"
+   },
+   {
+    "id": "aud_my028em15z58p",
+    "at": "2026-12-23T11:39:20.953Z",
+    "by": "pharmacy (Chief Pharmacist)",
+    "role": "Chief Pharmacist",
+    "area": "Dispensing",
+    "action": "Medicines dispensed",
+    "ref": "RX-2026-0008",
+    "note": "DSP/26-27/0009 · bill PHB/26-27/0009 · Amlodipine 5 mg × 4 (OPEN-ED-4)"
    }
   ],
   "links": {
@@ -1572,8 +1689,8 @@
    }
   },
   "counters": {
-   "PHB/26-27": 8,
-   "DSP/26-27": 8
+   "PHB/26-27": 9,
+   "DSP/26-27": 9
   },
   "grnMoves": {
    "grn_mxenonap4letg": {

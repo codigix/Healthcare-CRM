@@ -58,7 +58,12 @@ export const occupantOf = (db: Db, bedId: string) => db.admissions.find((a) => a
 
 // ---------------------------------------------------------------- stays and charges
 const dt = (date: string, time?: string) => new Date(`${date}T${time || '00:00'}:00`).toISOString();
-const daysBetween = (from: string, to: string) => Math.max(1, Math.ceil((new Date(to).getTime() - new Date(from).getTime()) / 86400000));
+/** Local calendar date (YYYY-MM-DD) of a time, so a stay is counted by the dates on the hospital's clock, not UTC. */
+const localDay = (iso: string) => new Date(iso).toLocaleDateString('en-CA');
+/** Whole calendar days from one date to another (23 Dec -> 24 Dec = 1). */
+const dateGap = (from: string, to: string) => Math.max(0, Math.round((new Date(`${localDay(to)}T00:00:00`).getTime() - new Date(`${localDay(from)}T00:00:00`).getTime()) / 86400000));
+/** Calendar-day stay: every date the patient is in the hospital counts as one day (23 Dec + 24 Dec = 2 days), minimum 1. */
+const daysBetween = (from: string, to: string) => dateGap(from, to) + 1;
 /** Bed-by-bed stay of an admission, built from the bed transfers. Used for the bill estimate and the reports. */
 export function bedStays(db: Db, adm: Row): { bedId: string; from: string; to: string; days: number; price: number; amount: number }[] {
   const moves = db.transfers.filter((t) => t.admissionId === adm.id && t.transferType === 'Bed transfer' && t.toBedId).sort((a, b) => String(a.at || a.createdAt).localeCompare(String(b.at || b.createdAt)));
@@ -67,7 +72,10 @@ export function bedStays(db: Db, adm: Row): { bedId: string; from: string; to: s
   let bed = String(moves[0]?.fromBedId || adm.initialBedId || adm.bedId); let from = String(adm.admittedAt);
   for (const m of moves) { const at = String(m.at || m.createdAt); out.push({ bedId: bed, from, to: at, days: 0, price: 0, amount: 0 }); bed = String(m.toBedId); from = at; }
   out.push({ bedId: bed, from, to: end, days: 0, price: 0, amount: 0 });
-  return out.map((s) => { const days = daysBetween(s.from, s.to); const price = bedInfo(db, s.bedId)?.price || 0; return { ...s, days, price, amount: days * price }; });
+  // Calendar days per bed. The day of a bed transfer is charged once, to the bed the patient moved into, so the beds
+  // together always add up to the calendar days of the whole stay (a bed left on the same day it was taken counts 0).
+  const last = out.length - 1;
+  return out.map((s, i) => { const days = i === last ? daysBetween(s.from, s.to) : dateGap(s.from, s.to); const price = bedInfo(db, s.bedId)?.price || 0; return { ...s, days, price, amount: days * price }; });
 }
 export const billEstimate = (db: Db, adm: Row) => bedStays(db, adm).reduce((n, s) => n + s.amount, 0);
 export const losDays = (adm: Row) => daysBetween(String(adm.admittedAt), adm.status === 'Admitted' ? new Date().toISOString() : String(adm.dischargedAt || new Date().toISOString()));

@@ -7,6 +7,7 @@ import { fullName, patientOf } from '@/data/receptionActions';
 import { DISCHARGE_KINDS, admissionNoOf } from '@/data/ipd';
 import { createDischargeRequest, cancelDischargeRequest } from '@/data/ipdRequests';
 import { useMounted } from '@/features/admin/ui';
+import { ErBadge } from '@/features/common/ErBadge';
 import { AdmissionPicker, IpdPage, Btn, F, Note, Section, Stat, errText, useIpdUser } from './parts';
 
 const blank = () => ({ dischargeType: 'Normal discharge', provisionalDiagnosis: '', treatmentSummary: '', notes: '' });
@@ -68,7 +69,7 @@ export default function DischargeRequestPage({ role }: { role?: string }) {
       <div className="evs-panel" style={{ paddingTop: 8 }}>
         {a && p && (
           <div className="evs-note" style={{ margin: '0 0 10px' }}>
-            <b>{admissionNoOf(a)}</b> · <b>{fullName(p)}</b> · {p.uhid} · Ward: {a.wardName} · Bed: {a.bedNumber}
+            <b>{admissionNoOf(a)}</b> · <b>{fullName(p)}</b><ErBadge db={db} patientId={a.patientId} block={false} /> · {p.uhid} · Ward: {a.wardName} · Bed: {a.bedNumber}
           </div>
         )}
 

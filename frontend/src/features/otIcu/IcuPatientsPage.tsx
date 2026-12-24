@@ -16,10 +16,12 @@ import {
   icuTypeOf, isBilled, isIcuBed, freeBeds, otIcuCan, removeIcuCharge, vitalsText, type IcuVitals,
 } from '@/data/otIcu';
 import { useMounted } from '@/features/admin/ui';
+import { ErBadge } from '@/features/common/ErBadge';
 import { Btn, Dialog, F, IpdPage, Note, Stat, errText, money, useIpdUser } from '@/features/ipd/parts';
 import { Badge, Bar, DoctorSelect, FreeBedSelect, IcuRecommendDialog, dt, nowLocal, nowTime, todayStr } from './parts';
 
-const daysSince = (iso: string) => Math.max(1, Math.ceil((Date.now() - new Date(iso).getTime()) / 86400000));
+// calendar-day count, same rule as the bed charges (23 Dec + 24 Dec = Day 2)
+const daysSince = (iso: string) => Math.max(1, Math.round((new Date(`${new Date().toLocaleDateString('en-CA')}T00:00:00`).getTime() - new Date(`${new Date(iso).toLocaleDateString('en-CA')}T00:00:00`).getTime()) / 86400000) + 1);
 
 export default function IcuPatientsPage() {
   const db = useDb(); const mounted = useMounted(); const user = useIpdUser();
@@ -30,22 +32,35 @@ export default function IcuPatientsPage() {
   if (!mounted) return <div className="evs"><p className="evs-hint">Loading...</p></div>;
   const inIcu = icuPatients(db);
   const pending = reqs.filter((r) => r.status === 'Recommended');
+  // ICU needed for a not-yet-admitted Emergency patient: the doctor's admission request (Emergency Queue). Reception admits it straight to an ICU bed.
+  // shown while Pending, and once Accepted until the patient is actually admitted
+  const admittedSince = (r: Row) => db.admissions.some((a) => a.patientId === r.patientId && String(a.admittedAt || '') >= String(r.requestedAt || ''));
+  const erIcu = db.ipdAdmissionRequests.filter((r) => (r.status === 'Pending' || (r.status === 'Accepted' && !admittedSince(r))) && r.urgency === 'Emergency' && /bed needed/.test(String(r.notes || '')));
   const history = db.admissions.filter((a) => icuStays(db, a).length > 0).sort((a, b) => String(icuStays(db, b).pop()?.from).localeCompare(String(icuStays(db, a).pop()?.from)));
   const icuFree = freeBeds(db, true).length; const icuTotal = db.beds.filter((b) => isIcuBed(db, b.id)).length;
   const n = q.trim().toLowerCase();
   const hit = (a?: Row) => { if (!a) return false; const p = patientOf(db, a.patientId); return !n || `${admissionNoOf(a)} ${fullName(p)} ${p?.uhid || ''} ${a.bedNumber} ${a.wardName} ${staffName(db, a.doctorId)}`.toLowerCase().includes(n); };
   const done = (t: string) => { setMsg({ t }); setOpen(null); };
   const go = (kind: NonNullable<typeof open>['kind'], id: string) => { setMsg(null); setOpen({ kind, id }); };
-  const pat = (a: Row) => { const p = patientOf(db, a.patientId); return <><Link href={`/front-office/profile/${a.patientId}?tab=otIcu&from=${encodeURIComponent('/ot/icu/icu-patients')}`} className="evs-link" style={{ fontSize: 12 }}>{fullName(p) || '-'}</Link><div className="evs-sub">{p?.uhid} · {p?.gender}</div></>; };
+  const erShown = erIcu.filter((r) => { const p = patientOf(db, r.patientId); return !n || `${fullName(p)} ${p?.uhid || ''} ${staffName(db, r.doctorId)} ${r.provisionalDiagnosis}`.toLowerCase().includes(n); });
+  const pat = (a: Row) => { const p = patientOf(db, a.patientId); return <><Link href={`/front-office/profile/${a.patientId}?tab=otIcu&from=${encodeURIComponent('/ot/icu/icu-patients')}`} className="evs-link" style={{ fontSize: 12 }}>{fullName(p) || '-'}</Link><div className="evs-sub">{p?.uhid} · {p?.gender}</div><ErBadge db={db} patientId={a.patientId} /></>; };
 
   return (
     <IpdPage title="ICU Patients" testid="icu" tab={tab} onTab={setTab}
-      tabs={[['icu', `IN ICU (${inIcu.length})`], ['req', `TRANSFER REQUESTS (${pending.length})`], ['hist', `ICU HISTORY (${history.length})`]]}
+      tabs={[['icu', `IN ICU (${inIcu.length})`], ['req', `TRANSFER REQUESTS (${pending.length + erIcu.length})`], ['hist', `ICU HISTORY (${history.length})`]]}
       info={<><Stat label="ICU beds" value={icuTotal} color="#1b7fc7" /><Stat label="Occupied" value={icuTotal - icuFree} color="#d98a3a" /><Stat label="Free" value={icuFree} color="#2e9d57" /></>}>
       <div className="evs-bar"><span className="relative"><Search size={13} style={{ position: 'absolute', left: 7, top: 8, color: '#7a8592' }} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Patient, IPD no., bed, doctor" style={{ paddingLeft: 24, width: 300 }} data-testid="icu-q" /></span>
         {otIcuCan.request(user) && <span style={{ marginLeft: 'auto' }}><Btn color="#b3261e" onClick={() => go('addIcu', '')} testid="icu-add"><span>+ Request ICU Transfer</span></Btn></span>}</div>
       <Note msg={msg} testid="icu" />
       <div style={{ overflowX: 'auto', padding: '8px 14px 14px' }}>
+        {(tab === 'icu' || tab === 'req') && erIcu.length > 0 && <div className="evs-note" style={{ margin: '0 0 10px', background: '#fdecea', borderColor: '#e57373', color: '#8e1b1b', borderLeft: '5px solid #c62828' }} data-testid="icu-er-waiting">
+          <b>🚨 Emergency ICU requests · waiting for admission</b>
+          {erIcu.map((r) => { const p = patientOf(db, r.patientId); return (
+            <div key={r.id} className="flex items-center gap-2 flex-wrap" style={{ marginTop: 6 }}>
+              <span><b>{fullName(p)}</b> ({p?.uhid}) · {r.provisionalDiagnosis} · {String(r.notes).replace(/^From Emergency /, '')} · {staffName(db, r.doctorId) || '-'} · by {r.requestedBy}{r.status === 'Accepted' ? ' · ACCEPTED, admit now' : ''}</span>
+              <Link href="/ipd/admission-requests" className="evs-link" style={{ fontWeight: 700 }} data-testid={`icu-er-open-${r.id}`}>Process in Admission Requests → admit to an ICU bed</Link>
+            </div>); })}
+        </div>}
         {tab === 'icu' && pending.filter((r) => r.direction === 'To ICU').length > 0 && <div className="evs-note" style={{ margin: '0 0 10px', background: '#fff4e5', borderColor: '#f0c27a', color: '#8a4b00' }} data-testid="icu-waiting">
           <b>Waiting for ICU bed:</b>
           {pending.filter((r) => r.direction === 'To ICU').map((r) => { const a = db.admissions.find((x) => x.id === r.admissionId); return (
@@ -75,9 +90,22 @@ export default function IcuPatientsPage() {
         {tab === 'req' && <table className="evs-table" data-testid="icu-req-table">
           <thead><tr>{['SN', 'Req. No.', 'Patient', 'IPD No.', 'Move', 'From', 'Reason', 'Doctor', 'Status', 'Action'].map((h) => <th key={h}>{h}</th>)}</tr></thead>
           <tbody>
+            {erShown.map((r, i) => { const p = patientOf(db, r.patientId); const t = /:\s*([A-Z]+) bed needed/.exec(String(r.notes || ''))?.[1] || 'ICU'; const enc = /\((ENC-[^)]+)\)/.exec(String(r.notes || ''))?.[1] || ''; const pr = /priority (\w+)/.exec(String(r.notes || ''))?.[1] || ''; return (
+              <tr key={`er-${r.id}`} data-testid={`icu-er-row-${r.id}`} style={{ background: '#fff5f5', boxShadow: 'inset 4px 0 0 #c62828' }}>
+                <td>{i + 1}</td>
+                <td><b style={{ color: '#c62828' }}>Emergency request</b><div className="evs-sub">{dt(r.requestedAt)}</div></td>
+                <td><Link href={`/front-office/profile/${r.patientId}`} className="evs-link" style={{ fontSize: 12 }}>{fullName(p) || '-'}</Link><div className="evs-sub">{p?.uhid} · {p?.gender}</div><ErBadge db={db} patientId={r.patientId} /></td>
+                <td><span className="evs-sub">Not admitted yet</span></td>
+                <td><b>Emergency → {t}</b><div><span style={{ background: '#c62828', color: '#fff', fontSize: 10, fontWeight: 700, padding: '1px 6px' }}>Emergency{pr ? ` · ${pr}` : ''}</span></div></td>
+                <td>Emergency{enc ? ` (${enc})` : ''}<div className="evs-sub">to a free {t} bed on admission</div></td>
+                <td>{r.provisionalDiagnosis}</td>
+                <td>{staffName(db, r.doctorId)}<div className="evs-sub">by {r.requestedBy}</div></td>
+                <td><span style={{ color: r.status === 'Accepted' ? '#1d7a43' : '#d98a3a', fontWeight: 700, fontSize: 11 }}>{r.status === 'Accepted' ? 'Accepted · admit now' : 'Pending admission'}</span>{r.status === 'Accepted' && r.processedAt && <div className="evs-sub">{dt(r.processedAt)}</div>}</td>
+                <td><Link href="/ipd/admission-requests" className="evs-link" style={{ fontWeight: 700, fontSize: 12 }} data-testid={`icu-er-admit-${r.id}`}>Admit to {t} bed</Link></td>
+              </tr>); })}
             {reqs.filter((r) => hit(db.admissions.find((a) => a.id === r.admissionId))).map((r, i) => { const a = db.admissions.find((x) => x.id === r.admissionId)!; return (
               <tr key={r.id} data-testid={`icu-req-${r.reqNo}`}>
-                <td>{i + 1}</td><td><b>{r.reqNo}</b><div className="evs-sub">{dt(r.requestedAt)}</div></td><td>{pat(a)}</td><td><b>{r.admissionNo}</b></td>
+                <td>{erShown.length + i + 1}</td><td><b>{r.reqNo}</b><div className="evs-sub">{dt(r.requestedAt)}</div></td><td>{pat(a)}</td><td><b>{r.admissionNo}</b></td>
                 <td><b>{r.direction === 'To ICU' ? `Ward → ${r.icuType}` : 'ICU → Ward'}</b><div><Badge v={String(r.priority)} /></div></td>
                 <td>{r.fromText}{r.toText && <div className="evs-sub">to {r.toText}</div>}</td><td>{r.reason}{r.cancelReason && <div className="evs-sub">Cancelled: {r.cancelReason}</div>}</td>
                 <td>{staffName(db, r.doctorId)}</td><td><Badge v={String(r.status)} />{r.doneAt && <div className="evs-sub">{dt(r.doneAt)}</div>}</td>
@@ -86,7 +114,7 @@ export default function IcuPatientsPage() {
                   <Btn small color="#6b7480" onClick={() => go('cancel', r.id)} testid={`icu-cancel-${r.reqNo}`}><span>Cancel</span></Btn></div>}
                   {r.status === 'Recommended' && !otIcuCan.transfer(user) && <div className="evs-sub">Waiting for Reception to allocate the bed.</div>}</td>
               </tr>); })}
-            {!reqs.length && <tr><td colSpan={10} className="evs-none">No transfer recommendation yet. Doctors recommend ICU transfers from Patient Details · OT & ICU.</td></tr>}
+            {!reqs.length && !erShown.length && <tr><td colSpan={10} className="evs-none">No transfer recommendation yet. Doctors recommend ICU transfers from Patient Details · OT & ICU.</td></tr>}
           </tbody></table>}
 
         {tab === 'hist' && <table className="evs-table" data-testid="icu-hist-table">
@@ -132,7 +160,7 @@ function AddToIcuDialog({ user, onClose, onDone }: { user: any; onClose: () => v
           <tbody>
             {list.map((a) => { const p = patientOf(db, a.patientId); const busy = open.has(a.id); return (
               <tr key={a.id} data-testid={`icuadd-row-${admissionNoOf(a)}`}>
-                <td><b>{fullName(p) || '-'}</b><div className="evs-sub">{p?.uhid}</div></td><td><b>{admissionNoOf(a)}</b></td>
+                <td><b>{fullName(p) || '-'}</b><div className="evs-sub">{p?.uhid}</div><ErBadge db={db} patientId={a.patientId} /></td><td><b>{admissionNoOf(a)}</b></td>
                 <td>{a.wardName} · {a.bedNumber}</td><td>{staffName(db, a.doctorId)}</td>
                 <td>{busy ? <span className="evs-sub">Transfer already requested</span> : <Btn small color="#b3261e" onClick={() => setPick(a)} testid={`icuadd-pick-${admissionNoOf(a)}`}><span>Select</span></Btn>}</td>
               </tr>); })}

@@ -47,12 +47,22 @@ function RxBanner({ o }: { o: Row }) {
 }
 
 // ================================================================ Prescription Queue
+/** Emergency patient: admitted now as an Emergency admission, or the prescription comes from an Emergency visit. Display only. */
+const isErOrder = (db: any, o: Row): boolean => {
+  if ((db.admissions || []).some((a: Row) => a.patientId === o.patientId && a.status === 'Admitted' && a.admissionType === 'Emergency')) return true;
+  const rx = (db.prescriptions || []).find((r: Row) => r.id === o.prescriptionId);
+  const enc = rx?.encounterId ? (db.encounters || []).find((e: Row) => e.id === rx.encounterId) : undefined;
+  const apptId = o.appointmentId || rx?.appointmentId || enc?.appointmentId;
+  return !!apptId && (db.appointments || []).some((a: Row) => a.id === apptId && a.visitType === 'Emergency');
+};
+
 export function PrescriptionQueuePage() {
   const db = useDb(); const inv = useInv(); const ph = usePh(); const mounted = useMounted(); const router = useRouter();
   const [tab, setTab] = useState('open'); const [q, setQ] = useState(''); const [avail, setAvail] = useState(''); const [doc, setDoc] = useState(''); const [type, setType] = useState(''); const [from, setFrom] = useState(''); const [to, setTo] = useState('');
   const [msg, setMsg] = useState<Msg>(null); const [view, setView] = useState<Row | null>(null); const [pr, setPr] = useState<{ lines: PurchaseLine[]; reason: string } | null>(null); const [adding, setAdding] = useState(false);
-  const rows = useMemo(() => db.pharmacyOrders.map((o) => ({ o, av: orderAvailability(db, inv, ph, o), ipd: isIpd(db, o.patientId), waitingStock: ph.awaiting.filter((w) => w.orderId === o.id).length }))
-    .sort((a, b) => String(b.o.sentAt || b.o.createdAt).localeCompare(String(a.o.sentAt || a.o.createdAt))), [db, inv, ph]);
+  const rows = useMemo(() => db.pharmacyOrders.map((o) => ({ o, av: orderAvailability(db, inv, ph, o), ipd: isIpd(db, o.patientId), waitingStock: ph.awaiting.filter((w) => w.orderId === o.id).length, er: isErOrder(db, o) }))
+    // emergency prescriptions still to dispense first, then newest first
+    .sort((a, b) => Number(b.er && !b.o.closed && b.o.status !== 'Cancelled') - Number(a.er && !a.o.closed && a.o.status !== 'Cancelled') || String(b.o.sentAt || b.o.createdAt).localeCompare(String(a.o.sentAt || a.o.createdAt))), [db, inv, ph]);
   const open = rows.filter((r) => !r.o.closed && r.o.status !== 'Cancelled');
   const list = rows.filter((r) => (tab === 'open' ? !r.o.closed && r.o.status !== 'Cancelled' : tab === 'done' ? r.o.closed && r.o.status !== 'Cancelled' : tab === 'cancel' ? r.o.status === 'Cancelled' : true)
     && (!avail || r.av === avail || (avail === 'Awaiting Stock' && r.waitingStock > 0)) && (!doc || r.o.doctorId === doc) && (!type || (type === 'IPD') === r.ipd)
@@ -74,8 +84,8 @@ export function PrescriptionQueuePage() {
       </Bar>
       <Table testid="pq-table" head={['SN', 'Rx No.', 'Patient', 'Doctor', 'Medicines', 'Availability', 'Status', 'Waiting', 'Action']} empty={!list.length && (db.pharmacyOrders.length ? 'No prescription matches the filter.' : 'No prescription has been sent to the pharmacy yet. Prescriptions appear here when a doctor approves and generates them.')}>
         {pg.rows.map((r, i) => { const p = patientOf(db, r.o.patientId); return (
-          <tr key={r.o.id}><td>{pg.offset + i + 1}</td><td><b>{r.o.rxNo}</b><div className="evs-sub">{dateTime(r.o.sentAt || r.o.createdAt)}</div>{r.o.manual && <div className="evs-sub" style={{ color: '#5b4fc7', fontWeight: 600 }} title={`Entered in the pharmacy by ${r.o.enteredBy || ''}`}>Entered in pharmacy</div>}</td>
-            <td><b>{p ? fullName(p) : '-'}</b><div className="evs-sub">{p?.uhid} · <PhPill status={r.ipd ? 'IPD' : 'OPD'} /></div></td><td>{doctorName(db, r.o.doctorId)}</td>
+          <tr key={r.o.id} style={r.er ? { background: '#fff5f5', boxShadow: 'inset 4px 0 0 #d32f2f' } : undefined}><td>{pg.offset + i + 1}</td><td><b>{r.o.rxNo}</b><div className="evs-sub">{dateTime(r.o.sentAt || r.o.createdAt)}</div>{r.o.manual && <div className="evs-sub" style={{ color: '#5b4fc7', fontWeight: 600 }} title={`Entered in the pharmacy by ${r.o.enteredBy || ''}`}>Entered in pharmacy</div>}</td>
+            <td><b>{p ? fullName(p) : '-'}</b><div className="evs-sub">{p?.uhid} · <PhPill status={r.ipd ? 'IPD' : 'OPD'} />{r.er && <span style={{ marginLeft: 4, background: '#d32f2f', color: '#fff', fontSize: 10, fontWeight: 800, padding: '1px 6px' }}>EMERGENCY</span>}</div></td><td>{doctorName(db, r.o.doctorId)}</td>
             <td>{(r.o.lines || []).length} item(s)<div className="evs-sub">{(r.o.lines || []).slice(0, 3).map((l: Row) => l.medicine).join(', ')}{(r.o.lines || []).length > 3 ? ' …' : ''}</div></td>
             <td><PhPill status={r.av} />{r.waitingStock > 0 && <div style={{ marginTop: 2 }}><PhPill status="Awaiting Stock" /></div>}</td><td><PhPill status={r.o.status} /></td><td>{r.o.closed ? '-' : waited(r.o.sentAt || r.o.createdAt)}</td>
             <td><span className="inline-flex flex-wrap gap-1.5"><IconBtn title="View & check stock" color="#1b7fc7" onClick={() => setView(r.o)} testid={`pq-view-${i}`}><Eye size={15} /></IconBtn>

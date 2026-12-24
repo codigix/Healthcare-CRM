@@ -100,7 +100,9 @@ export const emptyCharge = (): ChargeLine => ({ key: chargeKey('new'), serviceId
 const consultationService = (db: Db, departmentId: string) => db.services.find((s) => s.category === 'Consultation' && s.departmentId === departmentId) || db.services.find((s) => s.category === 'Consultation');
 const testService = (db: Db, testName: string, category: string) => {
   const n = String(testName || '').toLowerCase();
-  return db.services.find((s) => s.category === category && n.includes(String(s.name).toLowerCase().split('(')[0].trim().toLowerCase()))
+  // Exact name first, so "Blood sugar (post meal)" is not matched to "Blood sugar (fasting)".
+  return db.services.find((s) => s.category === category && String(s.name).trim().toLowerCase() === n.trim())
+    || db.services.find((s) => s.category === category && n.includes(String(s.name).toLowerCase().split('(')[0].trim().toLowerCase()))
     || db.services.find((s) => s.category === category && n.includes(String(s.name).toLowerCase().slice(0, 8)))
     || db.services.find((s) => s.category === category);
 };
@@ -149,7 +151,18 @@ export function chargeSuggestions(db: Db, o: { patientId: string; type: 'OPD' | 
       for (const s of bedStays(db, adm)) {
         if (!s.days || !s.price) continue;
         const room = db.services.find((x) => x.category === 'Room');
-        push({ serviceId: room?.id || '', name: `Bed charges - ${bedLabel(db, s.bedId)}`, category: 'Room', qty: s.days, rate: s.price, gstPct: 0, source: 'Bed occupancy', notes: `${String(s.from).slice(0, 10)} to ${String(s.to).slice(0, 10)}`, ref: `bed:${adm.id}:${s.bedId}:${String(s.from).slice(0, 10)}` });
+        const base = `bed:${adm.id}:${s.bedId}:${String(s.from).slice(0, 10)}`;
+        // Days of this bed stay already on a bill (the first bill uses the plain ref; later top-ups use base#d<total days>).
+        // A stay that went on after an earlier bill (patient still in the bed) adds only the extra days, never the billed ones again.
+        const billedDays = fin.bills.filter((b) => b.status !== 'Cancelled').flatMap((b) => b.lines || [])
+          .filter((l: FRec) => { const r = String(l.ref || ''); return r === base || r.startsWith(`${base}#`); })
+          .reduce((n: number, l: FRec) => n + num(l.qty), 0);
+        const extra = s.days - billedDays;
+        if (extra <= 0) continue;
+        push({ serviceId: room?.id || '', name: `Bed charges - ${bedLabel(db, s.bedId)}`, category: 'Room', qty: extra, rate: s.price, gstPct: 0,
+          source: billedDays ? `Bed occupancy · extra day(s) after the earlier bill (${billedDays} day(s) already billed)` : 'Bed occupancy',
+          notes: `${String(s.from).slice(0, 10)} to ${String(s.to).slice(0, 10)}${billedDays ? ` · day ${billedDays + 1}${extra > 1 ? `-${s.days}` : ''}` : ''}`,
+          ref: billedDays ? `${base}#d${s.days}` : base });
       }
       // OT: only completed, billable procedures of this admission (cancelled ones are never billed). One line per procedure (ref ot:<id>).
       for (const r of (db.otRequests || []).filter((x) => x.admissionId === adm.id && x.status === 'Completed' && x.billable && num(x.chargeAmount) > 0)) {

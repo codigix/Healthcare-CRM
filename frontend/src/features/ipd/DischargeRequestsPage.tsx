@@ -9,6 +9,7 @@ import { admissionNoOf } from '@/data/ipd';
 import { processDischargeRequest } from '@/data/ipdRequests';
 import { useMounted } from '@/features/admin/ui';
 import { IpdPage, Btn, Dialog, Note, Stat, errText, useIpdUser } from './parts';
+import { ErBadge } from '@/features/common/ErBadge';
 import type { Row } from '@/data/db';
 
 const statusColor = (s: string) => s === 'Accepted' ? '#1d7a43' : s === 'Rejected' ? '#c62828' : '#d98a3a';
@@ -113,7 +114,7 @@ export default function DischargeRequestsPage() {
               return (
                 <tr key={r.id}>
                   <td>
-                    <Link href={`/front-office/profile/${r.patientId}`} className="evs-link" style={{ fontWeight: 600, fontSize: 12 }}>{fullName(p)}</Link>
+                    <Link href={`/front-office/profile/${r.patientId}`} className="evs-link" style={{ fontWeight: 600, fontSize: 12 }}>{fullName(p)}</Link><ErBadge db={db} patientId={r.patientId} block={false} />
                     <div className="evs-sub">{p?.uhid}</div>
                   </td>
                   <td>{admissionNoOf(a)}<div className="evs-sub">{a?.wardName} · {a?.bedNumber}</div></td>

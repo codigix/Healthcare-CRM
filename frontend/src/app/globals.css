@@ -1106,6 +1106,7 @@ body .ecl-ptable th { background: #cfe0f1; color: #3b4148; font-weight: 500; tex
 .ecl-ptable td.ecl-flag-admitted { background: #fff200 !important; }
 .ecl-ptable td.ecl-flag-emergency { background: #ff4d3d !important; color: #fff; }
 .ecl-ptable td.ecl-flag-dead { background: #3f9c8a !important; color: #fff; }
+.ecl-ptable td.ecl-flag-discharged { background: #7ed957 !important; }
 .ecl-pick { color: #4a5560 !important; display: inline-flex; padding: 2px; }
 .ecl-pick:hover { color: #0d59a0 !important; }
 .ecl-pg { min-width: 38px; height: 32px; border: 1px solid #d3dde9; background: #fff; color: #0d59a0 !important; font-size: 13px; }

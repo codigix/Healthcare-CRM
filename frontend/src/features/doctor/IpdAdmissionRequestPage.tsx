@@ -53,7 +53,9 @@ export default function IpdAdmissionRequestPage() {
     try { cancelAdmissionRequest(id, user); setToast('Request cancelled.'); setTimeout(() => setToast(''), 6000); } catch (e) { setMsg({ t: errText(e), bad: true }); }
   };
 
-  const myRequests = [...db.ipdAdmissionRequests].sort((a, b) => String(b.requestedAt).localeCompare(String(a.requestedAt))).slice(0, 20);
+  // pending Emergency requests (e.g. raised from the Emergency Queue) first, then newest first
+  const erFirst = (r: Row) => Number(r.status === 'Pending' && r.urgency === 'Emergency');
+  const myRequests = [...db.ipdAdmissionRequests].sort((a, b) => erFirst(b) - erFirst(a) || String(b.requestedAt).localeCompare(String(a.requestedAt))).slice(0, 20);
 
   return (
     <IpdPage title="Request Patient Admission" testid="dr-adm-req"
@@ -136,11 +138,11 @@ export default function IpdAdmissionRequestPage() {
               const p = patientOf(db, r.patientId);
               const statusColor = r.status === 'Accepted' ? '#1d7a43' : r.status === 'Rejected' ? '#c62828' : '#d98a3a';
               return (
-                <tr key={r.id}>
+                <tr key={r.id} style={erFirst(r) ? { background: '#fff5f5', boxShadow: 'inset 4px 0 0 #c62828' } : undefined}>
                   <td><b>{fullName(p)}</b><div className="evs-sub">{p?.uhid}</div></td>
                   <td>{r.admissionType}</td>
                   <td><b style={{ color: urgencyColor(String(r.urgency)) }}>{r.urgency}</b></td>
-                  <td>{r.provisionalDiagnosis}</td>
+                  <td>{r.provisionalDiagnosis}{r.notes && <div style={{ fontSize: 11, marginTop: 2, color: /ICU|surgery/i.test(String(r.notes)) ? '#c62828' : '#6b7480', fontWeight: /ICU|surgery/i.test(String(r.notes)) ? 700 : 400 }}>{r.notes}</div>}</td>
                   <td style={{ whiteSpace: 'nowrap', fontSize: 11 }}>{String(r.requestedAt).slice(0, 16).replace('T', ' ')}<div className="evs-sub">{r.requestedBy}</div></td>
                   <td><b style={{ color: statusColor }}>{r.status}</b></td>
                   <td>{r.receptionNote || '-'}</td>

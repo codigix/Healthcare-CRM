@@ -76,7 +76,9 @@ export default function AdmissionRequestsPage() {
 
   if (!mounted) return <div className="evs"><p className="evs-hint">Loading...</p></div>;
 
-  const all = [...db.ipdAdmissionRequests].sort((a, b) => String(b.requestedAt).localeCompare(String(a.requestedAt)));
+  // pending Emergency requests first, then newest first
+  const erFirst = (r: Row) => Number(r.status === 'Pending' && r.urgency === 'Emergency');
+  const all = [...db.ipdAdmissionRequests].sort((a, b) => erFirst(b) - erFirst(a) || String(b.requestedAt).localeCompare(String(a.requestedAt)));
   // an accepted request is "Admitted" once the patient has been admitted after the request was made
   const st = (r: Row): string => (r.status === 'Accepted' && (r.admissionId || db.admissions.some((a) => a.patientId === r.patientId && String(a.admittedAt) >= String(r.requestedAt))) ? 'Admitted' : String(r.status));
   const list = all.filter((r) => tab === 'All' || st(r) === tab);
@@ -111,7 +113,7 @@ export default function AdmissionRequestsPage() {
             {list.map((r) => {
               const p = patientOf(db, r.patientId);
               return (
-                <tr key={r.id}>
+                <tr key={r.id} style={erFirst(r) ? { background: '#fff5f5', boxShadow: 'inset 4px 0 0 #c62828' } : undefined}>
                   <td>
                     <Link href={`/front-office/profile/${r.patientId}`} className="evs-link" style={{ fontWeight: 600, fontSize: 12 }}>{fullName(p)}</Link>
                     <div className="evs-sub">{p?.uhid} · {p?.phone}</div>
@@ -120,7 +122,7 @@ export default function AdmissionRequestsPage() {
                   <td><b style={{ color: urgencyColor(String(r.urgency)) }}>{r.urgency}</b></td>
                   <td>{deptName(db, r.departmentId) || '-'}</td>
                   <td>{staffName(db, r.doctorId) || '-'}</td>
-                  <td>{r.provisionalDiagnosis}</td>
+                  <td>{r.provisionalDiagnosis}{r.notes && <div style={{ fontSize: 11, marginTop: 2, color: /ICU|surgery/i.test(String(r.notes)) ? '#c62828' : '#6b7480', fontWeight: /ICU|surgery/i.test(String(r.notes)) ? 700 : 400 }}>{r.notes}</div>}</td>
                   <td>{r.requestedBy}</td>
                   <td style={{ whiteSpace: 'nowrap', fontSize: 11 }}>{String(r.requestedAt).slice(0, 16).replace('T', ' ')}</td>
                   <td><b style={{ color: statusColor(st(r)) }}>{st(r)}</b></td>

@@ -7,6 +7,7 @@ import { useDb, type Db, type Row } from '@/data/db';
 import { ageOf, dateTimeOf, fullName, patientOf, staffName } from '@/data/receptionActions';
 import { modalityOf, sourceOf, stageLabel, stageOf, type Stage } from '@/data/labFlow';
 import { todayStr } from '@/data/slots';
+import { ErBadge } from '@/features/common/ErBadge';
 import { useMounted } from '@/features/admin/ui';
 
 // Orders Management: five views of the SAME lab and radiology orders that the Investigation / Radiology workflow desks work on.
@@ -98,7 +99,7 @@ export default function OrdersBoard({ view }: { view: OrdersView }) {
           <thead><tr>{['Order No.', 'UHID', 'Patient', 'Department', 'Test / Study', 'Priority', 'Order Source', 'Referring Doctor', 'Ordered', 'Current Stage', 'Waiting For', 'Time', 'Action'].map((h) => <th key={h}>{h}</th>)}</tr></thead>
           <tbody>{rows.map((o) => { const p = patientOf(db, o.patientId); const n = nextStep(o); const late = overdue(o);
             return (<tr key={o.id} data-order={o.id} style={o.priority === 'STAT' && isOpen(o) ? { background: '#fff1ea' } : undefined}>
-              <td><b>{o.requestNo}</b></td><td>{p?.uhid}</td><td>{p ? <Link href={`/front-office/profile/${p.id}`} className="evd-link">{fullName(p)}</Link> : ''}<div className="evs-sub">{p ? `${ageOf(p.dob)} / ${String(p.gender || '')}` : ''}</div></td>
+              <td><b>{o.requestNo}</b></td><td>{p?.uhid}</td><td>{p ? <Link href={`/front-office/profile/${p.id}`} className="evd-link">{fullName(p)}</Link> : ''}<ErBadge db={db} patientId={p?.id} block={false} /><div className="evs-sub">{p ? `${ageOf(p.dob)} / ${String(p.gender || '')}` : ''}</div></td>
               <td>{o.category === 'Radiology' ? 'Radiology' : 'Laboratory'}</td><td>{o.testName}{o.category === 'Radiology' && <span className="evs-sub"> · {o.modality || modalityOf(o.testName)}</span>}</td>
               <td>{o.priority === 'Routine' ? 'Routine' : <b style={{ color: '#d84315' }}>{o.priority}</b>}</td><td>{sourceOf(o)}</td>
               <td>{staffName(db, o.doctorId)}{o.externalReferrer ? <div className="evs-sub">ref. {o.externalReferrer}</div> : null}</td>

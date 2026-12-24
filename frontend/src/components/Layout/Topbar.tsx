@@ -9,6 +9,11 @@ import {
 } from "lucide-react";
 import { notificationAPI } from "@/lib/api";
 import ComprehensiveSystemTour from "@/components/ComprehensiveSystemTour";
+import Link from "next/link";
+import { useDb } from "@/data/db";
+import { fullName } from "@/data/receptionActions";
+import { emergencyVisits } from "@/features/consultation/EmergencyQueue";
+import { pendingTasks } from "@/features/common/pendingTasks";
 
 export default function Topbar() {
   const { user, logout } = useAuthStore();
@@ -20,6 +25,14 @@ export default function Topbar() {
   const [notifications, setNotifications] = useState<any[]>([]);
   const [unreadCount, setUnreadCount] = useState(0);
   const [fetchingNotifications, setFetchingNotifications] = useState(false);
+
+  // Emergency patients waiting to be seen (Visit Type = Emergency, checked in, no checkup yet), for clinical and front-desk users.
+  const db = useDb();
+  const dept = String(user?.department || user?.role || "").toLowerCase();
+  const erWaiting = /doctor|clinical|nurs|reception|front/.test(dept) ? emergencyVisits(db).filter((v) => v.r === 0) : [];
+  // Work waiting for this login's department (OT / admission / ICU / discharge requests, results, queues), live from the data.
+  const tasks = pendingTasks(db, `${user?.department || ''} ${user?.role || ''}`);
+  const badgeCount = unreadCount + erWaiting.length + tasks.reduce((n, t) => n + t.count, 0);
 
   const fetchNotifications = async () => {
     try {
@@ -157,9 +170,9 @@ export default function Topbar() {
             className={`p-2 hover:bg-dark-tertiary rounded transition-all relative ${showNotifications ? "bg-dark-tertiary text-white" : "text-gray-400 hover:text-white"}`}
           >
             <Bell size={20} />
-            {unreadCount > 0 && (
+            {badgeCount > 0 && (
               <span className="absolute top-1.5 right-1.5 w-4 h-4 bg-red-500 text-white text-[9px]  rounded-full flex items-center justify-center animate-pulse">
-                {unreadCount}
+                {badgeCount}
               </span>
             )}
           </button>
@@ -199,7 +212,29 @@ export default function Topbar() {
 
               {/* Notifications List */}
               <div className="overflow-y-auto max-h-[360px] divide-y divide-dark-tertiary/40">
-                {notifications.length === 0 ? (
+                {erWaiting.map(({ a, p }) => (
+                  <Link key={`er-${a.id}`} href="/doctor/emergency-queue" onClick={() => setShowNotifications(false)} data-testid="notif-emergency"
+                    className="p-3.5 flex gap-3 cursor-pointer border-l-4 border-red-600 bg-red-50 hover:bg-red-100" style={{ display: 'flex' }}>
+                    <span className="mt-0.5 w-7 h-7 shrink-0 rounded-full bg-red-600 text-white flex items-center justify-center text-sm animate-pulse">🚨</span>
+                    <div className="min-w-0">
+                      <div className="text-xs font-bold text-red-700">EMERGENCY patient waiting</div>
+                      <p className="text-[11px] mt-0.5 text-red-800 break-words">{fullName(p)} ({p?.uhid}){a.reason ? ` · ${a.reason}` : ''} · checked in {a.time || ''}</p>
+                      <p className="text-[10px] mt-0.5 text-red-600 underline">Open Emergency Queue</p>
+                    </div>
+                  </Link>
+                ))}
+                {tasks.map((t) => (
+                  <Link key={`task-${t.key}`} href={t.href} onClick={() => setShowNotifications(false)} data-testid={`notif-task-${t.key}`}
+                    className={`p-3.5 flex gap-3 cursor-pointer border-l-4 ${t.urgent ? 'border-red-600 bg-red-50 hover:bg-red-100' : 'border-sky-600 bg-sky-50 hover:bg-sky-100'}`} style={{ display: 'flex' }}>
+                    <span className={`mt-0.5 w-7 h-7 shrink-0 rounded-full flex items-center justify-center text-sm ${t.urgent ? 'bg-red-600' : 'bg-sky-600'}`}>{t.icon}</span>
+                    <div className="min-w-0">
+                      <div className={`text-xs font-bold ${t.urgent ? 'text-red-700' : 'text-sky-800'}`}>{t.title}{t.urgent && <span className="ml-1.5 px-1 text-[9px] text-white bg-red-600">EMERGENCY</span>}</div>
+                      <p className={`text-[11px] mt-0.5 break-words ${t.urgent ? 'text-red-800' : 'text-slate-700'}`}>{t.text}</p>
+                      <p className={`text-[10px] mt-0.5 underline ${t.urgent ? 'text-red-600' : 'text-sky-700'}`}>Open</p>
+                    </div>
+                  </Link>
+                ))}
+                {notifications.length === 0 && (erWaiting.length > 0 || tasks.length > 0) ? null : notifications.length === 0 ? (
                   <div className="p-8 flex flex-col items-center justify-center text-center space-y-2">
                     <div className="p-3 bg-dark-tertiary/20 rounded-full text-gray-500">
                       <BellOff size={22} />

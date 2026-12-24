@@ -12,6 +12,7 @@ import { doctorsOf } from '@/data/receptionActions';
 import { otDay, otEnd, otPriority, otRoomList, localDay } from '@/data/otIcu';
 import { Dialog } from '@/features/ipd/parts';
 import { useMounted } from '@/features/admin/ui';
+import { ErBadge } from '@/features/common/ErBadge';
 import { Badge } from './parts';
 import { OtDetail, otStatus } from './OtRequestsPage';
 
@@ -69,7 +70,7 @@ export default function SurgeryCalendar() {
         <div style={{ display: 'flex', alignItems: 'center', gap: 4, fontWeight: 700, color: c }}><Clock size={compact ? 10 : 12} />{tm(r.scheduledAt)}{!compact && <span style={{ color: '#6b7785', fontWeight: 500 }}>- {tm(otEnd(r))}</span>}{em && <span style={{ marginLeft: 'auto', color: '#b3261e', fontSize: 10 }}>EMERGENCY</span>}</div>
         <div style={{ fontWeight: 600, color: '#1f2d3d', overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{r.procedureDone || r.procedure}</div>
         {!compact && <>
-          <div className="evs-sub" style={{ display: 'flex', alignItems: 'center', gap: 4 }}><UserRound size={11} />{fullName(p) || '-'}</div>
+          <div className="evs-sub" style={{ display: 'flex', alignItems: 'center', gap: 4 }}><UserRound size={11} />{fullName(p) || '-'}<ErBadge db={db} patientId={r.patientId} block={false} /></div>
           <div className="evs-sub" style={{ display: 'flex', alignItems: 'center', gap: 4 }}><MapPin size={11} />{r.otRoom || '-'}</div>
           <div className="evs-sub" style={{ display: 'flex', alignItems: 'center', gap: 4 }}><Stethoscope size={11} />{staffName(db, r.surgeonId) || '-'}</div>
           <div style={{ marginTop: 3 }}><Badge v={s} /></div>

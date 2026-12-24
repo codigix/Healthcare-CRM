@@ -1,6 +1,6 @@
 {
- "version": 1,
- "updatedAt": "2026-12-23T05:45:18.712Z",
+ "version": 2,
+ "updatedAt": "2026-12-23T11:39:21.188Z",
  "data": {
   "categories": [
    {
@@ -2591,7 +2591,7 @@
     "batchNo": "OPEN-ED-4",
     "mfgDate": "",
     "expiryDate": "2027-12-08",
-    "qty": 292,
+    "qty": 288,
     "rate": 2.25,
     "mrp": 3,
     "location": "",
@@ -5711,6 +5711,29 @@
     "by": "pharmacy (Chief Pharmacist)",
     "role": "Chief Pharmacist",
     "remarks": "Patient Mr. abhi khrade (UHID-000012)"
+   },
+   {
+    "id": "led_my028elxhrvzb",
+    "at": "2026-12-23T11:39:20.949Z",
+    "date": "2026-12-23",
+    "txnType": "Pharmacy Dispense",
+    "refType": "Prescription",
+    "refNo": "RX-2026-0008",
+    "itemId": "itm_mxep2gfkffpiq",
+    "warehouseId": "wh-02",
+    "batchNo": "OPEN-ED-4",
+    "expiryDate": "2027-12-08",
+    "qtyIn": 0,
+    "qtyOut": 4,
+    "rate": 2.25,
+    "value": 9,
+    "balance": 288,
+    "stockStatus": "Available",
+    "party": "Mr. rushali gaikwad (UHID-000014)",
+    "department": "Pharmacy",
+    "by": "pharmacy (Chief Pharmacist)",
+    "role": "Chief Pharmacist",
+    "remarks": "Patient Mr. rushali gaikwad (UHID-000014)"
    }
   ],
   "requests": [

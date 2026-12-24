@@ -7,6 +7,7 @@ import { useAuthStore } from '@/lib/store';
 import { useDb } from '@/data/db';
 import { Dialog } from '@/features/ipd/parts';
 import QuickCheckup from './QuickCheckup';
+import { EmergencyAlert } from './EmergencyQueue';
 import { ageOf, dateTimeOf, fullName, isWalkIn, patientOf, tokenLabel } from '@/data/receptionActions';
 import { encounterOf, isActive, reserveEncounterNo, startConsultation } from '@/data/consultation';
 import { todayStr } from '@/data/slots';
@@ -83,7 +84,8 @@ export default function ConsultationList() {
   );
 
   const walkIns = db.appointments.filter((a) => a.date === t && isWalkIn(a) && (!mine || a.doctorId === mine) && a.status === 'Checked-in' && !db.encounters.some((e) => e.appointmentId === a.id))
-    .sort((a, b) => String(a.tokenNo).localeCompare(String(b.tokenNo), undefined, { numeric: true }));
+    // emergency visits first, then by token
+    .sort((a, b) => Number(b.visitType === 'Emergency') - Number(a.visitType === 'Emergency') || String(a.tokenNo).localeCompare(String(b.tokenNo), undefined, { numeric: true }));
   // waiting walk-ins sit in the same list as the consultations (All / In progress), so a newly sent visit is always visible
   const showWaiting = view === 'done' ? [] : walkIns.filter((a) => (!date || a.date === date) && (!q.trim() || `${fullName(patientOf(db, a.patientId))} ${patientOf(db, a.patientId)?.uhid} ${a.reason || ''}`.toLowerCase().includes(q.trim().toLowerCase())));
   const startWalkIn =(id: string) => { setWErr(''); try { const enc = startConsultation(id); setQcMsg(null); setQcEnc(String(enc.id)); } catch (e) { setWErr(e instanceof Error ? e.message : 'Could not start the checkup'); } };
@@ -104,6 +106,7 @@ export default function ConsultationList() {
         <Stat label="Rx drafts" value={rxDrafts} color="#1e9bea" />
         <Stat label="With pharmacy" value={withPharmacy} color="#9b59b6" />
       </div>
+      <EmergencyAlert />
 
       {/* Tabs */}
       <div className="evs-tabs" style={{ gridTemplateColumns: 'repeat(3, minmax(0,1fr))' }} role="tablist">
@@ -149,8 +152,8 @@ export default function ConsultationList() {
           <tbody>
             {wErr && <tr><td colSpan={8}><p className="evs-note bad" role="alert" style={{ margin: 0 }}>{wErr}</p></td></tr>}
             {showWaiting.map((a) => { const p = patientOf(db, a.patientId); return (
-              <tr key={`w-${a.id}`} data-walkin={a.id}>
-                <td style={{ whiteSpace: 'nowrap' }}><b>{a.plannedEncNo || '…'}</b><div className="evs-sub">{tokenLabel(a.tokenNo)} · Walk-in</div></td>
+              <tr key={`w-${a.id}`} data-walkin={a.id} style={a.visitType === 'Emergency' ? { background: '#fff5f5', boxShadow: 'inset 4px 0 0 #d32f2f' } : undefined}>
+                <td style={{ whiteSpace: 'nowrap' }}><b>{a.plannedEncNo || '…'}</b><div className="evs-sub">{tokenLabel(a.tokenNo)} · {a.visitType === 'Emergency' ? <b style={{ color: '#fff', background: '#d32f2f', padding: '0 5px', fontSize: 10 }}>EMERGENCY</b> : 'Walk-in'}</div></td>
                 <td style={{ whiteSpace: 'nowrap', fontSize: 11 }}>{a.date} {a.time}</td>
                 <td style={{ minWidth: 170 }}>
                   <Link href={`/front-office/profile/${a.patientId}`} style={{ color: '#1b5fa8', textDecoration: 'underline' }}>{fullName(p)}</Link>

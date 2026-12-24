@@ -18,6 +18,7 @@ import { SPECIMEN } from '@/data/diagnostics';
 import type { Category } from '@/data/diagnostics';
 import { useMounted } from '@/features/admin/ui';
 import ReportViewer from './ReportViewer';
+import { ErBadge } from '@/features/common/ErBadge';
 import { NewLabOrderDialog, NewRadiologyOrderDialog } from './InvestigationDesk';
 
 type SimpleStage = ReturnType<typeof simpleStageOf>;
@@ -410,7 +411,7 @@ export default function SimpleDiagnosticsPage({ category, initialQ = '' }: { cat
                 <tr key={o.id} data-stage={stage}>
                   <td><b>{o.requestNo}</b></td>
                   <td>
-                    <Link href={`/front-office/profile/${o.patientId}`} className="evd-link" style={{ fontWeight: 600 }}>{fullName(p)}</Link>
+                    <Link href={`/front-office/profile/${o.patientId}`} className="evd-link" style={{ fontWeight: 600 }}>{fullName(p)}</Link><ErBadge db={db} patientId={o.patientId} block={false} />
                     <div className="evs-sub">{p?.uhid} · {p ? ageOf(p.dob) : ''} / {p?.gender}</div>
                   </td>
                   <td>

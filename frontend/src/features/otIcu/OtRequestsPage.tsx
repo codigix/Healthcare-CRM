@@ -24,6 +24,7 @@ import {
   otBilled, editCompletedOt,
 } from '@/data/otIcu';
 import { useMounted } from '@/features/admin/ui';
+import { ErBadge, isEmergencyPatient } from '@/features/common/ErBadge';
 import { Btn, Dialog, F, IpdPage, Note, errText, money, useIpdUser } from '@/features/ipd/parts';
 import { Badge, Bar, DoctorSelect, OtRequestDialog, dt, nowTime, todayStr } from './parts';
 
@@ -116,7 +117,7 @@ export default function OtManagementPage() {
     if (clin && s === 'Completed') b.push(['edit', 'Edit', '#3a46b5']);
     return b;
   };
-  const pat = (r: Row) => { const p = patientOf(db, r.patientId); return <><Link href={`/front-office/profile/${r.patientId}?tab=otIcu&from=${encodeURIComponent(path)}`} className="evs-link" style={{ fontSize: 12 }}>{fullName(p) || '-'}</Link><div className="evs-sub">{p?.uhid} · {p?.gender}</div></>; };
+  const pat = (r: Row) => { const p = patientOf(db, r.patientId); return <><Link href={`/front-office/profile/${r.patientId}?tab=otIcu&from=${encodeURIComponent(path)}`} className="evs-link" style={{ fontSize: 12 }}>{fullName(p) || '-'}</Link><div className="evs-sub">{p?.uhid} · {p?.gender}</div><ErBadge db={db} patientId={r.patientId} /></>; };
   const cell = (c: string, r: Row): React.ReactNode => {
     const a = db.admissions.find((x) => x.id === r.admissionId);
     switch (c) {
@@ -184,7 +185,7 @@ export default function OtManagementPage() {
             <thead><tr><th>SN</th>{cols.map((h) => <th key={h}>{h}</th>)}</tr></thead>
             <tbody>
               {list.map((r, i) => (
-                <tr key={r.id} data-testid={`otm-row-${r.otNo}`} style={isEmergency(r) && !CLOSED.includes(otStatus(r)) && otStatus(r) !== 'Completed' ? { background: '#fff5f5', boxShadow: 'inset 4px 0 0 #b3261e' } : undefined}>
+                <tr key={r.id} data-testid={`otm-row-${r.otNo}`} style={(isEmergency(r) || isEmergencyPatient(db, r.patientId)) && !CLOSED.includes(otStatus(r)) && otStatus(r) !== 'Completed' ?{ background: '#fff5f5', boxShadow: 'inset 4px 0 0 #b3261e' } : undefined}>
                   <td>{i + 1}</td>{cols.map((c) => <td key={c}>{cell(c, r)}</td>)}
                 </tr>))}
               {!list.length && <tr><td colSpan={cols.length + 1} className="evs-none">No OT request here.</td></tr>}
@@ -214,7 +215,7 @@ function NewOtRequestDialog({ user, onClose, onDone }: { user: any; onClose: () 
           <tbody>
             {list.map((a) => { const p = patientOf(db, a.patientId); const o = open(a); return (
               <tr key={a.id} data-testid={`otnew-row-${a.id}`}>
-                <td><b>{fullName(p) || '-'}</b><div className="evs-sub">{p?.uhid}</div></td><td><b>{admissionNoOf(a)}</b></td>
+                <td><b>{fullName(p) || '-'}</b><div className="evs-sub">{p?.uhid}</div><ErBadge db={db} patientId={a.patientId} /></td><td><b>{admissionNoOf(a)}</b></td>
                 <td>{a.wardName} · {a.bedNumber}</td><td>{staffName(db, a.doctorId)}</td>
                 <td>{o.length ? o.map((r) => <div key={r.id} className="evs-sub">{r.otNo} · {r.procedure} · {otStatus(r)}</div>) : <span className="evs-sub">None</span>}</td>
                 <td><Btn small color="#1d7a43" onClick={() => setPick(a)} testid={`otnew-pick-${a.id}`}><span>Select</span></Btn></td>

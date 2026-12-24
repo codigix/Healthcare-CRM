@@ -13,6 +13,7 @@ import { IONISING, METHODS, MODALITIES, applyStep, createManualRadiologyOrder, c
 import { downloadPdf } from '@/data/prescriptionPdf';
 import ReportViewer from './ReportViewer';
 import { CollectForm } from './SamplePages';
+import { ErBadge } from '@/features/common/ErBadge';
 import { useMounted } from '@/features/admin/ui';
 
 const dmy = (iso?: string) => (iso ? String(iso).slice(0, 10).split('-').reverse().join('/') : '');
@@ -142,13 +143,13 @@ export default function InvestigationDesk({ category, stage: preset = '', q: ini
       <tr data-request={g.requestNo} style={g.priority === 'STAT' ? { background: '#fff1ea' } : undefined}>
         <td style={{ whiteSpace: 'nowrap' }}><button type="button" onClick={() => setOpen((o) => ({ ...o, [g.requestNo]: !isOpen }))} title={isOpen ? 'Hide tests' : 'Show tests'} className="inv-plus" data-testid={`expand-${g.requestNo}`}>{isOpen ? <Minus size={11} /> : <Plus size={11} />}</button> <input type="checkbox" checked={all} onChange={(e) => toggleSel(g, e.target.checked)} data-testid={`pick-${g.requestNo}`} /></td>
         {rad ? <>
-          <td><b>{g.requestNo}</b></td><td>{String(p?.uhid || '')}</td><td>{p ? <Link href={`/front-office/profile/${p.id}`} className="evd-link">{fullName(p)}</Link> : ''}</td><td>{p ? `${ageOf(p.dob)} / ${String(p.gender || '')}` : ''}</td>
+          <td><b>{g.requestNo}</b></td><td>{String(p?.uhid || '')}</td><td>{p ? <Link href={`/front-office/profile/${p.id}`} className="evd-link">{fullName(p)}</Link> : ''}<ErBadge db={db} patientId={p?.id} block={false} /></td><td>{p ? `${ageOf(p.dob)} / ${String(p.gender || '')}` : ''}</td>
           <td>{[...new Set(g.tests.map((t) => t.modality || modalityOf(t.testName) || t.testName))].join(', ')}</td>
           <td>{staffName(db, g.doctorId)}{g.tests[0]?.externalReferrer ? <span className="evs-sub"> · ref. {g.tests[0].externalReferrer}</span> : null}</td>
           <td>{g.priority === 'Routine' ? 'Routine' : <b style={{ color: '#d84315' }}>{g.priority}</b>}</td><td>{dateTimeOf(g.orderedAt)}</td>
           <td data-testid={`source-${g.requestNo}`}>{sourceTag(g.tests[0])}</td>
           <td data-testid={`status-${g.requestNo}`}>{groupStatus(g.tests)}</td></> : <>
-        <td><b>{g.requestNo}</b></td><td>{String(p?.uhid || '').replace(/^UHID-0*/, '')}</td><td>{p ? <Link href={`/front-office/profile/${p.id}`} className="evd-link">{fullName(p)}</Link> : ''}</td><td>{p?.payer || 'Cash'}</td><td>{p ? ageOf(p.dob) : ''}</td><td>{String(p?.gender || '')}</td>
+        <td><b>{g.requestNo}</b></td><td>{String(p?.uhid || '').replace(/^UHID-0*/, '')}</td><td>{p ? <Link href={`/front-office/profile/${p.id}`} className="evd-link">{fullName(p)}</Link> : ''}<ErBadge db={db} patientId={p?.id} block={false} /></td><td>{p?.payer || 'Cash'}</td><td>{p ? ageOf(p.dob) : ''}</td><td>{String(p?.gender || '')}</td>
         <td>{dateTimeOf(g.orderedAt)}</td><td>{staffName(db, g.doctorId)}{g.tests[0]?.externalReferrer ? <span className="evs-sub"> · ref. {g.tests[0].externalReferrer}</span> : null}{g.priority !== 'Routine' && <b style={{ color: '#d84315' }}> · {g.priority}</b>}</td><td data-testid={`source-${g.requestNo}`}>{sourceTag(g.tests[0])}</td><td data-testid={`status-${g.requestNo}`}>{groupStatus(g.tests)}</td></>}</tr>
       {isOpen && <tr><td colSpan={cols} style={{ background: '#f4f8fc', padding: 8 }}>
         <table className="evs-table"><thead><tr>{['SN', 'Investigation', rad ? 'Modality' : 'Sample ID', 'Stage', 'Priority', 'Result', 'Action'].map((h) => <th key={h}>{h}</th>)}</tr></thead>
