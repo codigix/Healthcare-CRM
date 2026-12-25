@@ -228,3 +228,14 @@ Not lists: `counters` -> `document_counters`, `links` and `meta` -> `pharmacy_me
 | 32 module pages in a browser, and a form saved through one | No errors |
 
 Not tested: the live database, every one of the roughly 650 pages, and the demo accounts' passwords.
+
+## Deploying to the live server
+
+The deployment stops, without changing anything, until this server's JSON data is confirmed to be in MySQL:
+
+1. Pause data entry on the live website and copy `backend/data/store` from the server.
+2. Compare it with MySQL, approve the differences, add the missing records.
+3. Check that `backend/.env` on the server has `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`, `PORT` (5003, as in `frontend/.env.production`) and `JWT_SECRET`.
+4. On the server: `touch /var/www/Healthcare-CRM/backend/data/.moved-to-mysql`, then run the deployment again from GitHub Actions.
+
+`backend/data`, `backend/uploads` and `backend/.env.production` are no longer in git. The deployment leaves them on the server and copies `backend/data` to the home folder first.

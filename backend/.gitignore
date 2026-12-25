@@ -4,7 +4,10 @@ dist/
 
 # Local settings and passwords. Never commit these.
 .env*
-!.env.production
+
+# Hospital data and patient files. Never commit these.
+data/
+uploads/
 
 # WhatsApp session
 .wwebjs_auth/

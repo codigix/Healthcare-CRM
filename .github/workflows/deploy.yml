@@ -24,9 +24,22 @@ jobs:
           script: |
             set -e            # never restart the apps if any build step failed
             cd /var/www/Healthcare-CRM
+            # The hospital's data on this server was once saved in JSON files; the application now reads only MySQL.
+            # Create this file by hand once those records are confirmed to be in MySQL (docs/json-to-mysql).
+            [ -f backend/data/.moved-to-mysql ] || { echo "STOPPED, nothing changed: the JSON data of this server is not confirmed to be in MySQL."; exit 1; }
+            for name in DB_HOST DB_PORT DB_USER DB_PASSWORD DB_NAME PORT JWT_SECRET; do grep -qE "^$name=.+" backend/.env || { echo "STOPPED, nothing changed: $name is missing in backend/.env."; exit 1; }; done
+            cp -a backend/data "$HOME/medixpro-data-$(date +%Y%m%d-%H%M%S)"
             # Next.js edits tsconfig.json during a build; drop that local edit so the pull is never blocked.
             git checkout -- frontend/tsconfig.json
-            git pull --ff-only origin main
+            git fetch origin main
+            git merge-base --is-ancestor HEAD origin/main || { echo "STOPPED: this server has commits that are not on GitHub."; exit 1; }
+            git diff --cached --quiet || { echo "STOPPED: this server has staged changes, see git status."; exit 1; }
+            # Data, uploads and passwords are no longer in git. A pull would refuse or delete them, so they are untracked in
+            # a temporary commit first; the reset then updates only the code and refuses to overwrite local edits.
+            old=$(git rev-parse HEAD)
+            git rm -r -q --cached --ignore-unmatch backend/data backend/uploads backend/.env.production
+            git diff --cached --quiet || git -c user.name=deploy -c user.email=deploy@localhost commit -q -m "untrack data"
+            git reset --keep origin/main || { git reset -q "$old"; echo "STOPPED: local edits on this server block the update."; exit 1; }
 
             # Backend: the TypeScript build needs devDependencies, so install them all.
             cd backend
@@ -50,3 +63,7 @@ jobs:
             # Restart PM2 apps (only reached if everything above succeeded)
             pm2 restart healthcare-frontend
             pm2 restart healthcare-backend
+            # The website must reach the backend, and the backend its database.
+            . frontend/.env.production
+            for i in $(seq 20); do curl -sf "$BACKEND_URL/api/health" && exit 0; sleep 3; done
+            echo "FAILED: $BACKEND_URL/api/health does not answer. Check: pm2 logs healthcare-backend"; exit 1
