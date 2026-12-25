@@ -9,7 +9,6 @@ export const INV_ROLES = [
   'Inventory Admin', 'Department Requester', 'Storekeeper', 'Store Manager', 'Purchase Executive',
   'Procurement Manager', 'Purchase Approver', 'Inventory Manager', 'Accounts Team',
 ] as const;
-export type InvRole = (typeof INV_ROLES)[number];
 
 export type Perm =
   | 'master.edit' | 'vendor.edit' | 'vendor.approve' | 'warehouse.edit'

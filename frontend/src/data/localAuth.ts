@@ -1,10 +1,8 @@
-// Frontend-only logins for staff created in Hospital Administration.
-// The administrator gives a doctor or nurse a login email and password on the Staff master page. The password is stored
-// as a salted SHA-256 hash in the browser JSON, never in plain text. This is for the browser-only version of the ERP:
-// when the backend is connected, accounts must move to the server.
+// Logins for staff created in Hospital Administration.
+// The administrator gives a doctor or nurse a login email and password on the Staff master page. Only a salted SHA-256
+// hash is sent to the server, which checks it at sign-in (POST /auth/login) and never sends it back.
 import { getDb, update, DbError, type Row } from './db';
 
-export const LOCAL_TOKEN_PREFIX = 'local-staff:';
 /** Staff types that have a menu to sign in to. */
 export const LOGIN_TYPES = ['Doctor', 'Nurse'];
 
@@ -50,40 +48,4 @@ export function saveStaffLogin(input: LoginInput): Row {
   const patch: Record<string, any> = { loginEmail: email, loginEnabled: input.enabled ? 'Yes' : 'No' };
   if (pw) { const salt = newSalt(); patch.passwordSalt = salt; patch.passwordHash = hashOf(salt, pw); patch.passwordSetAt = new Date().toISOString(); }
   return update('staff', s.id, patch);
-}
-
-/** Forgot password: sets a new password for the staff login with this email (any password is accepted). */
-export function resetStaffPassword(email: string, password: string): Row {
-  const db = getDb(); const e = normEmail(email);
-  const s = db.staff.find((x) => x.loginEmail && normEmail(x.loginEmail) === e && x.passwordHash);
-  if (!s) throw new DbError('No doctor or nurse login uses this email. Ask the administrator to create or reset it.');
-  if (!password) throw new DbError('Enter the new password');
-  const salt = newSalt();
-  return update('staff', s.id, { passwordSalt: salt, passwordHash: hashOf(salt, password), passwordSetAt: new Date().toISOString() });
-}
-
-export type LocalSessionUser = { id: string; name: string; email: string; role: string; department: string; doctorId?: string };
-export const userForStaff = (s: Row): LocalSessionUser => ({
-  id: `${LOCAL_TOKEN_PREFIX}${s.id}`, name: s.name, email: s.loginEmail, role: s.staffType === 'Nurse' ? 'nurse' : 'doctor',
-  department: s.staffType === 'Nurse' ? 'Nursing & Patient Care' : 'Clinical Services', doctorId: s.staffType === 'Doctor' ? s.id : undefined,
-});
-
-export type LocalLoginResult = { ok: true; token: string; user: LocalSessionUser } | { ok: false; reason: 'no-account' | 'wrong-password' | 'disabled' | 'inactive' };
-/** Checks the email and password against staff logins saved in the browser JSON. 'no-account' means: try the server instead. */
-export function localStaffLogin(email: string, password: string): LocalLoginResult {
-  const db = getDb(); const e = normEmail(email);
-  const s = db.staff.find((x) => x.loginEmail && normEmail(x.loginEmail) === e && x.passwordHash);
-  if (!s) return { ok: false, reason: 'no-account' };
-  if (hashOf(s.passwordSalt, password) !== s.passwordHash) return { ok: false, reason: 'wrong-password' };
-  if (s.loginEnabled !== 'Yes') return { ok: false, reason: 'disabled' };
-  if (String(s.status || 'Active') === 'Inactive') return { ok: false, reason: 'inactive' };
-  return { ok: true, token: `${LOCAL_TOKEN_PREFIX}${s.id}`, user: userForStaff(s) };
-}
-
-/** Rebuilds the signed-in user from a saved local token (page refresh). Null if the account was removed or turned off. */
-export function localUserFromToken(token: string): LocalSessionUser | null {
-  if (!token.startsWith(LOCAL_TOKEN_PREFIX)) return null;
-  const s = getDb().staff.find((x) => x.id === token.slice(LOCAL_TOKEN_PREFIX.length));
-  if (!s || s.loginEnabled !== 'Yes' || !s.passwordHash || String(s.status || 'Active') === 'Inactive') return null;
-  return userForStaff(s);
 }

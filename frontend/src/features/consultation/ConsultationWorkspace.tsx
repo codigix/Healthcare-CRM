@@ -1,184 +1,23 @@
 "use client";
 
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { useRouter, useSearchParams } from 'next/navigation';
-import { CheckCircle2, ClipboardCheck, Download, Eye, FileText, FlaskConical, Lock, Pencil, Pill as PillIcon, Plus, Printer, Stethoscope, Trash2 } from 'lucide-react';
-import { useAuthStore } from '@/lib/store';
+import { CheckCircle2, ClipboardCheck, Download, Eye, FileText, FlaskConical, Pencil, Plus, Printer, Trash2 } from 'lucide-react';
 import { useDb, getDb, DbError, type Row } from '@/data/db';
-import { ageOf, dateTimeOf, doctorsOf, fullName, patientOf, staffName, tokenLabel } from '@/data/receptionActions';
+import { dateTimeOf, fullName, patientOf, staffName } from '@/data/receptionActions';
 import { todayStr } from '@/data/slots';
-import {
-  DX_STATUS, DX_TYPES, FOOD, ROUTES, approvePrescription, blankDx, blankLine, calcQuantity, cancelPrescription, completeConsultation, dispatchApproved, encounterOf, ensureDraft,
-  isActive, latestVitals, newDraft, reviseApproved, prescriptionOfEncounter, saveDiagnosis, saveDraft, saveExamination, saveVitals, stockFor, type Dx, type RxLine,
-} from '@/data/consultation';
+import { FOOD, ROUTES, approvePrescription, blankLine, calcQuantity, cancelPrescription, completeConsultation, dispatchApproved, ensureDraft, newDraft, reviseApproved, saveDraft, stockFor, type Dx, type RxLine } from '@/data/consultation';
 import { FREQUENCIES } from '@/data/clinical';
 import { buildPrescriptionPdf, downloadPdf, printPdf, viewPdf } from '@/data/prescriptionPdf';
 import { Alert, Field, Pill, btnGhost, btnPrimary, inputCls } from '@/features/reception/parts';
-import { OrderTestModal } from '@/features/clinical/ClinicalForms';
-import { myDoctorId } from '@/features/doctor/DoctorAppointments';
 
 const card = 'bg-dark-secondary border border-gray-800 rounded-2xl';
 const errText = (e: unknown) => (e instanceof DbError ? e.message : e instanceof Error ? e.message : 'Something went wrong. Please try again.');
-type StepKey = 'exam' | 'diagnosis' | 'prescription' | 'pharmacy' | 'complete';
-const STEP_LABEL: Record<StepKey, string> = { exam: 'Patient examination', diagnosis: 'Diagnosis', prescription: 'Prescription', pharmacy: 'PDF & pharmacy', complete: 'Complete' };
 const STATUS_TONE = (s: string) => (['CONSULTATION_COMPLETED', 'DISPENSED', 'Dispensed', 'Generated'].includes(s) ? 'Completed' : ['IN_CONSULTATION', 'EXAMINATION_COMPLETED', 'DIAGNOSIS_COMPLETED', 'Approved'].includes(s) ? 'In consultation' : ['Cancelled'].includes(s) ? 'Cancelled' : ['None'].includes(s) ? 'Registered' : 'Checked-in');
-const pretty = (s: string) => String(s).replace(/_/g, ' ').toLowerCase().replace(/^\w/, (c) => c.toUpperCase());
 
-export default function ConsultationWorkspace({ id }: { id: string }) {
-  const db = useDb();
-  const router = useRouter();
-  const params = useSearchParams();
-  const user = useAuthStore((s) => s.user);
-  const enc = encounterOf(db, id);
-  const [step, setStep] = useState<StepKey | ''>('');
-  const [flash, setFlash] = useState('');
-  const [orderOpen, setOrderOpen] = useState(false);
-
-  const rx = enc ? prescriptionOfEncounter(db, enc.id) : undefined;
-  const examDone = !!enc?.examinationSavedAt; const dxDone = !!enc?.diagnosisSavedAt;
-  const rxFinal = !!rx && rx.status !== 'Draft';
-  const order = rx ? db.pharmacyOrders.find((o) => o.prescriptionId === rx.id) : undefined;
-
-  const steps: { key: StepKey; done: boolean; enabled: boolean }[] = useMemo(() => [
-    { key: 'exam', done: examDone, enabled: true },
-    { key: 'diagnosis', done: dxDone, enabled: examDone },
-    { key: 'prescription', done: rxFinal, enabled: dxDone },
-    { key: 'pharmacy', done: !!order && order.status === 'Dispensed', enabled: !!rx && rxFinal },
-    { key: 'complete', done: enc?.status === 'CONSULTATION_COMPLETED', enabled: dxDone },
-  ], [examDone, dxDone, rxFinal, order, rx, enc?.status]);
-
-  useEffect(() => { // open the step from the link, else the first unfinished one
-    if (step || !enc) return;
-    const want = params.get('step') as StepKey | null;
-    const first = steps.find((s) => s.enabled && !s.done)?.key || 'complete';
-    setStep(want && steps.find((s) => s.key === want)?.enabled ? want : first);
-  }, [enc, steps, step, params]);
-
-  if (!enc) return <div className="space-y-4"><Alert kind="err">This consultation was not found. It may have been removed.</Alert><Link href="/doctor/appointments/today" className={btnGhost}>Back to today's appointments</Link></div>;
-  const patient = patientOf(db, enc.patientId)!; const doctor = db.staff.find((s) => s.id === enc.doctorId);
-  const appt = db.appointments.find((a) => a.id === enc.appointmentId);
-  const vit = latestVitals(db, enc.patientId, enc.appointmentId);
-  const mine = myDoctorId(db, user);
-  const readOnly = !isActive(enc) || (!!mine && mine !== enc.doctorId);
-  const go = (k: StepKey, msg = '') => { setFlash(msg); setStep(k); };
-  const history = db.encounters.filter((e) => e.patientId === enc.patientId && e.id !== enc.id && e.diagnosisSavedAt).sort((a, b) => String(b.startedAt).localeCompare(String(a.startedAt))).slice(0, 4);
-  const past = db.prescriptions.filter((r) => r.patientId === enc.patientId && r.id !== rx?.id && r.status !== 'Draft' && r.status !== 'Cancelled').sort((a, b) => String(b.issuedAt).localeCompare(String(a.issuedAt))).slice(0, 3);
-
-  return (
-    <div className="space-y-5" data-testid="workspace">
-      <div className="flex items-center gap-2 text-xs text-gray-500"><Link href="/doctor/appointments/today" className="hover:underline">Today's appointments</Link><span>/</span><span className="text-white">Consultation {enc.encounterNo}</span></div>
-
-      <section className={`${card} p-5 flex flex-wrap items-center gap-4`}>
-        {patient?.photo ? <img src={patient.photo} alt="" className="w-16 h-16 rounded-2xl object-cover" /> : <span className="w-16 h-16 rounded-2xl bg-[#a5f0ec] text-[#0e4f55] text-xl font-semibold flex items-center justify-center">{[patient?.firstName, patient?.lastName].map((n: string) => (n || '')[0]).join('').toUpperCase()}</span>}
-        <div className="min-w-0 flex-1">
-          <h1 className="text-xl font-semibold text-[#1f3a5f]">{fullName(patient)}</h1>
-          <p className="text-sm text-gray-500">UHID <b className="text-white">{patient?.uhid}</b> · {ageOf(patient?.dob)} / {patient?.gender}{patient?.bloodGroup ? ` · ${patient.bloodGroup}` : ''} · {patient?.phone}</p>
-          <p className="text-xs text-gray-500 mt-1">{appt ? `Token ${tokenLabel(appt.tokenNo)} · ${appt.time || ''} · ${appt.reason || appt.visitType}` : ''} · {doctor?.name} · started {dateTimeOf(enc.startedAt)}</p>
-        </div>
-        <div className="text-right space-y-1" data-testid="status-chips">
-          <p className="text-xs text-gray-500">Encounter <b className="text-white" data-testid="encounter-no">{enc.encounterNo}</b></p>
-          <div className="flex flex-wrap justify-end gap-1.5 text-[11px]">
-            <span className="flex items-center gap-1">Consultation <Pill value={STATUS_TONE(enc.status)} label={pretty(enc.status)} /></span>
-            <span className="flex items-center gap-1">Prescription <Pill value={STATUS_TONE(enc.rxStatus)} label={enc.rxStatus} /></span>
-            <span className="flex items-center gap-1">Pharmacy <Pill value={STATUS_TONE(enc.pharmacyStatus)} label={enc.pharmacyStatus} /></span>
-          </div>
-        </div>
-      </section>
-
-      <ol className="grid grid-cols-2 md:grid-cols-5 gap-2" data-testid="stepper">
-        {steps.map((s, i) => { const cur = step === s.key; return (
-          <li key={s.key}><button type="button" disabled={!s.enabled} onClick={() => go(s.key)} data-step={s.key} data-state={s.done ? 'done' : cur ? 'current' : s.enabled ? 'pending' : 'locked'}
-            className={`w-full text-left px-3 py-2.5 rounded-xl border flex items-center gap-2 transition-colors ${cur ? 'bg-[#1f3a5f] border-[#1f3a5f] wn-tab-on text-white' : s.done ? 'bg-[#e9fbfa] border-[#bfeeed]' : s.enabled ? 'bg-dark-secondary border-gray-700' : 'bg-gray-500/5 border-gray-800 opacity-60'}`}>
-            <span className={`w-6 h-6 rounded-full text-xs font-semibold flex items-center justify-center shrink-0 ${cur ? 'bg-white/20' : s.done ? 'bg-[#5fd6d0] text-[#0e4f55]' : 'bg-gray-500/15'}`}>{s.done ? <CheckCircle2 size={14} /> : s.enabled ? i + 1 : <Lock size={11} />}</span>
-            <span className="text-sm font-medium leading-tight">{STEP_LABEL[s.key]}</span></button></li>); })}
-      </ol>
-      {flash && <Alert kind="ok"><span data-testid="flash">{flash}</span></Alert>}
-      {readOnly && <Alert kind="info">{enc.status === 'CONSULTATION_COMPLETED' ? 'This consultation is completed. It is shown read-only.' : 'This consultation belongs to another doctor. It is shown read-only.'}</Alert>}
-
-      <div className="grid grid-cols-1 xl:grid-cols-[minmax(0,1fr)_320px] gap-6 items-start">
-        <div className="min-w-0">
-          {step === 'exam' && <ExamStep enc={enc} vit={vit} readOnly={readOnly} doctorName={doctor?.name || ''} onSaved={() => go('diagnosis', 'Examination saved. Diagnosis is now open.')} />}
-          {step === 'diagnosis' && <DiagnosisStep enc={enc} readOnly={readOnly} onSaved={() => go('prescription', 'Diagnosis saved. The prescription draft has been prepared for your review.')} />}
-          {step === 'prescription' && <PrescriptionStep enc={enc} rx={rx} readOnly={readOnly} wantNew={params.get('new') === '1'} onOrder={() => setOrderOpen(true)} onApproved={(m) => go('pharmacy', m)} />}
-          {step === 'pharmacy' && <PharmacyStep enc={enc} rx={rx} order={order} />}
-          {step === 'complete' && <CompleteStep enc={enc} rx={rx} order={order} readOnly={readOnly} onDone={() => router.push('/doctor/appointments/today')} />}
-        </div>
-
-        <aside className="space-y-4 xl:sticky xl:top-4">
-          <section className={`${card} p-5`} data-testid="vitals-card">
-            <h3 className="text-sm font-semibold text-white mb-2 flex items-center gap-2"><Stethoscope size={15} className="text-blue-500" />Vital signs</h3>
-            {vit ? (<><dl className="grid grid-cols-2 gap-x-3 gap-y-1.5 text-sm">{[['BP', vit.bp && `${vit.bp} mmHg`], ['Pulse', vit.pulse && `${vit.pulse} bpm`], ['Temp', vit.temperature && `${vit.temperature} °F`], ['SpO2', vit.spo2 && `${vit.spo2}%`], ['Resp.', vit.respiratoryRate && `${vit.respiratoryRate}/min`], ['Weight', vit.weight && `${vit.weight} kg`]].map(([k, v]) => <div key={String(k)}><dt className="text-[11px] text-gray-500">{k}</dt><dd className="text-white">{v || '-'}</dd></div>)}</dl>
-              <p className="text-[11px] text-gray-400 mt-2">Recorded by {vit.recordedBy || 'nurse'} · {dateTimeOf(vit.recordedAt)}</p></>) : <p className="text-sm text-gray-500">No vitals recorded yet. Add them in the examination step.</p>}
-          </section>
-          <section className={`${card} p-5`}>
-            <h3 className="text-sm font-semibold text-white mb-2">Medical history</h3>
-            {patient?.notes && <p className="text-xs text-gray-500 mb-2"><b className="text-white">Notes:</b> {patient.notes}</p>}
-            <ul className="space-y-2 text-sm">{history.map((h) => <li key={h.id}><p className="text-white">{(h.diagnoses || []).map((d: Dx) => d.name).join(', ')}</p><p className="text-[11px] text-gray-400">{dateTimeOf(h.startedAt)} · {staffName(db, h.doctorId)}</p></li>)}
-              {past.map((r) => <li key={r.id}><p className="text-white flex items-center gap-1"><PillIcon size={12} />{(r.items || []).map((m: any) => m.medicine).join(', ')}</p><p className="text-[11px] text-gray-400">{r.rxNo || 'Prescription'} · {dateTimeOf(r.issuedAt)}</p></li>)}
-              {!history.length && !past.length && !patient?.notes && <li className="text-gray-500">No earlier consultation recorded.</li>}</ul>
-            <Link href={`/front-office/profile/${enc.patientId}`} className="text-xs text-blue-400 underline mt-3 inline-block">Open full patient record</Link>
-          </section>
-        </aside>
-      </div>
-      {orderOpen && <OrderTestModal open onClose={() => setOrderOpen(false)} ctx={{ patientId: enc.patientId, doctorId: enc.doctorId, doctors: doctorsOf(db).map((d) => ({ id: d.id, name: d.name })), appointmentId: enc.appointmentId }} onDone={(m) => setFlash(m)} />}
-    </div>
-  );
-}
 
 // ================================================================= step 1
-export function ExamStep({ enc, vit, readOnly, doctorName, onSaved }: { enc: Row; vit?: Row; readOnly: boolean; doctorName: string; onSaved: () => void }) {
-  const [f, setF] = useState({ chiefComplaint: enc.chiefComplaint || '', generalExam: enc.generalExam || '', systemicExam: enc.systemicExam || '', physicalFindings: enc.physicalFindings || '', observations: enc.observations || '', clinicalNotes: enc.clinicalNotes || '' });
-  const [v, setV] = useState({ bp: vit?.bp || '', pulse: vit?.pulse || '', temperature: vit?.temperature || '', spo2: vit?.spo2 || '', respiratoryRate: vit?.respiratoryRate || '', weight: vit?.weight || '', height: vit?.height || '' });
-  const [err, setErr] = useState('');
-  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLTextAreaElement | HTMLInputElement>) => setF((x) => ({ ...x, [k]: e.target.value }));
-  const setVit = (k: keyof typeof v) => (e: React.ChangeEvent<HTMLInputElement>) => setV((x) => ({ ...x, [k]: e.target.value }));
-  const save = (e: React.FormEvent) => {
-    e.preventDefault(); setErr('');
-    try { saveVitals(enc.id, Object.fromEntries(Object.entries(v).map(([k, x]) => [k, String(x ?? '')])) as any, doctorName || 'Doctor'); saveExamination(enc.id, f); onSaved(); } catch (x) { setErr(errText(x)); }
-  };
-  const ta = (k: keyof typeof f, label: string, rows = 3, required = false) => <Field label={label} required={required} half={false}><textarea rows={rows} value={f[k]} onChange={set(k)} disabled={readOnly} className={inputCls} data-testid={`exam-${k}`} /></Field>;
-  return (
-    <form onSubmit={save} noValidate className={`${card} p-6 space-y-5`} data-testid="exam-form">
-      <div><h2 className="text-lg font-semibold text-white">Patient examination</h2><p className="text-sm text-gray-500">Saved against encounter {enc.encounterNo}. Saving opens the Diagnosis step.</p></div>
-      <div className="grid grid-cols-2 gap-4">{ta('chiefComplaint', 'Chief complaint', 2, true)}</div>
-      <div>
-        <p className="text-sm font-medium text-gray-300 mb-2">Vital signs {vit ? '(from nurse, you can update)' : '(not recorded yet)'}</p>
-        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">{([['bp', 'BP (mmHg)', '120/80'], ['pulse', 'Pulse (bpm)', '72'], ['temperature', 'Temp (°F)', '98.6'], ['spo2', 'SpO2 (%)', '98'], ['respiratoryRate', 'Resp. rate', '16'], ['weight', 'Weight (kg)', ''], ['height', 'Height (cm)', '']] as const).map(([k, l, ph]) => (
-          <label key={k} className="block"><span className="block text-xs text-gray-500 mb-1">{l}</span><input value={v[k]} onChange={setVit(k)} disabled={readOnly} placeholder={ph} className={inputCls} data-testid={`vit-${k}`} /></label>))}</div>
-      </div>
-      <div className="grid grid-cols-2 gap-4">{ta('generalExam', 'General examination')}{ta('systemicExam', 'Systemic examination')}{ta('physicalFindings', 'Physical findings')}{ta('observations', 'Doctor observations')}</div>
-      <div className="grid grid-cols-2 gap-4">{ta('clinicalNotes', 'Clinical notes', 3)}</div>
-      {err && <p className="text-sm text-red-500 bg-red-500/10 border border-red-500/30 rounded-lg px-3 py-2" role="alert" data-testid="step-error">{err}</p>}
-      {!readOnly && <div className="flex justify-end"><button type="submit" className={btnPrimary} data-testid="exam-save">Save examination and continue</button></div>}
-    </form>
-  );
-}
 
-// ================================================================= step 2
-function DiagnosisStep({ enc, readOnly, onSaved }: { enc: Row; readOnly: boolean; onSaved: () => void }) {
-  const [list, setList] = useState<Dx[]>(enc.diagnoses?.length ? enc.diagnoses : [blankDx('Primary')]);
-  const [err, setErr] = useState('');
-  const upd = (i: number, k: keyof Dx, val: string) => setList((x) => x.map((d, j) => (j === i ? { ...d, [k]: val } : d)));
-  const save = (e: React.FormEvent) => { e.preventDefault(); setErr(''); try { saveDiagnosis(enc.id, list); onSaved(); } catch (x) { setErr(errText(x)); } };
-  return (
-    <form onSubmit={save} noValidate className={`${card} p-6 space-y-4`} data-testid="dx-form">
-      <div><h2 className="text-lg font-semibold text-white">Diagnosis</h2><p className="text-sm text-gray-500">One primary diagnosis, any number of secondary ones. They fill the prescription automatically.</p></div>
-      {list.map((d, i) => (
-        <div key={i} className="grid grid-cols-12 gap-2 p-3 rounded-xl bg-[#f4f6f7]" data-testid="dx-row">
-          <select value={d.type} onChange={(e) => upd(i, 'type', e.target.value)} disabled={readOnly} className={`${inputCls} col-span-6 md:col-span-2`} data-testid="dx-type">{DX_TYPES.map((t) => <option key={t}>{t}</option>)}</select>
-          <input value={d.name} onChange={(e) => upd(i, 'name', e.target.value)} disabled={readOnly} placeholder="Diagnosis" className={`${inputCls} col-span-12 md:col-span-4`} data-testid="dx-name" />
-          <input value={d.icd10} onChange={(e) => upd(i, 'icd10', e.target.value)} disabled={readOnly} placeholder="ICD-10 e.g. J06.9" className={`${inputCls} col-span-6 md:col-span-2`} data-testid="dx-icd" />
-          <select value={d.status} onChange={(e) => upd(i, 'status', e.target.value)} disabled={readOnly} className={`${inputCls} col-span-6 md:col-span-2`}>{DX_STATUS.map((t) => <option key={t}>{t}</option>)}</select>
-          {!readOnly && <button type="button" onClick={() => setList((x) => (x.length > 1 ? x.filter((_, j) => j !== i) : x))} className="col-span-12 md:col-span-2 text-gray-400 hover:text-red-500 flex items-center justify-center" aria-label="Remove diagnosis"><Trash2 size={15} /></button>}
-          <input value={d.notes} onChange={(e) => upd(i, 'notes', e.target.value)} disabled={readOnly} placeholder="Diagnosis notes" className={`${inputCls} col-span-12`} />
-        </div>))}
-      {!readOnly && <button type="button" onClick={() => setList((x) => [...x, blankDx('Secondary')])} className={btnGhost} data-testid="dx-add"><Plus size={15} /> Add diagnosis</button>}
-      {err && <p className="text-sm text-red-500 bg-red-500/10 border border-red-500/30 rounded-lg px-3 py-2" role="alert" data-testid="step-error">{err}</p>}
-      {!readOnly && <div className="flex justify-end"><button type="submit" className={btnPrimary} data-testid="dx-save">Save diagnosis and open prescription</button></div>}
-    </form>
-  );
-}
 
 // ================================================================= step 3
 export function PrescriptionStep({ enc, rx, readOnly, wantNew, showNew = true, onOrder, onApproved }: { enc: Row; rx?: Row; readOnly: boolean; wantNew?: boolean; showNew?: boolean; onOrder: () => void; onApproved: (m: string) => void }) {

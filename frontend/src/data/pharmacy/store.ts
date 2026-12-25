@@ -33,7 +33,6 @@ export class PhError extends Error {
   constructor(message: string) { super(message); this.name = 'PhError'; }
 }
 
-const STORAGE_KEY = 'medixpro.pharmacy.v1';
 const fresh = (): PhDb => ({ dispenses: [], bills: [], returns: [], cdChecks: [], awaiting: [], audit: [], links: {}, meta: {}, counters: {}, grnMoves: {} });
 const SERVER_DB: PhDb = fresh();
 
@@ -47,7 +46,7 @@ function persist() { markChanged('pharmacy'); }
 /** The data loaded from the server (pages are shown only after it is loaded); the starter data before that and on the server render. */
 function load(): PhDb { return state ?? SERVER_DB; }
 registerStore({
-  key: 'pharmacy', legacyKey: STORAGE_KEY, get: () => state, set: (next: PhDb) => { state = next; emit(); },
+  key: 'pharmacy', get: () => state, set: (next: PhDb) => { state = next; emit(); },
   initial: fresh, upgrade: (saved: any) => ({ ...fresh(), ...saved }) as PhDb,
 });
 

@@ -3,22 +3,20 @@
 import React, { useMemo, useState } from 'react';
 import Link from 'next/link';
 import { AlertTriangle, CheckCircle2, Download, Eye, FileText, FlaskConical, Plus, Printer, ScanLine, Search, X } from 'lucide-react';
-import Modal from '@/components/UI/Modal';
 import { useAuthStore } from '@/lib/store';
-import { useDb, DbError, getDb, type Row } from '@/data/db';
+import { useDb, getDb, type Row } from '@/data/db';
 import { ageOf, dateTimeOf, doctorsOf, fullName, patientOf, staffName } from '@/data/receptionActions';
 import { LAB_TESTS, RADIOLOGY_TESTS } from '@/data/clinical';
-import { LATERALITY, PREGNANCY, PRIORITIES, SPECIMEN, cancelOrder, collectSample, completeOrder, createRequest, groupRequests, markReviewed, startProcessing, type Category, type RequestGroup } from '@/data/diagnostics';
+import { LATERALITY, PREGNANCY, PRIORITIES, SPECIMEN, cancelOrder, createRequest, groupRequests, markReviewed, type Category, type RequestGroup } from '@/data/diagnostics';
 import { buildRequestPdf } from '@/data/requestPdf';
 import { downloadPdf, printPdf, viewPdf } from '@/data/prescriptionPdf';
 import { todayStr } from '@/data/slots';
 import { isActive } from '@/data/consultation';
 import { useMounted } from '@/features/admin/ui';
-import { Alert, Field, PatientSearchBox, Pill, SmallBtn, btnGhost, btnPrimary, errMsg, inputCls, openDataUrl } from '@/features/reception/parts';
+import { PatientSearchBox, Pill, errMsg, openDataUrl } from '@/features/reception/parts';
 import { ErBadge } from '@/features/common/ErBadge';
 import { myDoctorId } from '@/features/doctor/DoctorAppointments';
 
-const card = 'bg-dark-secondary border border-gray-800 rounded-2xl';
 const tone = (s: string) => (s === 'Completed' ? 'Completed' : s === 'Cancelled' ? 'Cancelled' : s === 'Ordered' ? 'Checked-in' : 'In consultation');
 const label = (s: string, cat: string) => (s === 'Ordered' ? (cat === 'Laboratory' ? 'Waiting for sample' : 'Waiting for scan') : s === 'Sample collected' ? 'Sample collected' : s === 'In process' ? (cat === 'Laboratory' ? 'In process' : 'Reporting') : s);
 const prioTone = (p: string) => (p === 'STAT' ? 'Cancelled' : p === 'Urgent' ? 'Checked-in' : 'Registered');
@@ -365,68 +363,4 @@ export function DoctorResults({ category }: { category: Category }) {
 }
 
 // ================================================================= department: work queue
-function ResultModal({ o, onClose, onDone, by }: { o: Row; onClose: () => void; onDone: (m: string) => void; by: string }) {
-  const [result, setResult] = useState(''); const [abnormal, setAbnormal] = useState(false); const [file, setFile] = useState<{ name: string; size: number; data: string } | null>(null); const [err, setErr] = useState('');
-  const pick = (f?: File) => { if (!f) return; if (!['application/pdf', 'image/jpeg', 'image/png'].includes(f.type)) return setErr('Only PDF, JPG or PNG reports are allowed'); if (f.size > 1024 * 1024) return setErr('The report is larger than 1 MB. Browser storage is limited.'); const r = new FileReader(); r.onload = () => { setErr(''); setFile({ name: f.name, size: f.size, data: String(r.result) }); }; r.readAsDataURL(f); };
-  const submit = (e: React.FormEvent) => { e.preventDefault(); setErr(''); try { completeOrder(o.id, { result, abnormal, fileName: file?.name, fileSize: file?.size, fileData: file?.data }, by); onDone(`${o.testName}: result saved and sent to the doctor`); onClose(); } catch (x) { setErr(errMsg(x)); } };
-  return (
-    <Modal isOpen onClose={onClose} title={`${o.category === 'Laboratory' ? 'Result' : 'Report'}: ${o.testName}`} size="lg">
-      <form onSubmit={submit} noValidate className="space-y-4" data-testid="dept-result-form">
-        <p className="text-sm text-gray-500">{o.requestNo} · {o.clinicalHistory}</p>
-        <Field label={o.category === 'Laboratory' ? 'Result values / interpretation' : 'Findings and impression'} half={false}><textarea rows={5} value={result} onChange={(e) => setResult(e.target.value)} className={inputCls} data-testid="dept-result" /></Field>
-        <label className="flex items-center gap-2 text-sm text-gray-300"><input type="checkbox" checked={abnormal} onChange={(e) => setAbnormal(e.target.checked)} data-testid="dept-abnormal" />Abnormal or critical: flag it for the doctor</label>
-        <Field label="Upload the report" help="PDF, JPG or PNG, up to 1 MB" half={false}><input type="file" accept=".pdf,.jpg,.jpeg,.png" onChange={(e) => pick(e.target.files?.[0])} className={inputCls} data-testid="dept-file" /></Field>
-        {file && <p className="text-xs text-gray-500">Attached: {file.name}</p>}
-        {err && <p className="text-sm text-red-500 bg-red-500/10 border border-red-500/30 rounded-lg px-3 py-2" role="alert" data-testid="dept-error">{err}</p>}
-        <div className="flex justify-end gap-3"><button type="button" onClick={onClose} className={btnGhost}>Cancel</button><button type="submit" className={btnPrimary} data-testid="dept-save">Save and send to doctor</button></div>
-      </form>
-    </Modal>
-  );
-}
 
-export function DepartmentQueue({ category }: { category: Category }) {
-  const db = useDb(); const mounted = useMounted(); const user = useAuthStore((s) => s.user);
-  const [tab, setTab] = useState<'waiting' | 'progress' | 'done'>('waiting'); const [q, setQ] = useState(''); const [flash, setFlash] = useState<{ k: 'ok' | 'err'; t: string } | null>(null); const [entering, setEntering] = useState<Row | null>(null);
-  const isLab = category === 'Laboratory'; const by = user?.name || (isLab ? 'Lab technician' : 'Radiographer');
-  if (!mounted) return <div className="py-16 text-center text-sm text-gray-400">Loading...</div>;
-  const rank = (p: string) => (p === 'STAT' ? 0 : p === 'Urgent' ? 1 : 2);
-  const all = db.diagnosticOrders.filter((o) => o.category === category);
-  const bucket = (o: Row) => (o.status === 'Ordered' ? 'waiting' : ['Sample collected', 'In process'].includes(o.status) ? 'progress' : 'done');
-  const list = all.filter((o) => bucket(o) === tab && (!q.trim() || `${o.requestNo} ${fullName(patientOf(db, o.patientId))} ${patientOf(db, o.patientId)?.uhid} ${o.testName}`.toLowerCase().includes(q.trim().toLowerCase())))
-    .sort((a, b) => (tab === 'done' ? String(b.completedAt || b.cancelledAt).localeCompare(String(a.completedAt || a.cancelledAt)) : rank(a.priority) - rank(b.priority) || String(a.orderedAt).localeCompare(String(b.orderedAt))));
-  const run = (fn: () => void, ok: string) => { try { fn(); setFlash({ k: 'ok', t: ok }); } catch (e) { setFlash({ k: 'err', t: errMsg(e) }); } };
-  const count = (b: string) => all.filter((o) => bucket(o) === b).length;
-
-  return (
-    <div className="space-y-5">
-      <div><h1 className="text-2xl font-semibold text-white flex items-center gap-2">{isLab ? <FlaskConical size={24} className="text-blue-500" /> : <ScanLine size={24} className="text-blue-500" />}{isLab ? 'Laboratory Requests' : 'Radiology Requests'}</h1>
-        <p className="text-sm text-gray-400 mt-1">{isLab ? 'Requests from doctors. Collect the sample, run the test, enter the result and upload the report.' : 'Imaging requests from doctors. Do the scan, enter the findings and upload the report.'} STAT and urgent requests come first.</p></div>
-      <div className="grid grid-cols-2 xl:grid-cols-4 gap-4" data-testid="dept-tiles">{[[isLab ? 'Waiting for sample' : 'Waiting for scan', count('waiting'), 'text-amber-500'], ['In progress', count('progress'), 'text-indigo-500'], ['Completed', count('done'), 'text-emerald-600'], ['STAT / urgent open', all.filter((o) => rank(o.priority) < 2 && ['Ordered', 'Sample collected', 'In process'].includes(o.status)).length, 'text-red-500']].map(([l, n, c]: any) => <div key={l} className={`${card} p-5`}><p className="text-sm text-gray-400">{l}</p><p className={`text-3xl font-semibold mt-3 ${c}`}>{n}</p></div>)}</div>
-      {flash && <Alert kind={flash.k}><span data-testid="dept-flash">{flash.t}</span></Alert>}
-      <div className="flex flex-wrap items-center gap-3">
-        <div className="inline-flex p-1 rounded-2xl bg-gray-500/10 gap-1" role="tablist">{([['waiting', isLab ? 'Waiting for sample' : 'Waiting for scan'], ['progress', 'In progress'], ['done', 'Completed']] as const).map(([k, l]) => <button key={k} role="tab" type="button" aria-selected={tab === k} onClick={() => setTab(k)} className={`px-4 py-2 text-sm font-medium rounded-xl whitespace-nowrap ${tab === k ? 'wn-tab-on bg-[#1f3a5f] text-white' : 'text-gray-400'}`} data-testid={`dtab-${k}`}>{l} ({count(k)})</button>)}</div>
-        <div className="relative"><Search size={15} className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400" /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search request, patient or test" className="pl-9 pr-3 py-2 w-72 text-sm" data-testid="dept-find" /></div>
-      </div>
-      <div className={`${card} overflow-hidden`}><div className="overflow-x-auto"><table className="w-full text-sm" data-testid="dept-table">
-        <thead><tr className="text-left">{['Request', 'Priority', 'Patient', isLab ? 'Test and specimen' : 'Study', 'Ordered by', 'Status', ''].map((h, i) => <th key={i} className="px-4 py-3">{h}</th>)}</tr></thead>
-        <tbody>{list.map((o) => { const p = patientOf(db, o.patientId); return (
-          <tr key={o.id} className="border-b border-gray-800 align-top" data-order={o.id}>
-            <td className="px-4 py-3 font-medium text-white whitespace-nowrap">{o.requestNo || '-'}<span className="block text-xs text-gray-400 font-normal">{dateTimeOf(o.orderedAt)}</span></td>
-            <td className="px-4 py-3"><Pill value={prioTone(o.priority)} label={o.priority || 'Routine'} /></td>
-            <td className="px-4 py-3 min-w-[160px] text-white">{fullName(p)}<span className="block text-xs text-gray-500">{p?.uhid} · {p ? `${ageOf(p.dob)} / ${p.gender}` : ''}</span><ErBadge db={db} patientId={o.patientId} /></td>
-            <td className="px-4 py-3 min-w-[180px]">{o.testName}{isLab ? <span className="block text-xs text-gray-500">{o.specimen}{o.fasting === 'Yes' ? ' · fasting needed' : ''}{o.sampleId ? ` · ${o.sampleId}` : ''}</span> : <span className="block text-xs text-gray-500">{o.bodyPart}{o.laterality && o.laterality !== 'Not applicable' ? ` (${o.laterality})` : ''} · contrast {o.contrast}{o.pregnant === 'Yes' ? ' · PREGNANT' : ''}</span>}<span className="block text-xs text-gray-400">{o.clinicalHistory}</span></td>
-            <td className="px-4 py-3">{staffName(db, o.doctorId)}</td>
-            <td className="px-4 py-3"><Pill value={tone(o.status)} label={label(o.status, o.category)} />{o.abnormal && <span className="block text-[11px] text-red-500">Abnormal</span>}</td>
-            <td className="px-4 py-3 text-right whitespace-nowrap">
-              {o.status === 'Ordered' && isLab && <SmallBtn tone="green" onClick={() => run(() => collectSample(o.id, by), `Sample collected for ${o.testName}`)} data-testid={`collect-${o.id}`}>Collect sample</SmallBtn>}
-              {o.status === 'Ordered' && !isLab && <SmallBtn tone="green" onClick={() => run(() => startProcessing(o.id, by), `${o.testName} scan started`)} data-testid={`start-${o.id}`}>Start scan</SmallBtn>}
-              {o.status === 'Sample collected' && <SmallBtn tone="green" onClick={() => run(() => startProcessing(o.id, by), `${o.testName} is being tested`)} data-testid={`process-${o.id}`}>Start testing</SmallBtn>}
-              {['Sample collected', 'In process'].includes(o.status) && <SmallBtn onClick={() => setEntering(o)} data-testid={`enter-${o.id}`}>{isLab ? 'Enter result' : 'Enter report'}</SmallBtn>}
-              {o.status === 'Completed' && <Report o={o} />}
-            </td>
-          </tr>); })}
-          {!list.length && <tr><td colSpan={7} className="px-4 py-12 text-center text-gray-500">Nothing here. Requests from doctors arrive by themselves.</td></tr>}</tbody></table></div></div>
-      {entering && <ResultModal key={entering.id} o={entering} by={by} onClose={() => setEntering(null)} onDone={(m) => setFlash({ k: 'ok', t: m })} />}
-    </div>
-  );
-}

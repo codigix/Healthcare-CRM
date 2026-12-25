@@ -32,9 +32,9 @@ export default function ClientLayout({ children }: { children: React.ReactNode }
  return () => clearTimeout(timer);
  }, [isNavigating, setIsNavigating]);
 
- // Do not wrap the login page or the base redirecting page in the DashboardLayout
+ // The login page and the base redirecting page have no layout, and no data: nobody is signed in yet
  if (pathname === '/login' || pathname === '/') {
- return <DataServerGate>{children}</DataServerGate>;
+ return <>{children}</>;
  }
 
  return (

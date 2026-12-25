@@ -18,7 +18,7 @@ import Link from "next/link";
 import { departmentAPI } from "@/lib/api";
 import DataTable, { Column } from "@/components/UI/DataTable";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api";
+import { API_URL } from "@/lib/api";
 
 interface Department {
    id: string;

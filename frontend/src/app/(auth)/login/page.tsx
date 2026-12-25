@@ -1,8 +1,6 @@
 "use client";
 
-import { localStaffLogin, resetStaffPassword } from "@/data/localAuth";
 import { useState, useEffect } from "react";
-import { useRouter } from "next/navigation";
 import { authAPI, API_URL } from "@/lib/api";
 import { useAuthStore } from "@/lib/store";
 import {
@@ -57,7 +55,6 @@ const quickOrder = (role: string) => {
 
 export default function LoginPage() {
     const [isRegister, setIsRegister] = useState(false);
-    const [forgot, setForgot] = useState(false); const [fpEmail, setFpEmail] = useState(""); const [fpPw, setFpPw] = useState(""); const [fpPw2, setFpPw2] = useState("");
 
     // Login State
     const [loginEmail, setLoginEmail] = useState("");
@@ -94,30 +91,13 @@ export default function LoginPage() {
         fetchDummyLogins();
     }, []);
 
-    const router = useRouter();
     const { setAuth } = useAuthStore();
 
+    // A full page load after signing in: nothing of an earlier user stays in memory.
     const executeLogin = async (emailToUse: string, passwordToUse: string) => {
         setLoading(true);
         setError("");
         setSuccess("");
-
-        // Doctors and nurses created in Hospital Administration sign in with the login set there (browser data, no server).
-        const local = localStaffLogin(emailToUse, passwordToUse);
-        if (local.ok) {
-            localStorage.setItem("token", local.token);
-            setAuth(local.user, local.token);
-            setSuccess("Logged in successfully! Redirecting...");
-            setTimeout(() => router.push("/dashboard"), 800);
-            setLoading(false);
-            return;
-        }
-        const reason = (local as { reason?: string }).reason;
-        if (reason !== 'no-account') {
-            setError(reason === 'wrong-password' ? "Invalid credentials. Please try again." : reason === 'disabled' ? "This login has been switched off. Ask the administrator." : "This staff member is marked Inactive. Ask the administrator.");
-            setLoading(false);
-            return;
-        }
 
         try {
             const response = await authAPI.login(emailToUse, passwordToUse);
@@ -127,7 +107,7 @@ export default function LoginPage() {
             setAuth(user, token);
             setSuccess("Logged in successfully! Redirecting...");
             setTimeout(() => {
-                router.push("/dashboard");
+                window.location.href = "/dashboard";
             }, 1000);
         } catch (err: any) {
             if (!err.response) {
@@ -143,13 +123,6 @@ export default function LoginPage() {
     const handleLogin = async (e: React.FormEvent) => {
         e.preventDefault();
         await executeLogin(loginEmail, loginPassword);
-    };
-
-    const handleForgot = (e: React.FormEvent) => {
-        e.preventDefault(); setError(""); setSuccess("");
-        if (fpPw !== fpPw2) { setError("The two passwords do not match."); return; }
-        try { resetStaffPassword(fpEmail, fpPw); setSuccess("Password changed. Sign in with the new password."); setLoginEmail(fpEmail); setLoginPassword(""); setForgot(false); setFpPw(""); setFpPw2(""); }
-        catch (x) { setError(x instanceof Error ? x.message : "Could not reset the password."); }
     };
 
     const handleRegister = async (e: React.FormEvent) => {
@@ -186,7 +159,7 @@ export default function LoginPage() {
             setAuth(user, token);
             setSuccess("Account registered successfully! Welcome aboard.");
             setTimeout(() => {
-                router.push("/dashboard");
+                window.location.href = "/dashboard";
             }, 1500);
         } catch (err: any) {
             if (!err.response) {
@@ -231,16 +204,7 @@ export default function LoginPage() {
                             {error && <div className="ecl-alert ecl-alert-err" role="alert"><AlertCircle size={18} className="shrink-0" /><span>{error}</span></div>}
                             {success && <div className="ecl-alert ecl-alert-ok" role="status"><CheckCircle2 size={18} className="shrink-0" /><span>{success}</span></div>}
 
-                            {!isRegister && forgot ? (
-                                <form onSubmit={handleForgot} className="space-y-4" data-testid="forgot-form">
-                                    <p className="text-sm text-gray-500">Enter the email of your login and choose a new password.</p>
-                                    <div><label className="ecl-label">Email Address</label><div className="relative"><Mail className="ecl-field-icon" size={15} /><input type="email" required value={fpEmail} onChange={(e) => setFpEmail(e.target.value)} placeholder="you@hospital.com" className="ecl-input" /></div></div>
-                                    <div><label className="ecl-label">New Password</label><div className="relative"><Lock className="ecl-field-icon" size={15} /><input type={showPassword ? "text" : "password"} required value={fpPw} onChange={(e) => setFpPw(e.target.value)} placeholder="New password" className="ecl-input" autoComplete="new-password" /></div></div>
-                                    <div><label className="ecl-label">Confirm Password</label><div className="relative"><Lock className="ecl-field-icon" size={15} /><input type={showPassword ? "text" : "password"} required value={fpPw2} onChange={(e) => setFpPw2(e.target.value)} placeholder="Repeat the new password" className="ecl-input" autoComplete="new-password" /></div></div>
-                                    <button type="submit" className="ecl-primary-btn">Reset Password</button>
-                                    <p className="text-center"><button type="button" onClick={() => { setForgot(false); setError(""); }} className="text-sm text-blue-700 hover:underline">Back to sign in</button></p>
-                                </form>
-                            ) : !isRegister ? (
+                            {!isRegister ? (
                                 <form onSubmit={handleLogin} className="space-y-4">
                                     <p className="text-sm text-gray-500">Sign in with your hospital email and password.</p>
                                     <div>
@@ -253,7 +217,7 @@ export default function LoginPage() {
                                         <div className="relative"><Lock className="ecl-field-icon" size={15} />
                                             <input type={showPassword ? "text" : "password"} required value={loginPassword} onChange={(e) => setLoginPassword(e.target.value)} placeholder="Password" className="ecl-input pr-10" autoComplete="current-password" />
                                             <button type="button" onClick={() => setShowPassword(!showPassword)} suppressHydrationWarning className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-500 hover:text-gray-700" aria-label={showPassword ? "Hide password" : "Show password"}>{showPassword ? <EyeOff size={16} /> : <Eye size={16} />}</button></div>
-                                        <div className="text-right mt-1"><button type="button" onClick={() => { setForgot(true); setError(""); setSuccess(""); setFpEmail(loginEmail); }} className="text-sm text-blue-700 hover:underline" data-testid="forgot-link">Forgot password?</button></div>
+                                        <div className="text-right mt-1"><button type="button" onClick={() => { setSuccess(""); setError("Ask the administrator to set a new password for you (Hospital Administration, Staff)."); }} className="text-sm text-blue-700 hover:underline" data-testid="forgot-link">Forgot password?</button></div>
                                     </div>
                                     <button type="submit" disabled={loading} className="ecl-primary-btn">
                                         {loading ? <span className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin"></span> : <><LogIn size={18} /> Access Dashboard</>}
@@ -291,7 +255,7 @@ export default function LoginPage() {
                         <aside className="ecl-card ecl-rise" style={{ animationDelay: "120ms" }} data-testid="demo-panel">
                             <div className="ecl-card-band"><h2>Quick Department Logins</h2><span className="ecl-badge">Demo</span></div>
                             <div className="ecl-card-body">
-                                <p className="text-sm text-gray-500 mb-4">Pick a department to sign in as its demo user. Every demo account uses the password <b className="text-gray-700">password123</b>.</p>
+                                <p className="text-sm text-gray-500 mb-4">Pick a department to fill in its email, then type the password.</p>
                                 {sortedDemo.length > 0 ? (
                                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3" data-testid="demo-grid">
                                         {sortedDemo.map((user, i) => {
@@ -299,7 +263,7 @@ export default function LoginPage() {
                                             const Icon = dept.icon; const ac = ACCENT[dept.role] || "#0d59a0";
                                             return (
                                                 <button key={user.id} type="button" disabled={loading} data-demo={dept.label}
-                                                    onClick={() => { setLoginEmail(user.email); setLoginPassword("password123"); executeLogin(user.email, "password123"); }}
+                                                    onClick={() => { setLoginEmail(user.email); setLoginPassword(""); }}
                                                     className="ecl-demo-card" style={{ ["--ac" as any]: ac, ["--i" as any]: i }}>
                                                     <span className="ecl-demo-icon"><Icon size={20} /></span>
                                                     <span className="min-w-0 text-left flex-1">

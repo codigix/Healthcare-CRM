@@ -20,7 +20,6 @@ export type HrDb = Record<HrCollection, Rec[]> & { counters: Record<string, numb
 
 export class HrError extends Error { constructor(message: string) { super(message); this.name = 'HrError'; } }
 
-const STORAGE_KEY = 'medixpro.hr.v1';
 /** Recruitment and onboarding are no longer part of the workflow: an employee is Active as soon as registered. */
 const retire = (db: any) => { db.weekRosters ||= []; for (const e of db.employees || []) if (e.status === 'Onboarding') e.status = 'Active'; return db as HrDb; };
 const fresh = (): HrDb => retire(JSON.parse(JSON.stringify(seed)));
@@ -79,7 +78,7 @@ function upgrade(saved: any): HrDb {
 }
 /** The data loaded from the server (pages are shown only after it is loaded); the starter data before that and on the server render. */
 function load(): HrDb { return state ?? SERVER_DB; }
-registerStore({ key: 'hr', legacyKey: STORAGE_KEY, get: () => state, set: (next: HrDb) => { state = next; emit(); }, initial: fresh, upgrade });
+registerStore({ key: 'hr', get: () => state, set: (next: HrDb) => { state = next; emit(); }, initial: fresh, upgrade });
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
 export const getHr = (): HrDb => load();
 export const useHr = (): HrDb => useSyncExternalStore(subscribe, load, () => SERVER_DB);

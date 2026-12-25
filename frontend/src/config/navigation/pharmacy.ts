@@ -37,8 +37,3 @@ export const pharmacyMenu: NavItem[] = [
   { icon: ShoppingCart, label: "Purchase", href: "/pharmacy/purchase", subItems: pharmacySubmodules.purchase },
 ];
 
-/** One flat list of every Pharmacy page, for menus that show the module as a single entry. */
-export const pharmacyAllPages = [
-  { label: "Pharmacy Dashboard", href: "/dashboard/pharmacy" },
-  ...pharmacySubmodules.medicines, ...pharmacySubmodules.prescriptions, ...pharmacySubmodules.stock, ...pharmacySubmodules.purchase,
-];

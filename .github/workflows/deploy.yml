@@ -28,11 +28,9 @@ jobs:
             git checkout -- frontend/tsconfig.json
             git pull --ff-only origin main
 
-            # Backend: the TypeScript build needs devDependencies, so install them
-            # all, then generate the Prisma client and build.
+            # Backend: the TypeScript build needs devDependencies, so install them all.
             cd backend
             npm ci
-            npx prisma generate
             npm run build
             cd ..
 

@@ -187,8 +187,3 @@ ${o.notes ? `<div class="notes">${esc(o.notes)}</div>` : ''}<div class="signs">$
 
 /** Small helpers shared by the pages. */
 export const inr = (n: any) => `₹${Number(n || 0).toLocaleString('en-IN', { maximumFractionDigits: 2 })}`;
-export const Sel = ({ value, onChange, rows, label = 'name', placeholder = 'Select', testid, disabled }: { value: string; onChange: (v: string) => void; rows: Rec[]; label?: string | ((r: Rec) => string); placeholder?: string; testid?: string; disabled?: boolean }) => (
-  <select value={value} onChange={(e) => onChange(e.target.value)} data-testid={testid} disabled={disabled}><option value="">{placeholder}</option>{rows.map((r) => <option key={r.id} value={r.id}>{typeof label === 'function' ? label(r) : r[label]}</option>)}</select>
-);
-export const Mini = ({ children }: { children: React.ReactNode }) => <div className="evs-sub" style={{ marginTop: 2 }}>{children}</div>;
-export const NoAccess = () => null;

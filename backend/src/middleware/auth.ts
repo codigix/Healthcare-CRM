@@ -1,43 +1,34 @@
-import { Request, Response, NextFunction } from 'express';
+import type { NextFunction, Request, Response } from 'express';
 import jwt from 'jsonwebtoken';
+import { config } from '../config/env';
+import { forbidden, HttpError, type AuthUser } from '../utils/http';
 
-// Never sign or verify tokens with a guessable secret in production.
-if (!process.env.JWT_SECRET && process.env.NODE_ENV === 'production') {
-  throw new Error('JWT_SECRET must be set when NODE_ENV=production');
-}
-export const JWT_SECRET = process.env.JWT_SECRET || 'secret';
+const ADMIN_NAMES = ['superadmin', 'super admin', 'admin', 'administration', 'administrator'];
 
-export interface AuthRequest extends Request {
-  user?: {
-    id: string;
-    email: string;
-    role: string;
-    doctorId?: string;
-    department?: string;
-  };
-}
+/** True when a role or department name gives administrator rights. */
+export const isAdminName = (name: unknown) => typeof name === 'string' && ADMIN_NAMES.includes(name.trim().toLowerCase());
+export const isAdmin = (user?: Partial<AuthUser>) => isAdminName(user?.role) || isAdminName(user?.department);
+export const isDoctor = (user?: AuthUser) => user?.role === 'doctor' || Boolean(user?.doctorId);
 
-export const authMiddleware = (req: AuthRequest, res: Response, next: NextFunction) => {
-  const token = req.headers.authorization?.split(' ')[1];
-
-  if (!token) {
-    return res.status(401).json({ error: 'No token provided' });
-  }
-
+export function verifyToken(header?: string): AuthUser | undefined {
+  const token = header?.split(' ')[1];
+  if (!token) return undefined;
   try {
-    const decoded = jwt.verify(token, JWT_SECRET) as any;
-    req.user = decoded;
-    next();
-  } catch (error) {
-    return res.status(401).json({ error: 'Invalid token' });
+    return jwt.verify(token, config.jwtSecret) as AuthUser;
+  } catch {
+    return undefined;
   }
-};
+}
 
-export const roleCheck = (roles: string[]) => {
-  return (req: AuthRequest, res: Response, next: NextFunction) => {
-    if (!req.user || !roles.includes(req.user.role)) {
-      return res.status(403).json({ error: 'Access denied' });
-    }
-    next();
-  };
-};
+/** Every route behind this needs a valid login token. */
+export function authenticate(req: Request, _res: Response, next: NextFunction) {
+  req.user = verifyToken(req.headers.authorization);
+  if (req.user) return next();
+  next(new HttpError(401, req.headers.authorization?.split(' ')[1] ? 'Invalid token' : 'No token provided'));
+}
+
+export const requireAdmin = (message: string) => (req: Request, _res: Response, next: NextFunction) =>
+  next(isAdmin(req.user) ? undefined : forbidden(message));
+
+export const denyDoctors = (message: string) => (req: Request, _res: Response, next: NextFunction) =>
+  next(isDoctor(req.user) ? forbidden(message) : undefined);

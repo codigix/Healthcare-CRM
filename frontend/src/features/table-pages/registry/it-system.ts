@@ -2,53 +2,6 @@ import type { TablePageRegistry } from '../types';
 
 // Generated from the original page files. One entry per URL.
 const pages: TablePageRegistry = {
-  "/helpdesk/enquiry": {
-    ui: 0,
-    title: "Helpdesk Enquiries", description: "Manage and respond to patient and public enquiries.",
-    stats: [{ label: "Open Enquiries", color: "text-amber-400", value: "34" }, { label: "Resolved Today", color: "text-emerald-400", value: "112" }, { label: "Avg Response", color: "text-blue-400", value: "12 mins" }],
-    columns: [["Enquiry ID", "enquiryid"], ["Caller/Sender", "callersender"], ["Category", "category"], ["Received Via", "receivedvia"], ["Assigned To", "assignedto"]],
-    badge: ["Status", "status", {"Open":"gray","Resolved":"emerald","In Progress":"amber"}],
-    actions: "Actions",
-    rows: () => Array.from({ length: 5 }).map((_, i) => {
-        const callers = ['Alice Wonderland', 'Bob Builder', 'Charlie Brown', 'Daisy Duck', 'Eve Adams'];
-        const cats = ['Appointment', 'Billing', 'General Info', 'Insurance', 'Feedback'];
-        const vias = ['Phone Call', 'Email', 'Web Portal', 'WhatsApp', 'In-Person'];
-        const statuses = ['Open', 'Resolved', 'In Progress', 'Open', 'Resolved'];
-        return { enquiryid: 'ENQ-' + (1001 + i), callersender: callers[i], category: cats[i], receivedvia: vias[i], assignedto: 'Agent ' + (i + 1), status: statuses[i] };
-      }),
-  },
-  "/helpdesk/packages": {
-    ui: 0,
-    title: "Health Packages", description: "Manage health checkup packages and promotional offers.",
-    stats: [{ label: "Active Packages", color: "text-blue-400", value: "12" }, { label: "Bookings Today", color: "text-emerald-400", value: "45" }, { label: "Revenue Generated", color: "text-emerald-400", value: "$12,450" }],
-    columns: [["Package ID", "packageid"], ["Package Name", "packagename"], ["Target Demo", "targetdemo"], ["Tests Included", "testsincluded"], ["Price", "price"]],
-    badge: ["Status", "status", {"Active":"emerald","Promotional":"amber","Inactive":"red"}],
-    actions: "Actions",
-    rows: () => Array.from({ length: 5 }).map((_, i) => {
-        const pkgs = ['Master Health Check', 'Cardiac Screening', 'Women Wellness', 'Diabetic Care', 'Senior Citizen Basic'];
-        const demos = ['Adults 30+', 'Adults 40+', 'Women 18+', 'Diabetics', 'Adults 60+'];
-        const tests = ['45 Tests', '12 Tests', '24 Tests', '15 Tests', '20 Tests'];
-        const prices = ['$299', '$499', '$349', '$199', '$149'];
-        const statuses = ['Active', 'Active', 'Active', 'Promotional', 'Inactive'];
-        return { packageid: 'PKG-' + (3001 + i), packagename: pkgs[i], targetdemo: demos[i], testsincluded: tests[i], price: prices[i], status: statuses[i] };
-      }),
-  },
-  "/helpdesk/services": {
-    ui: 0,
-    title: "Hospital Services Info", description: "Directory of available services for helpdesk reference.",
-    stats: [{ label: "Total Services", color: "text-blue-400", value: "45" }, { label: "24/7 Services", color: "text-emerald-400", value: "8" }, { label: "Temporarily Closed", color: "text-red-400", value: "1" }],
-    columns: [["Service ID", "serviceid"], ["Service Name", "servicename"], ["Department", "department"], ["Operating Hours", "operatinghours"], ["Contact Ext", "contactext"]],
-    badge: ["Status", "status", {"Active":"emerald","Maintenance":"red"}],
-    actions: "Actions",
-    rows: () => Array.from({ length: 5 }).map((_, i) => {
-        const services = ['24/7 Emergency', 'Outpatient Consult', 'Radiology (MRI/CT)', 'In-house Pharmacy', 'Physiotherapy'];
-        const depts = ['Emergency', 'OPD', 'Diagnostics', 'Pharmacy', 'Rehabilitation'];
-        const hours = ['24/7', '09:00 - 17:00', '24/7', '24/7', '10:00 - 18:00'];
-        const exts = ['100', '201', '305', '401', '502'];
-        const statuses = ['Active', 'Active', 'Active', 'Active', 'Maintenance'];
-        return { serviceid: 'SRV-' + (2001 + i), servicename: services[i], department: depts[i], operatinghours: hours[i], contactext: exts[i], status: statuses[i] };
-      }),
-  },
   "/it/access/activity": {
     ui: 5,
     title: "User Activity Monitor", description: "Granular tracking of what a specific user is doing within their department access.",
@@ -1330,53 +1283,6 @@ const pages: TablePageRegistry = {
     actions: "Actions",
     rows: () => Array.from({ length: 5 }).map((_, i) => {
         return { userrole: 'Nurse', idletimeout: '15 Mins', maxconcurrent: '1 Device', tokenexpiry: '12 Hours', lastaudited: 'Last Week', status: 'Active' };
-      }),
-  },
-  "/support/complaints": {
-    ui: 0,
-    title: "Patient Complaints", description: "Track and resolve patient grievances and complaints.",
-    stats: [{ label: "Open Complaints", color: "text-red-400", value: "12" }, { label: "Resolved Today", color: "text-emerald-400", value: "8" }, { label: "Avg Resolution", color: "text-blue-400", value: "2.4 Days" }],
-    columns: [["Ticket ID", "ticketid"], ["Complainant", "complainant"], ["Category", "category"], ["Severity", "severity"], ["Assigned Dept", "assigneddept"]],
-    badge: ["Status", "status", {"Open":"gray","Escalated":"amber","In Progress":"amber","Resolved":"emerald"}],
-    actions: "Actions",
-    rows: () => Array.from({ length: 5 }).map((_, i) => {
-        const names = ['Angry Patient 1', 'Upset Relative', 'Disappointed User', 'Annoyed Patient', 'Frustrated Caller'];
-        const cats = ['Billing Issue', 'Staff Behavior', 'Long Wait Time', 'Facility Cleanliness', 'Food Quality'];
-        const sevs = ['High', 'Critical', 'Medium', 'Medium', 'Low'];
-        const depts = ['Finance', 'HR', 'Operations', 'Housekeeping', 'Dietary'];
-        const statuses = ['Open', 'Escalated', 'In Progress', 'Resolved', 'Resolved'];
-        return { ticketid: 'CMP-' + (1001 + i), complainant: names[i], category: cats[i], severity: sevs[i], assigneddept: depts[i], status: statuses[i] };
-      }),
-  },
-  "/support/lost-found": {
-    ui: 0,
-    title: "Lost & Found", description: "Register and track items lost or found on hospital premises.",
-    stats: [{ label: "Items Found", color: "text-emerald-400", value: "45" }, { label: "Items Lost", color: "text-amber-400", value: "12" }, { label: "Claimed", color: "text-blue-400", value: "38" }],
-    columns: [["Item ID", "itemid"], ["Item Description", "itemdescription"], ["Report Type", "reporttype"], ["Location", "location"], ["Reported By", "reportedby"]],
-    badge: ["Status", "status", {"Unclaimed":"gray","Searching":"amber","Claimed":"emerald"}],
-    actions: "Actions",
-    rows: () => Array.from({ length: 5 }).map((_, i) => {
-        const items = ['Gold Ring', 'Wallet (Brown)', 'Reading Glasses', 'Mobile Phone', 'Keys'];
-        const types = ['Found', 'Lost', 'Found', 'Found', 'Lost'];
-        const locs = ['Washroom 2nd Flr', 'Cafeteria', 'Waiting Area A', 'ICU Lobby', 'Parking Lot'];
-        const reporters = ['Housekeeping', 'Visitor', 'Security', 'Nurse', 'Patient'];
-        const statuses = ['Unclaimed', 'Searching', 'Claimed', 'Unclaimed', 'Searching'];
-        return { itemid: 'LNF-' + (3001 + i), itemdescription: items[i], reporttype: types[i], location: locs[i], reportedby: reporters[i], status: statuses[i] };
-      }),
-  },
-  "/support/suggestions": {
-    ui: 0,
-    title: "Feedback & Suggestions", description: "Review patient feedback and improvement suggestions.",
-    stats: [{ label: "Avg Rating", color: "text-emerald-400", value: "4.6/5.0" }, { label: "New Submissions", color: "text-blue-400", value: "24" }, { label: "Actioned", color: "text-emerald-400", value: "150" }],
-    columns: [["Feedback ID", "feedbackid"], ["Submitted By", "submittedby"], ["Topic", "topic"], ["Rating", "rating"], ["Submission Date", "submissiondate"]],
-    badge: ["Status", "status", {"Reviewed":"gray","Action Planned":"amber","Pending Review":"amber"}],
-    actions: "Actions",
-    rows: () => Array.from({ length: 5 }).map((_, i) => {
-        const names = ['Happy Patient', 'Anonymous', 'Anonymous', 'Satisfied User', 'Constructive Critic'];
-        const topics = ['Great Nursing Staff', 'More Parking Needed', 'Cafeteria Menu', 'Smooth Discharge', 'App UI Improvement'];
-        const ratings = ['5/5', '3/5', '4/5', '5/5', '4/5'];
-        const statuses = ['Reviewed', 'Action Planned', 'Reviewed', 'Reviewed', 'Pending Review'];
-        return { feedbackid: 'FBK-' + (2001 + i), submittedby: names[i], topic: topics[i], rating: ratings[i], submissiondate: 'Today', status: statuses[i] };
       }),
   },
 };

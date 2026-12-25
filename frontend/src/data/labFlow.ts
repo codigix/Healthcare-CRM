@@ -2,10 +2,9 @@
 // request received -> acknowledge -> sample collection (lab) -> dispatch to lab -> processing -> result entry -> doctor verification
 // -> final report (signed PDF) -> print / dispatch. The doctor sees the result when the final report is made.
 // It sits on top of the existing diagnosticOrders (data/diagnostics.ts) and only adds fields; the existing functions are reused as they are.
-import { update, getDb, transaction, DbError, type Db, type Row } from './db';
+import { update, getDb, transaction, DbError, type Row } from './db';
 import { markHomeCollected, recordCollection, recordDispatch, recordProcessing, reserveSamples } from './labSamples';
 import { collectSample, completeOrder, createRequest, startProcessing, type RequestInput } from './diagnostics';
-import { ageOf, fullName, staffName } from './receptionActions';
 
 export type Stage = 'New Order' | 'Acknowledged' | 'Sample Collected' | 'At Lab' | 'In Process' | 'Result Entered' | 'Verified' | 'Final Report' | 'Dispatched' | 'Cancelled';
 
@@ -21,7 +20,6 @@ export function stageOf(o: Row): Stage {
 // ---------------------------------------------------------------- what to enter for each test
 export interface Param { name: string; unit: string; range: string; method?: string }
 const P = (name: string, unit: string, range: string, method = ''): Param => ({ name, unit, range, method });
-export const METHODS = ['Automated analyzer', 'Photometry', 'Manual', 'Microscopy', 'ELISA', 'Rapid test', 'Electrode'];
 export const TEST_PARAMS: Record<string, Param[]> = {
   'Complete blood count (CBC)': [P('Haemoglobin', 'g/dL', '13.0-17.0'), P('Total WBC count', 'x10^3/uL', '4.0-11.0'), P('RBC count', 'x10^6/uL', '4.5-5.9'), P('Platelet count', 'x10^3/uL', '150-410'), P('Haematocrit', '%', '40-52'), P('MCV', 'fL', '80-100')],
   ESR: [P('ESR (1st hour)', 'mm/hr', '0-15')],
@@ -54,7 +52,6 @@ export const TEST_PARAMS: Record<string, Param[]> = {
 /** The standard sections of a radiology report, in the order they are printed. */
 export const RAD_SECTIONS = ['Clinical Indication', 'Technique', 'Comparison', 'Findings', 'Impression', 'Recommendation'];
 const RAD_ROWS: Param[] = RAD_SECTIONS.map((s) => P(s, '', ''));
-export const MODALITIES = ['X-Ray', 'Ultrasound', 'CT Scan', 'MRI', 'Mammography', 'DEXA', 'Fluoroscopy', '2D Echo', 'Doppler'];
 /** The imaging modality of a radiology test, read from its name. */
 export function modalityOf(testName: string): string {
   const t = String(testName || '').toLowerCase();
@@ -108,12 +105,6 @@ export function rowsFor(o: Row): ResultRow[] {
   }
   const list = TEST_PARAMS[o.testName] || [P(o.testName, '', '')];
   return list.map((p) => ({ name: p.name, method: p.method || '', result: '', range: p.range, unit: p.unit, abnormal: false }));
-}
-/** A number outside a "low-high" range is abnormal. Text results are never flagged here. */
-export function isAbnormal(value: string, range: string): boolean {
-  const m = String(range || '').match(/^\s*(-?\d+(?:\.\d+)?)\s*-\s*(-?\d+(?:\.\d+)?)\s*$/); const n = Number(String(value).replace(',', '.'));
-  if (!m || String(value).trim() === '' || Number.isNaN(n)) return false;
-  return n < Number(m[1]) || n > Number(m[2]);
 }
 
 // ---------------------------------------------------------------- stage actions
@@ -199,38 +190,9 @@ export function applyStep(kind: StepKind, ids: string[], x: StepInfo): void {
   if (kind === 'start' && !rad) recordProcessing(ids, by, at, x.instrument || '');
   });
 }
-export function saveResultEntry(id: string, x: { rows: ResultRow[]; doctor: string; technician: string; abnormal?: boolean; critical?: boolean }, by: string): Row {
-  const o = orderOf(id); const rad = o.category === 'Radiology';
-  if (o.finalizedAt || o.status === 'Completed') throw new DbError('The final report is already made');
-  if (o.status !== 'In process') throw new DbError(rad ? 'Record the scan before entering the report' : 'Start the processing before entering the result');
-  if (rad) {
-    const v = (n: string) => String(x.rows.find((r) => r.name === n)?.result || '').trim();
-    if (!v('Findings')) throw new DbError('Enter the findings');
-    if (!v('Impression')) throw new DbError('Enter the impression');
-    const rows = x.rows.map((r) => ({ ...r, result: String(r.result).trim(), abnormal: r.name === 'Impression' ? !!x.abnormal : false }));
-    return update('diagnosticOrders', id, { resultRows: rows, resultEnteredAt: nowIso(), resultEnteredBy: by, labDoctor: x.doctor, technician: x.technician || by, radAbnormal: !!x.abnormal, criticalFinding: !!x.critical, verifiedAt: '', verifiedBy: '' });
-  }
-  if (!x.rows.some((r) => String(r.result).trim())) throw new DbError('Enter at least one result');
-  const rows = x.rows.map((r) => ({ ...r, result: String(r.result).trim(), abnormal: isAbnormal(r.result, r.range) }));
-  return update('diagnosticOrders', id, { resultRows: rows, resultEnteredAt: nowIso(), resultEnteredBy: by, labDoctor: x.doctor, technician: x.technician || by, verifiedAt: '', verifiedBy: '' });
-}
-export function verifyResult(id: string, doctor: string): Row {
-  const o = orderOf(id);
-  if (o.status !== 'In process' || !o.resultEnteredAt) throw new DbError('Enter the result first');
-  if (!String(doctor).trim()) throw new DbError('Choose the verifying doctor');
-  return update('diagnosticOrders', id, { verifiedAt: nowIso(), verifiedBy: doctor.trim() });
-}
 const summary = (rows: ResultRow[]) => rows.some((r) => r.name === 'Impression' && String(r.result).trim()) && rows.some((r) => r.name === 'Findings')
   ? `Impression: ${rows.find((r) => r.name === 'Impression')!.result}${rows.some((r) => r.abnormal) ? ' (abnormal)' : ''}`
   : rows.filter((r) => String(r.result).trim()).map((r) => `${r.name}: ${r.result}${r.unit ? ` ${r.unit}` : ''}${r.abnormal ? ' (abnormal)' : ''}`).join('; ');
-/** Final report: the signed PDF is made and kept with the lab. The doctor does not see it yet; that happens at "Dispatch Report". */
-export async function finalizeReport(id: string, by: string): Promise<Row> {
-  const o = orderOf(id);
-  if (!o.verifiedAt) throw new DbError('The result must be verified by the doctor first');
-  if (o.finalizedAt || o.status === 'Completed') throw new DbError('The final report is already made');
-  const pdf = await buildReportPdf(getDb(), { ...o });
-  return update('diagnosticOrders', id, { finalizedAt: nowIso(), finalizedBy: by, finalFileName: pdf.fileName, finalFileSize: pdf.size, finalFileData: pdf.dataUrl });
-}
 /** Dispatch Report: the test becomes Completed, so the result and the PDF appear in the doctor's Test Results. */
 export function dispatchReport(id: string, by: string): Row {
   const o = orderOf(id);
@@ -241,7 +203,6 @@ export function dispatchReport(id: string, by: string): Row {
   } else if (o.status !== 'Completed') throw new DbError('Make the final report first');
   return update('diagnosticOrders', id, { reportDispatchedAt: nowIso(), reportDispatchedBy: by });
 }
-export function markPrinted(id: string, by: string): Row { return update('diagnosticOrders', id, { reportPrintedAt: nowIso(), reportPrintedBy: by }); }
 
 // ---------------------------------------------------------------- simplified workflow (schedule → upload → dispatch)
 
@@ -289,8 +250,6 @@ export function dispatchSimpleReport(id: string, by: string): Row {
   return dispatchReport(id, by);
 }
 
-/** True when a request went through the simplified upload path. */
-export const isSimpleReport = (o: Row) => !!o.reportSimple || (!o.resultRows && !!o.finalFileData);
 
 /** Simplified stage label for the diagnostics desk. */
 export function simpleStageOf(o: Row): 'Pending' | 'Scheduled' | 'Report Ready' | 'Sent to Doctor' | 'Cancelled' {
@@ -302,66 +261,3 @@ export function simpleStageOf(o: Row): 'Pending' | 'Scheduled' | 'Report Ready' 
 }
 
 // ---------------------------------------------------------------- report PDF
-export async function buildReportPdf(db: Db, o: Row): Promise<{ dataUrl: string; fileName: string; size: number }> {
-  const { jsPDF } = await import('jspdf');
-  const doc = new jsPDF({ unit: 'mm', format: 'a4' }); const h: any = db.hospitalProfile?.[0] || {};
-  const p = db.patients.find((x) => x.id === o.patientId); const rows = rowsFor(o); const rad = o.category === 'Radiology';
-  doc.setFont('helvetica', 'bold'); doc.setFontSize(15); doc.text(String(h.name || h.hospitalName || 'MedixPro Hospital'), 105, 14, { align: 'center' });
-  doc.setFontSize(9); doc.setFont('helvetica', 'normal'); doc.text(String(h.address || h.city || ''), 105, 19, { align: 'center' });
-  doc.setDrawColor(30, 155, 234); doc.setLineWidth(0.6); doc.line(10, 22, 200, 22);
-  doc.setFont('helvetica', 'bold'); doc.setFontSize(12); doc.text(rad ? 'RADIOLOGY REPORT' : 'LABORATORY REPORT', 105, 30, { align: 'center' });
-  doc.setFontSize(9); doc.setFont('helvetica', 'normal');
-  const L = [['Patient', p ? fullName(p) : ''], ['Reg. No.', String(p?.uhid || '')], ['Age/Gender', p ? `${ageOf(p.dob)} / ${String(p.gender || '')[0] || ''}` : ''], ['Referred by', staffName(db, o.doctorId)]];
-  const dt = (s: unknown) => String(s || '').slice(0, 16).replace('T', ' ');
-  const R = rad
-    ? [['Request No.', String(o.requestNo || '')], ['Modality', String(o.modality || modalityOf(o.testName) || '-')], ['Scan date', dt(o.processingAt) || '-'], ['Reported', dt(new Date().toISOString())]]
-    : [['Lab No.', String(o.requestNo || '')], ['Sample ID', String(o.sampleId || '-')], ['Ordered', dt(o.orderedAt)], ['Reported', dt(new Date().toISOString())]];
-  L.forEach(([k, v], i) => { doc.setFont('helvetica', 'bold'); doc.text(`${k}:`, 12, 38 + i * 5.5); doc.setFont('helvetica', 'normal'); doc.text(String(v), 38, 38 + i * 5.5); });
-  R.forEach(([k, v], i) => { doc.setFont('helvetica', 'bold'); doc.text(`${k}:`, 120, 38 + i * 5.5); doc.setFont('helvetica', 'normal'); doc.text(String(v), 142, 38 + i * 5.5); });
-  let y = 66; doc.setFont('helvetica', 'bold'); doc.setFontSize(11); doc.text(String(o.testName).toUpperCase(), 12, y); y += 5;
-  if (rad) {
-    // Exam details line, then each report section as a heading with its text.
-    doc.setFontSize(8.5); doc.setFont('helvetica', 'normal');
-    const ex = [o.bodyPart && `Region: ${o.bodyPart}`, o.laterality && o.laterality !== 'Not applicable' && `Side: ${o.laterality}`, `Contrast: ${o.contrastGiven || 'None'}${o.contrastAgent ? ` (${o.contrastAgent})` : ''}`, o.instrument && `Machine: ${o.instrument}`, o.radiationDose && `Dose: ${o.radiationDose}`].filter(Boolean).join('   ');
-    doc.text(ex, 12, y); y += 4; doc.setDrawColor(201, 221, 241); doc.setLineWidth(0.4); doc.line(10, y, 200, y); y += 7;
-    for (const r of rows) {
-      if (!String(r.result || '').trim()) continue;
-      const lines = doc.splitTextToSize(String(r.result), 186); if (y + 6 + lines.length * 4.6 > 240) { doc.addPage(); y = 20; }
-      doc.setFont('helvetica', 'bold'); doc.setFontSize(9.5); doc.setTextColor(21, 101, 192); doc.text(r.name.toUpperCase(), 12, y); doc.setTextColor(0);
-      doc.setFont('helvetica', r.name === 'Impression' ? 'bold' : 'normal'); doc.setFontSize(9); doc.text(lines, 12, y + 5); y += 8 + lines.length * 4.6;
-    }
-    if (o.criticalFinding) { doc.setTextColor(198, 40, 40); doc.setFont('helvetica', 'bold'); doc.text('CRITICAL FINDING - communicated to the referring doctor.', 12, y); doc.setTextColor(0); y += 6; }
-  } else {
-  doc.setFontSize(9); doc.setFillColor(201, 221, 241); doc.rect(10, y, 190, 7, 'F');
-  ['Investigation', 'Method', 'Result', 'Normal range', 'Unit'].forEach((t, i) => doc.text(t, [12, 78, 118, 148, 182][i], y + 5));
-  y += 11; doc.setFont('helvetica', 'normal');
-  for (const r of rows) {
-    if (y > 255) { doc.addPage(); y = 20; }
-    doc.setFont('helvetica', r.abnormal ? 'bold' : 'normal'); doc.text(String(r.name), 12, y); doc.text(String(r.method || ''), 78, y); doc.text(`${r.result || '-'}${r.abnormal ? ' *' : ''}`, 118, y);
-    doc.setFont('helvetica', 'normal'); doc.text(String(r.range || ''), 148, y); doc.text(String(r.unit || ''), 182, y); y += 6;
-  }
-  if (rows.some((r) => r.abnormal)) { doc.setFontSize(8); doc.text('* outside the normal range', 12, y + 2); y += 6; }
-  }
-  if (y > 240) { doc.addPage(); y = 20; }
-  y = Math.max(y + 14, 250); doc.setFontSize(9); doc.setDrawColor(120); doc.setLineWidth(0.2);
-  doc.line(12, y, 70, y); doc.line(130, y, 195, y);
-  doc.text(`${rad ? 'Radiographer' : 'Technician'}: ${o.technician || o.resultEnteredBy || ''}`, 12, y + 5);
-  doc.text(`${rad ? 'Radiologist' : 'Verified by'}: ${o.verifiedBy || ''}`, 130, y + 5);
-  // Result Management: an e-signed report carries the signer's signature image and registration; an amended one says so.
-  const sig = o.signatureId ? (db.reportSignatures || []).find((s) => s.id === o.signatureId) : undefined;
-  if (sig) {
-    const img = String(sig.image || '');
-    if (/^data:image\/(png|jpe?g);base64,/.test(img)) { try { doc.addImage(img, /png/.test(img.slice(11, 15)) ? 'PNG' : 'JPEG', 140, y - 15, 40, 14); } catch { /* a bad image only loses the picture */ } }
-    doc.setFontSize(7.5); doc.text(`Signed: ${sig.displayName}, ${sig.designation}${sig.qualification ? ` (${sig.qualification})` : ''}, Reg. No. ${sig.regNo}`, 130, y + 9);
-  }
-  if (Number(o.amendVersion || 1) > 1) {
-    doc.setTextColor(198, 40, 40); doc.setFont('helvetica', 'bold'); doc.setFontSize(8.5);
-    doc.text(`AMENDED REPORT - Version ${o.amendVersion}`, 200, 30, { align: 'right' });
-    doc.setFont('helvetica', 'normal'); doc.setFontSize(7.5); doc.text(doc.splitTextToSize(`Amendment: ${String(o.amendReason || '')} (${String(o.amendedAt || '').slice(0, 16).replace('T', ' ')})`, 186), 12, 279);
-    doc.setTextColor(0);
-  }
-  doc.setFontSize(7.5);
-  doc.text(`Electronically signed ${String(o.verifiedAt || '').slice(0, 16).replace('T', ' ')}. This report is valid without a stamp.`, 105, 285, { align: 'center' });
-  const dataUrl = doc.output('datauristring'); const fileName = `${String(o.requestNo || 'report')}-${String(o.testName).replace(/[^A-Za-z0-9]+/g, '-')}.pdf`;
-  return { dataUrl, fileName, size: Math.round((dataUrl.length * 3) / 4) };
-}

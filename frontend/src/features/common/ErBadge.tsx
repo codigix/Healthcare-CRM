@@ -18,8 +18,6 @@ export const isEmergencyPatient = (db: any, patientId: unknown): boolean => {
     && !['Cancelled', 'No-show'].includes(String(a.status)));
 };
 
-/** Red row look used for emergency rows in tables. */
-export const erRowStyle: React.CSSProperties = { background: '#fff5f5', boxShadow: 'inset 4px 0 0 #d32f2f' };
 
 /** Small red EMERGENCY badge; renders nothing when the patient is not an emergency. */
 export function ErBadge({ db, patientId, block = true }: { db: any; patientId: unknown; block?: boolean }) {

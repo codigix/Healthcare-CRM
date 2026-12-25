@@ -7,7 +7,7 @@ import { type Actor, type InvDb, type Rec, InvError, actorName, addDays, blank, 
 import { avgRate, itemOf, lastRate, onHand } from './stock';
 import { lineCheck, prQtyFor } from './requests';
 import { GST_RATES } from './items';
-import { PAYMENT_TERMS, mainWarehouse, vendorUsable } from './masters';
+import { mainWarehouse, vendorUsable } from './masters';
 
 const fail = (e: Record<string, string>) => { const k = Object.keys(e); if (k.length) throw new InvError(k.length === 1 ? e[k[0]] : `Please correct the ${k.length} fields marked in red`); };
 const actingAdmin = (u: Actor) => u?.role === 'Inventory Admin';
@@ -109,7 +109,6 @@ export function decidePR(id: string, decision: 'Approve' | 'Reject' | 'Send Back
 export const freePRs = (d: InvDb, exceptRfqId?: string) => d.prs.filter((p) => p.status === 'Approved'
   && !d.rfqs.some((r) => r.id !== exceptRfqId && r.status !== 'Cancelled' && r.prIds.includes(p.id))
   && !d.pos.some((o) => o.status !== 'Cancelled' && (o.prIds || []).includes(p.id)));
-export const requestOfPr = (d: InvDb, p: Rec) => (p.requestId ? byId(d.requests, p.requestId) : null);
 export { prQtyFor };
 
 // ================================================================ RFQ
@@ -246,7 +245,6 @@ export function selectVendor(rfqId: string, quotationId: string, user: Actor, ju
 export type PoLine = { itemId: string; qty: string | number; rate: string | number; discountPct: string | number; gstPct: string | number; expectedDate: string };
 export type PoForm = { vendorId: string; prIds: string[]; rfqId?: string; quotationId?: string; warehouseId: string; paymentTerms: string; creditDays: string | number; freight: string | number; remarks: string; lines: PoLine[]; amendReason?: string };
 export const PO_RECEIVABLE = ['Sent to Vendor', 'Partially Received'];
-export const termsDays = (t: string) => PAYMENT_TERMS.find(([k]) => k === t)?.[1] ?? 30;
 
 /** Quantity of a PO line counted as received: accepted + quarantined on generated GRNs, everything received on receipts still in QC. Rejected goods stay pending (the vendor must replace them). */
 export function receivedFor(d: InvDb, poId: string, lineIdx: number) {
@@ -353,5 +351,4 @@ export function shortClosePO(id: string, user: Actor, reason: string) {
     po.status = 'Closed'; logTo(po, user, 'Short-closed', reason);
   });
 }
-export const actorIsAdmin = actingAdmin;
 export { mainWarehouse };

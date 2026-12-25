@@ -87,7 +87,6 @@ export interface DischargeRequestInput {
   notes: string;
 }
 
-export const DISCHARGE_REQUEST_STATUSES = ['Pending', 'Accepted', 'Rejected'] as const;
 
 export function createDischargeRequest(i: DischargeRequestInput, user: User): Row {
   need(!!i.admissionId, 'Choose an admitted patient');

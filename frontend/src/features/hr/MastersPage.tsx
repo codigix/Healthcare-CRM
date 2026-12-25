@@ -6,7 +6,7 @@ import { useMounted } from '@/features/admin/ui';
 import { SearchSelect } from '@/features/reception/parts';
 import { useHr, byId, fullName, nameOf, type Rec } from '@/data/hr/store';
 import { can } from '@/data/hr/roles';
-import { MASTERS, type MDef, masterDef, saveMaster, setMasterStatus, validateMaster } from '@/data/hr/masters';
+import { type MDef, masterDef, saveMaster, setMasterStatus, validateMaster } from '@/data/hr/masters';
 import { Bar, Btn, Dialog, Fld, Footer, HrPage, IconBtn, Note, PBtn, Stat, StatusPill, Table, errText, fmtDate, match, useAct, useHrUser } from './ui';
 
 const show = (d: any, def: MDef, key: string, r: Rec) => {
@@ -72,4 +72,3 @@ function MasterForm({ def, id, onClose, onSaved }: { def: MDef; id?: string; onC
     </Dialog>
   );
 }
-export const MASTER_LIST = MASTERS;

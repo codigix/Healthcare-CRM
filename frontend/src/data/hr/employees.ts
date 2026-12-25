@@ -134,7 +134,3 @@ export function assignPost(f: { employeeId: string; departmentId: string; design
     logTo(e, user, 'Posting changed', `${dept.name} / ${des.name}`); audit(d, 'assignment', e.id, 'Posted', user, `${e.code} → ${dept.name} / ${des.name} from ${f.effectiveFrom}`); return e;
   });
 }
-/** Applies assignments whose effective date has arrived (future-dated transfers). */
-export function applyDueAssignments(d: HrDb) {
-  return d.employees.filter((e) => { const a = [...d.assignments].filter((x) => x.employeeId === e.id && x.effectiveFrom <= today()).sort((p, q) => String(q.effectiveFrom).localeCompare(String(p.effectiveFrom)))[0]; return a && (a.departmentId !== e.departmentId || a.designationId !== e.designationId); });
-}

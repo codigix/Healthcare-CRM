@@ -5,7 +5,6 @@
 import { useSyncExternalStore } from 'react';
 
 export const PH_ROLES = ['Chief Pharmacist', 'Pharmacy Manager', 'Pharmacist', 'Pharmacy Assistant', 'Pharmacy Storekeeper'] as const;
-export type PhRole = (typeof PH_ROLES)[number];
 
 export type PhPerm =
   | 'master.edit' | 'queue.manage' | 'dispense' | 'cd.dispense' | 'cd.verify'

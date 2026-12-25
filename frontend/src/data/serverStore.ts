@@ -1,11 +1,11 @@
 /**
  * Keeps the browser modules' JSON data on the shared server instead of in each browser.
  *
- * The data of every module (hospital admin, HR, inventory, finance, pharmacy) is one JSON file on the machine
- * that runs the backend (backend/data/store/<module>.json), so every user on every computer sees the same data.
+ * The data of every module (hospital admin, HR, inventory, finance, pharmacy) is kept in MySQL by the backend,
+ * so every user on every computer sees the same data, as far as their login allows (backend/src/services/storeAccess.ts).
  *
  * - On start, <DataServerGate> calls hydrateAll(): each module is loaded from the server before any page shows.
- *   A module the server does not have yet is started from this browser's old saved copy (localStorage), or the starter data.
+ *   A module that is missing in MySQL is an error; it is never filled from the browser or from sample data.
  * - The stores keep working in memory exactly as before (synchronous reads and commits). After a commit the store
  *   calls markChanged(); a moment later only the records that changed are sent to the server.
  * - Every few seconds the browser asks which modules changed and loads the new data, keeping any change of its own
@@ -16,12 +16,10 @@ import { useSyncExternalStore } from 'react';
 export type ModuleKey = 'hospital-admin' | 'hr' | 'inventory' | 'finance' | 'pharmacy';
 export interface SyncedStore<T = any> {
   key: ModuleKey;
-  /** The browser localStorage key the module used before: its data is uploaded once if the server has none. */
-  legacyKey: string;
   get(): T | null;
   /** Replaces the data the screens show and notifies them (must not report a change back). */
   set(next: T): void;
-  /** Starter data, for a module nobody has saved yet. */
+  /** The names of the module's lists come from here (for a login without access they stay empty). */
   initial(): T;
   /** Brings data saved by an older version up to date (new collections, migrations). */
   upgrade(saved: any): T;
@@ -33,7 +31,7 @@ type Op =
   | { t: 'rows'; k: string; up: any[]; del: (string | number)[] }
   | { t: 'keys'; k: string; up: Record<string, any>; del: string[] };
 
-type Entry = SyncedStore & { version: number; base: any; ready: boolean; busy: boolean; again: boolean; timer: any; failures: number; error: string };
+type Entry = SyncedStore & { denied?: boolean; version: number; base: any; ready: boolean; busy: boolean; again: boolean; timer: any; failures: number; error: string };
 
 const API = '/api/store';
 const PUSH_DELAY_MS = 200;
@@ -77,7 +75,7 @@ export function diffOps(base: Record<string, any>, cur: Record<string, any>): Op
   return ops;
 }
 
-/** Same rules as applyOps in backend/src/routes/store.ts: keep the two in step. */
+/** Same rules as applyPatch in backend/src/services/store.service.ts: keep the two in step. */
 export function applyOps(data: Record<string, any>, ops: Op[]) {
   for (const op of ops) {
     if (op.t === 'set') data[op.k] = op.v;
@@ -111,13 +109,13 @@ function setStatus(patch: Partial<SyncStatus>) {
   status = next; statusListeners.forEach((l) => l());
 }
 function refreshUnsaved() {
-  let unsaved = false; let offline = false;
+  let unsaved = false; let offline = false; let error = '';
   for (const e of entries.values()) {
     if (!e.ready) continue;
     if (e.timer || e.busy || e.failures) unsaved = true;
-    if (e.failures) offline = true;
+    if (e.failures) { offline = true; error = e.error; }
   }
-  setStatus({ unsaved, offline });
+  setStatus({ unsaved, offline, error });
 }
 const STATUS_SERVER: SyncStatus = { phase: 'loading', error: '', unsaved: false, offline: false };
 export const useSyncStatus = () => useSyncExternalStore(
@@ -127,14 +125,19 @@ export const useSyncStatus = () => useSyncExternalStore(
 );
 
 // ---------------------------------------------------------------- server calls
+class NotSignedIn extends Error {}
+class NotAllowed extends Error {}
+function signOut() { localStorage.removeItem('token'); window.location.href = '/login'; }
 async function call(method: 'GET' | 'POST', url: string, body?: any): Promise<{ status: number; json: any }> {
   let res: Response;
   try {
-    res = await fetch(url, { method, cache: 'no-store', headers: body ? { 'Content-Type': 'application/json' } : undefined, body: body ? JSON.stringify(body) : undefined });
+    res = await fetch(url, { method, cache: 'no-store', headers: { Authorization: `Bearer ${localStorage.getItem('token') || ''}`, ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined });
   } catch {
     throw new Error('The data server cannot be reached. Check that the backend is running and this computer is on the same network.');
   }
   const json = await res.json().catch(() => ({}));
+  if (res.status === 401) throw new NotSignedIn('Your sign-in has ended. Please sign in again.');
+  if (res.status === 403) throw new NotAllowed(json?.error || 'Your login may not do this');
   if (!res.ok && res.status !== 409) throw new Error(json?.error || `The data server answered ${res.status}.`);
   return { status: res.status, json };
 }
@@ -148,6 +151,7 @@ export function registerStore(s: SyncedStore) {
 /** Called by a store after every successful commit. */
 export function markChanged(key: ModuleKey) {
   const e = entries.get(key);
+  if (e?.denied) throw new Error('Your login may not change this data');
   if (!e?.ready) return; // before the data is loaded nothing can be saved: the server copy replaces it
   schedulePush(e, PUSH_DELAY_MS);
 }
@@ -159,6 +163,7 @@ export function refreshNow(key: ModuleKey) {
 }
 
 function schedulePush(e: Entry, delay: number) {
+  if (e.denied) return; // e.g. lists added by upgrade() for a login that may only read
   if (e.timer) clearTimeout(e.timer);
   e.timer = setTimeout(() => { e.timer = null; void push(e); }, delay);
   refreshUnsaved();
@@ -184,8 +189,13 @@ async function push(e: Entry) {
     else { e.base = sent; e.version = r.json.version; }
     e.failures = 0; e.error = '';
   } catch (err: any) {
-    e.failures++; e.error = err?.message || 'Saving failed';
     e.busy = false;
+    if (err instanceof NotAllowed) { // trying again cannot help: undo the change and say why
+      e.failures = 0; e.set(clone(e.base)); refreshUnsaved();
+      window.alert(`${err.message}. The change was not saved.`);
+      return;
+    }
+    e.failures++; e.error = err?.message || 'Saving failed';
     schedulePush(e, Math.min(30000, 1000 * 2 ** Math.min(e.failures, 5)));
     return;
   }
@@ -211,27 +221,27 @@ async function checkForChanges() {
   try {
     const r = await call('GET', `${API}/versions`);
     for (const e of entries.values()) if (e.ready && !e.busy && !e.timer && Number(r.json[e.key] || 0) > e.version) void pull(e);
-  } catch { /* server unreachable for a moment: try again on the next round */ }
+  } catch (err) { // unreachable for a moment: try again on the next round
+    if (err instanceof NotSignedIn && !status.unsaved) signOut();
+  }
 }
 async function pollLoop() {
   await checkForChanges();
   setTimeout(pollLoop, document.hidden ? POLL_HIDDEN_MS : POLL_MS);
 }
 
-async function hydrate(e: Entry) {
-  const r = await call('GET', `${API}/${e.key}`);
-  if (r.json.version > 0 && r.json.data) {
-    e.version = r.json.version; e.base = r.json.data;
-    e.set(e.upgrade(clone(r.json.data)));
-  } else {
-    // Nobody has saved this module on the server yet: start it from this browser's old copy, or the starter data.
-    let start: any = null;
-    try { const raw = localStorage.getItem(e.legacyKey); if (raw) start = e.upgrade(JSON.parse(raw)); } catch { start = null; }
-    if (!start) start = e.initial();
-    const init = await call('POST', `${API}/${e.key}/init`, { data: start });
-    if (init.status === 409) { e.version = init.json.version; e.base = init.json.data; e.set(e.upgrade(clone(init.json.data))); }
-    else { e.version = init.json.version; e.base = clone(start); e.set(start); }
+async function hydrate(e: Entry, versions: Record<string, number>) {
+  if (!(e.key in versions)) { // this login has no access: empty lists, not the starter data
+    e.denied = true;
+    e.set(Object.fromEntries(Object.entries(e.initial()).map(([k, v]) => [k, Array.isArray(v) ? [] : v])));
+    return;
   }
+  const r = await call('GET', `${API}/${e.key}`);
+  e.denied = r.json.access === 'read';
+  // The data comes from MySQL only: never start from an old browser copy or the sample data.
+  if (!r.json.data) throw new Error(`The database has no data for "${e.key}" yet. Ask the administrator to import it.`);
+  e.version = r.json.version; e.base = r.json.data;
+  e.set(e.upgrade(clone(r.json.data)));
   e.ready = true;
   if (diffOps(e.base, e.get() as any).length) schedulePush(e, PUSH_DELAY_MS); // send what upgrade() added
 }
@@ -242,7 +252,8 @@ export function hydrateAll(): Promise<void> {
   if (status.phase === 'ready') return Promise.resolve();
   if (hydrating) return hydrating;
   setStatus({ phase: 'loading', error: '' });
-  hydrating = Promise.all([...entries.values()].filter((e) => !e.ready).map(hydrate))
+  hydrating = call('GET', `${API}/versions`)
+    .then(({ json }) => Promise.all([...entries.values()].filter((e) => !e.ready).map((e) => hydrate(e, json))))
     .then(() => {
       setStatus({ phase: 'ready', error: '' });
       if (!polling) {
@@ -251,7 +262,10 @@ export function hydrateAll(): Promise<void> {
         window.addEventListener('beforeunload', (ev) => { if (status.unsaved) { ev.preventDefault(); ev.returnValue = ''; } });
       }
     })
-    .catch((err) => { setStatus({ phase: 'failed', error: err?.message || 'Loading failed' }); })
+    .catch((err) => {
+      if (err instanceof NotSignedIn) { signOut(); return; }
+      setStatus({ phase: 'failed', error: err?.message || 'Loading failed' });
+    })
     .finally(() => { hydrating = null; });
   return hydrating;
 }

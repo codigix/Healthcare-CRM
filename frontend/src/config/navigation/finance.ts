@@ -41,7 +41,3 @@ export const financeMenu: NavItem[] = [
   { icon: BarChart3, label: "Reports", href: "/finance/reports", subItems: financeSubmodules.reports },
 ];
 
-/** One flat list of every Finance page, for menus that show the module as a single entry. */
-export const financeAllPages = [
-  ...financeSubmodules.billing, ...financeSubmodules.payments, ...financeSubmodules.insurance, ...financeSubmodules.accounts, ...financeSubmodules.reports,
-];

@@ -51,7 +51,6 @@ export function addRound(i: RoundInput, doctorId: string, doctorName: string, en
 // ---------------------------------------------------------------- IPD prescription (ward medicines) -> pharmacy queue
 export const IPD_ROUTES = ['Oral', 'IV', 'IM', 'SC', 'Topical', 'Inhalation', 'Nebulisation', 'Sublingual', 'Per rectal', 'Eye / ear drops'];
 export interface IpdRxLine { medicine: string; dosage: string; route: string; frequency: string; duration: string; quantity: string; notes: string }
-export const blankIpdRxLine = (): IpdRxLine => ({ medicine: '', dosage: '', route: 'Oral', frequency: '', duration: '', quantity: '', notes: '' });
 const used = (l: IpdRxLine) => [l.medicine, l.dosage, l.frequency, l.duration, l.quantity, l.notes].some((v) => String(v || '').trim());
 const whole = (v: string) => /^\d+$/.test(String(v).trim());
 

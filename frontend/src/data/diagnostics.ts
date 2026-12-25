@@ -1,8 +1,8 @@
 // Laboratory and radiology requests: the doctor raises the request, the department receives it, collects the sample or does the scan,
 // enters the result and uploads the report, and the doctor sees it. One request can hold several tests; each test is one saved order
 // (diagnosticOrders row) sharing the same request number. Frontend-only: saved in the browser JSON.
-import { create, update, transaction, getDb, DbError, type Db, type Row } from './db';
-import { ageOf, deptName, fullName } from './receptionActions';
+import { update, transaction, getDb, DbError, type Db, type Row } from './db';
+import { ageOf, deptName } from './receptionActions';
 import { todayStr } from './slots';
 
 export type Category = 'Laboratory' | 'Radiology';
@@ -142,6 +142,4 @@ export function groupRequests(orders: Row[]): RequestGroup[] {
   }).sort((a, b) => String(b.orderedAt).localeCompare(String(a.orderedAt)));
 }
 
-export const abnormalCount = (g: RequestGroup) => g.tests.filter((t) => t.abnormal).length;
-export const patientLine = (db: Db, id: string) => { const p = db.patients.find((x) => x.id === id); return p ? `${fullName(p)} (${p.uhid})` : ''; };
 export { deptName };

@@ -14,7 +14,7 @@
  * Every step is written to the IPD activity log (ipdEvents) of the admission, so the history is date-wise and complete.
  */
 import { getDb, transaction, DbError, type Db, type Row } from './db';
-import { admissionNoOf, doctorsOf, fullName, patientOf, staffName } from './receptionActions';
+import { admissionNoOf, doctorsOf, staffName } from './receptionActions';
 import { allBeds, bedInfo, bedStays, bedText, bedTransfer, billingCategories, can as ipdCan, occupantOf, type IpdUser } from './ipd';
 import { getFin } from './finance/store';
 
@@ -111,8 +111,6 @@ export const otRoomList = (db: Db): OtRoom[] => {
   }
   return out.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true }));
 };
-/** Names of the OT rooms that can be booked now. */
-export const otRooms = (db: Db) => otRoomList(db).filter((r) => r.status === 'Available').map((r) => r.name);
 // ================================================================ OT
 export interface OtRequestIn { admissionId: string; doctorId: string; procedure: string; reason: string; priority: string; plannedDate: string; instructions: string }
 export function createOtRequest(i: OtRequestIn, user: IpdUser): Row {
@@ -341,7 +339,6 @@ export function cancelOt(id: string, reason: string, user: IpdUser): Row {
 }
 
 export const otOfAdmission = (db: Db, admissionId: string) => db.otRequests.filter((r) => r.admissionId === admissionId).sort((a, b) => String(b.requestedAt).localeCompare(String(a.requestedAt)));
-export const otOfPatient = (db: Db, patientId: string) => db.otRequests.filter((r) => r.patientId === patientId).sort((a, b) => String(b.requestedAt).localeCompare(String(a.requestedAt)));
 
 // ================================================================ ICU
 /** An ICU bed: the ward is of type ICU, or the room / bed / ward is named ICU, CCU, HDU, critical or intensive care. */
@@ -507,4 +504,3 @@ export const icuChargesOf = (db: Db, admissionId: string) => db.icuCharges.filte
 const OT_ICU_EVENT = /^(OT |ICU |Ward transfer|Bed transfer)/;
 /** OT, ICU and bed-move activity of an admission, newest first (from the IPD activity log). */
 export const otIcuActivity = (db: Db, admissionId: string) => db.ipdEvents.filter((e) => e.admissionId === admissionId && OT_ICU_EVENT.test(String(e.type))).sort((a, b) => String(b.at).localeCompare(String(a.at)));
-export const patientLabelOf = (db: Db, a: Row) => { const p = patientOf(db, a.patientId); return `${fullName(p) || '-'}${p?.uhid ? ` · ${p.uhid}` : ''}`; };

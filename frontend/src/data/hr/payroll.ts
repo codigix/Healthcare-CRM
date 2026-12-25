@@ -4,11 +4,10 @@
  * Every statutory rate, ceiling, slab and state table lives in settings (Payroll Settings -> India Payroll) so it can be
  * revised when the government changes it; nothing is hard-coded in the calculation.
  */
-import { type Actor, type HrDb, type Rec, HrError, actorName, addMonths, audit, blank, byId, commit, daysInMonth, docNo, fullName, fyOf, fyStartYear, isWhole, logTo, monthOf, must, nowIso, round2, today, uid } from './store';
+import { type Actor, type HrDb, type Rec, HrError, actorName, addMonths, audit, blank, byId, commit, daysInMonth, docNo, fullName, fyOf, fyStartYear, isWhole, logTo, monthOf, must, nowIso, today, uid } from './store';
 import { activeInMonth, lockOf, monthSummary } from './time';
 
 const R = Math.round; const CEIL = (x: number) => Math.ceil(x - 1e-9);
-export const REGIMES = ['New', 'Old'] as const;
 export const CALC_TYPES = ['PercentOfGross', 'PercentOfBasic', 'Fixed', 'Balance'] as const;
 
 // ================================================================ salary structure
@@ -67,7 +66,6 @@ export type AssignForm = {
   bankName: string; accountNo: string; ifsc: string; holder: string;
   epsStatus?: string; pfMembershipDate?: string; prevPfMember?: boolean; epsEligibleFrom?: string;
 };
-export const EPS_STATUS = ['Pending Verification', 'Member', 'Not eligible'] as const;
 export function validateAssign(d: HrDb, f: AssignForm) {
   const e: Record<string, string> = {};
   const emp = byId(d.employees, f.employeeId); if (!emp) e.employeeId = 'Choose the employee';

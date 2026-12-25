@@ -1,24 +1,7 @@
 import axios, { type AxiosResponse, type InternalAxiosRequestConfig } from 'axios';
 
-const BASE_API_URL = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:5000/api';
-
-export const getApiUrl = (): string => {
- if (typeof window !== 'undefined') {
- // If the API URL is pointing to the default placeholder domain, apply smart fallbacks
- if (BASE_API_URL.includes('api.medixpro.com')) {
- const hostname = window.location.hostname;
- // 1. Local Testing Fallback
- if (hostname === 'localhost' || hostname === '127.0.0.1') {
- return 'http://localhost:5000/api';
- }
- // 2. Relative Origin Fallback (same domain hosting/reverse proxy)
- return `${window.location.origin}/api`;
- }
- }
- return BASE_API_URL;
-};
-
-export const API_URL = getApiUrl();
+/** From frontend/.env.development or .env.production (checked in next.config.js). */
+export const API_URL = process.env.NEXT_PUBLIC_API_URL!;
 
 const apiClient = axios.create({
  baseURL: API_URL,
@@ -127,7 +110,6 @@ export const doctorAPI = {
  getAll: (page = 1, limit = 10, search = '') => apiClient.get('/doctors', { params: { page, limit, search } }),
  get: (id: string) => apiClient.get(`/doctors/${id}`),
  search: (name: string) => apiClient.get('/doctors/search', { params: { search: name, limit: 20 } }),
- available: (specialization?: string) => apiClient.get('/doctors/available', { params: { specialization } }),
  create: (data: any) => apiClient.post('/doctors', data),
  update: (id: string, data: any) => apiClient.put(`/doctors/${id}`, data),
  delete: (id: string) => apiClient.delete(`/doctors/${id}`),
@@ -144,10 +126,7 @@ export const patientAPI = {
   create: (data: any) => apiClient.post('/patients', data),
   update: (id: string, data: any) => apiClient.put(`/patients/${id}`, data),
   registrationMeta: () => apiClient.get('/patients/registration-meta'),
-  searchMeta: () => apiClient.get('/patients/search-meta'),
-  demographicsStats: () => apiClient.get('/patients/demographics-stats'),
   dashboard: (patientId?: string) => apiClient.get('/patients/dashboard', { params: { patientId } }),
-  delete: (id: string) => apiClient.delete(`/patients/${id}`),
 };
 
 export const appointmentAPI = {
@@ -167,28 +146,11 @@ export const roomAllotmentAPI = {
   getById: (id: string) => apiClient.get(`/room-allotment/allotments/${id}`),
   create: (data: any) => apiClient.post('/room-allotment/allotments', data),
   update: (id: string, data: any) => apiClient.put(`/room-allotment/allotments/${id}`, data),
-  delete: (id: string) => apiClient.delete(`/room-allotment/allotments/${id}`),
-  getDetails: (roomNumber?: string) => apiClient.get('/room-allotment/allotments', { params: { roomNumber, limit: 100 } }),
   getAllRooms: () => apiClient.get('/room-allotment/rooms'),
-  byDepartment: (dept: string) => apiClient.get(`/room-allotment/by-department/${dept}`),
-};
-
-export const bedStatusAPI = {
-  overview: () => apiClient.get('/bed-status'),
-  byDepartment: (dept: string) => apiClient.get(`/bed-status/department/${dept}`),
-};
-
-export const transferAPI = {
-  list: (page = 1, limit = 10, filters = {}) => apiClient.get('/transfers', { params: { page, limit, ...filters } }),
-  get: (id: string) => apiClient.get(`/transfers/${id}`),
-  create: (data: any) => apiClient.post('/transfers', data),
-  update: (id: string, data: any) => apiClient.put(`/transfers/${id}`, data),
-  delete: (id: string) => apiClient.delete(`/transfers/${id}`),
 };
 
 export const invoiceAPI = {
  list: (page = 1, limit = 10, filters = {}) => apiClient.get('/invoices', { params: { page, limit, ...filters } }),
- get: (id: string) => apiClient.get(`/invoices/${id}`),
  create: (data: any) => apiClient.post('/invoices', data),
  update: (id: string, data: any) => apiClient.put(`/invoices/${id}`, data),
  delete: (id: string) => apiClient.delete(`/invoices/${id}`),
@@ -199,13 +161,10 @@ export const dashboardAPI = {
  stats: () => apiClient.get('/dashboard/stats'),
  recentAppointments: () => apiClient.get('/dashboard/recent-appointments'),
  revenueChart: () => apiClient.get('/dashboard/revenue-chart'),
- patientGrowth: () => apiClient.get('/dashboard/patient-growth'),
- reception: () => apiClient.get('/dashboard/reception'),
 };
 
 export const insuranceClaimsAPI = {
  list: (page = 1, limit = 10, filters = {}) => apiClient.get('/insurance-claims', { params: { page, limit, ...filters } }),
- get: (id: string) => apiClient.get(`/insurance-claims/${id}`),
  create: (data: any) => apiClient.post('/insurance-claims', data),
  update: (id: string, data: any) => apiClient.put(`/insurance-claims/${id}`, data),
  delete: (id: string) => apiClient.delete(`/insurance-claims/${id}`),
@@ -214,7 +173,6 @@ export const insuranceClaimsAPI = {
 
 export const specializationAPI = {
  list: (page = 1, limit = 10, search = '') => apiClient.get('/specializations', { params: { page, limit, search } }),
- get: (id: string) => apiClient.get(`/specializations/${id}`),
  create: (data: any) => apiClient.post('/specializations', data),
  update: (id: string, data: any) => apiClient.put(`/specializations/${id}`, data),
  delete: (id: string) => apiClient.delete(`/specializations/${id}`),
@@ -222,19 +180,6 @@ export const specializationAPI = {
 
 export const prescriptionAPI = {
  list: (page = 1, limit = 10, search = '') => apiClient.get('/prescriptions', { params: { page, limit, search } }),
- get: (id: string) => apiClient.get(`/prescriptions/${id}`),
- create: (data: any) => apiClient.post('/prescriptions', data),
- update: (id: string, data: any) => apiClient.put(`/prescriptions/${id}`, data),
- delete: (id: string) => apiClient.delete(`/prescriptions/${id}`),
-};
-
-export const prescriptionTemplateAPI = {
- list: (page = 1, limit = 10, search = '', filter = 'all') => apiClient.get('/prescription-templates', { params: { page, limit, search, filter } }),
- get: (id: string) => apiClient.get(`/prescription-templates/${id}`),
- create: (data: any) => apiClient.post('/prescription-templates', data),
- update: (id: string, data: any) => apiClient.put(`/prescription-templates/${id}`, data),
- delete: (id: string) => apiClient.delete(`/prescription-templates/${id}`),
- use: (id: string) => apiClient.post(`/prescription-templates/${id}/use`, {}),
 };
 
 export const ambulanceAPI = {
@@ -243,44 +188,27 @@ export const ambulanceAPI = {
  create: (data: any) => apiClient.post('/ambulances', data),
  update: (id: string, data: any) => apiClient.put(`/ambulances/${id}`, data),
  delete: (id: string) => apiClient.delete(`/ambulances/${id}`),
- updateStatus: (id: string, status: string) => apiClient.patch(`/ambulances/${id}/status`, { status }),
 };
 
 export const emergencyCallsAPI = {
  list: (page = 1, limit = 10, search = '') => apiClient.get('/emergency-calls', { params: { page, limit, search } }),
- get: (id: string) => apiClient.get(`/emergency-calls/${id}`),
  create: (data: any) => apiClient.post('/emergency-calls', data),
- update: (id: string, data: any) => apiClient.put(`/emergency-calls/${id}`, data),
- delete: (id: string) => apiClient.delete(`/emergency-calls/${id}`),
  updateStatus: (id: string, status: string) => apiClient.patch(`/emergency-calls/${id}/status`, { status }),
 };
 
 export const departmentAPI = {
  list: (page = 1, limit = 10, filters = {}) => apiClient.get('/departments', { params: { page, limit, ...filters } }),
- get: (id: string) => apiClient.get(`/departments/${id}`),
- create: (data: any) => apiClient.post('/departments', data),
- update: (id: string, data: any) => apiClient.put(`/departments/${id}`, data),
  delete: (id: string) => apiClient.delete(`/departments/${id}`),
  getStatistics: () => apiClient.get('/departments/statistics/summary'),
 };
 
 export const medicineAPI = {
  list: (page = 1, limit = 10, filters = {}) => apiClient.get('/medicines', { params: { page, limit, ...filters } }),
- get: (id: string) => apiClient.get(`/medicines/${id}`),
- create: (data: any) => apiClient.post('/medicines', data),
- update: (id: string, data: any) => apiClient.put(`/medicines/${id}`, data),
- delete: (id: string) => apiClient.delete(`/medicines/${id}`),
- addStock: (id: string, data: any) => apiClient.post(`/medicines/${id}/add-stock`, data),
- getTransactions: (id: string) => apiClient.get(`/medicines/${id}/transactions`),
- getBatches: (id: string) => apiClient.get(`/medicines/${id}/batches`),
 };
 
 export const inventoryAPI = {
  list: (page = 1, limit = 10, filters = {}) => apiClient.get('/inventory', { params: { page, limit, ...filters } }),
- get: (id: string) => apiClient.get(`/inventory/${id}`),
  create: (data: any) => apiClient.post('/inventory', data),
- update: (id: string, data: any) => apiClient.put(`/inventory/${id}`, data),
- delete: (id: string) => apiClient.delete(`/inventory/${id}`),
 };
 
 export const recordsAPI = {
@@ -294,26 +222,8 @@ export const recordsAPI = {
 
 export const refillAPI = {
  list: () => apiClient.get('/pharmacy/refills'),
- create: (data: { medicineName: string; quantityRequested: number; notes?: string }) => 
- apiClient.post('/pharmacy/refills', data),
  update: (id: string, data: { status: string; notes?: string }) => 
  apiClient.put(`/pharmacy/refills/${id}`, data),
-};
-
-export const staffAPI = {
- list: (page = 1, limit = 10, filters = {}) => apiClient.get('/staff', { params: { page, limit, ...filters } }),
- get: (id: string) => apiClient.get(`/staff/${id}`),
- create: (data: any) => apiClient.post('/staff', data),
- update: (id: string, data: any) => apiClient.put(`/staff/${id}`, data),
- delete: (id: string) => apiClient.delete(`/staff/${id}`),
-};
-
-export const attendanceAPI = {
- list: (page = 1, limit = 10, filters = {}) => apiClient.get('/attendance', { params: { page, limit, ...filters } }),
- get: (id: string) => apiClient.get(`/attendance/${id}`),
- create: (data: any) => apiClient.post('/attendance', data),
- update: (id: string, data: any) => apiClient.put(`/attendance/${id}`, data),
- delete: (id: string) => apiClient.delete(`/attendance/${id}`),
 };
 
 export const bloodBankAPI = {
@@ -328,14 +238,8 @@ export const bloodBankAPI = {
  getIssues: () => apiClient.get('/blood-bank/blood-issues'),
  createIssue: (data: any) => apiClient.post('/blood-bank/blood-issues', data),
  updateIssue: (id: string, data: any) => apiClient.put(`/blood-bank/blood-issues/${id}`, data),
- deleteIssue: (id: string) => apiClient.delete(`/blood-bank/blood-issues/${id}`),
  fulfillIssue: (id: string) => apiClient.post(`/blood-bank/blood-issues/${id}/fulfill`, {}),
  
- list: (page = 1, limit = 10, search = '') => apiClient.get('/blood-bank', { params: { page, limit, search } }),
- get: (id: string) => apiClient.get(`/blood-bank/${id}`),
- create: (data: any) => apiClient.post('/blood-bank', data),
- update: (id: string, data: any) => apiClient.put(`/blood-bank/${id}`, data),
- delete: (id: string) => apiClient.delete(`/blood-bank/${id}`),
 };
 
 export const notificationAPI = {
@@ -348,21 +252,10 @@ export const notificationAPI = {
 
 export const consentAPI = {
   list: (page = 1, limit = 25, search = '', patientId?: string) => apiClient.get('/consents', { params: { page, limit, search, patientId } }),
-  getAuditLog: (id: string) => apiClient.get(`/consents/${id}/audit`),
 };
 
 /** Hospital structure: profile, branches, buildings, floors, wards, rooms, beds (all real DB data). */
 export type HospitalEntity = 'branches' | 'buildings' | 'floors' | 'wards' | 'rooms' | 'beds';
-export const hospitalAPI = {
-  summary: () => apiClient.get('/hospital/summary'),
-  getProfile: () => apiClient.get('/hospital/profile'),
-  saveProfile: (data: any) => apiClient.put('/hospital/profile', data),
-  list: (entity: HospitalEntity, params: Record<string, string> = {}) => apiClient.get(`/hospital/${entity}`, { params }),
-  create: (entity: HospitalEntity, data: any) => apiClient.post(`/hospital/${entity}`, data),
-  update: (entity: HospitalEntity, id: string, data: any) => apiClient.put(`/hospital/${entity}/${id}`, data),
-  remove: (entity: HospitalEntity, id: string) => apiClient.delete(`/hospital/${entity}/${id}`),
-};
-
 export const patientDocumentAPI = {
   list: (page = 1, limit = 25, search = '', type = '', status = '', patientId?: string) => apiClient.get('/patient-documents', { params: { page, limit, search, type, status, patientId } }),
 };

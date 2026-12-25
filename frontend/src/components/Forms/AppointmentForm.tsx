@@ -4,7 +4,7 @@ import { useState, useEffect, useRef } from "react";
 import { appointmentAPI, departmentAPI } from "@/lib/api";
 import { Search, Building2, User, UserCheck, Calendar, Clock, FileText } from "lucide-react";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api";
+import { API_URL } from "@/lib/api";
 
 interface Appointment {
     id?: string;

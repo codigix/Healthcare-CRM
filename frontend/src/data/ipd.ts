@@ -337,4 +337,3 @@ export function cancelDischarge(admissionId: string, reason: string, user: IpdUs
 }
 
 export const nowParts = () => ({ date: todayStr(), time: nowTime() });
-export const patientName = (db: Db, a?: Row) => fullName(patientOf(db, a?.patientId));

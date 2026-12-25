@@ -6,8 +6,6 @@ import { todayStr } from './slots';
 
 export const ENC_STATUS = ['WAITING', 'IN_CONSULTATION', 'EXAMINATION_COMPLETED', 'DIAGNOSIS_COMPLETED', 'PRESCRIPTION_DRAFT', 'PRESCRIPTION_APPROVED', 'PRESCRIPTION_GENERATED', 'SENT_TO_PHARMACY', 'PARTIALLY_DISPENSED', 'DISPENSED', 'CONSULTATION_COMPLETED'] as const;
 export type EncStatus = (typeof ENC_STATUS)[number];
-export const RX_STATUS = ['None', 'Draft', 'Approved', 'Generated', 'Cancelled'];
-export const PHARMACY_STATUS = ['None', 'Pending', 'Partially dispensed', 'Dispensed', 'Cancelled'];
 const rank = (s: string) => ENC_STATUS.indexOf(s as EncStatus);
 const norm = (v: any) => String(v ?? '').trim().toLowerCase();
 const blank = (v: any) => v === undefined || v === null || String(v).trim() === '';
@@ -16,8 +14,6 @@ const nowIso = () => new Date().toISOString();
 
 export const ROUTES = ['Oral', 'Topical', 'Injection (IM)', 'Injection (IV)', 'Inhalation', 'Eye drops', 'Ear drops', 'Nasal', 'Sublingual', 'Rectal'];
 export const FOOD = ['', 'Before food', 'After food', 'With food', 'Empty stomach'];
-export const DX_TYPES = ['Primary', 'Secondary'];
-export const DX_STATUS = ['Provisional', 'Confirmed'];
 
 export interface RxLine { medicine: string; generic: string; strength: string; dosage: string; route: string; frequency: string; duration: string; quantity: string | number; food: string; notes: string; refills: string }
 export const blankLine = (): RxLine => ({ medicine: '', generic: '', strength: '', dosage: '', route: 'Oral', frequency: '', duration: '', quantity: '', food: '', notes: '', refills: '0' });
@@ -122,11 +118,6 @@ export function triageScore(v: Record<string, any>): { score: number; color: str
   if (!blank(v.mobility)) { any = true; score += Math.max(0, MOBILITY.indexOf(v.mobility)); }
   if (!any) return null;
   return { score, color: score >= 7 ? 'RED' : score >= 5 ? 'ORANGE' : score >= 3 ? 'YELLOW' : 'GREEN' };
-}
-function checkVitals(v: VitalsInput) {
-  if (!blank(v.bp)) { const m = String(v.bp).trim().match(/^(\d{2,3})\/(\d{2,3})$/); if (!m) throw new DbError('Blood pressure should look like 120/80'); const sys = Number(m[1]), dia = Number(m[2]); if (sys < 50 || sys > 260 || dia < 30 || dia > 160 || dia >= sys) throw new DbError('Blood pressure looks wrong. Systolic should be 50 to 260, diastolic 30 to 160 and lower than systolic.'); }
-  const num = (label: string, x: any, lo: number, hi: number) => { if (blank(x)) return; const n = Number(x); if (!(n >= lo && n <= hi)) throw new DbError(`${label} should be between ${lo} and ${hi}`); };
-  num('Pulse', v.pulse, 20, 250); num('Temperature (°F)', v.temperature, 85, 110); num('SpO2', v.spo2, 50, 100); num('Respiratory rate', v.respiratoryRate, 4, 80); num('Weight (kg)', v.weight, 1, 400); num('Height (cm)', v.height, 30, 250);
 }
 export function saveVitals(encId: string, v: VitalsInput, recordedBy: string): Row {
   const db = getDb(); const e = needEnc(db, encId);
@@ -380,13 +371,6 @@ export function markUnavailable(orderId: string, index: number, note: string): R
   return out!;
 }
 
-export function restockMedicine(medicineId: string, qty: number, by: string, extra: { batchNo?: string; expiryDate?: string } = {}): Row {
-  const db = getDb(); const s = db.medicineStock.find((x) => x.id === medicineId); if (!s) throw new DbError('This medicine no longer exists');
-  if (!Number.isInteger(qty) || qty < 1) throw new DbError('Enter a whole number to add to the stock');
-  let out: Row | undefined;
-  transaction((tx) => { out = tx.update('medicineStock', s.id, { stock: Number(s.stock) + qty, ...(extra.batchNo ? { batchNo: extra.batchNo } : {}), ...(extra.expiryDate ? { expiryDate: extra.expiryDate } : {}) }); tx.create('stockLedger', { medicineId: s.id, medicineName: s.name, type: 'IN', quantity: qty, balance: Number(s.stock) + qty, reference: extra.batchNo ? `Stock received, batch ${extra.batchNo}` : 'Stock received', by, at: nowIso() }); });
-  return out!;
-}
 
 export const patientLabel = (db: Db, patientId: string) => { const p = db.patients.find((x) => x.id === patientId); return p ? `${fullName(p)} (${p.uhid})` : ''; };
 

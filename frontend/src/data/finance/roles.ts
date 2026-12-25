@@ -5,7 +5,6 @@
 import { useSyncExternalStore } from 'react';
 
 export const FIN_ROLES = ['Finance Controller', 'Finance Manager', 'Accounts Manager', 'Accountant', 'Billing Executive', 'Cashier'] as const;
-export type FinRole = (typeof FIN_ROLES)[number];
 
 export type FinPerm =
   | 'bill.create' | 'bill.cancel' | 'package.edit'

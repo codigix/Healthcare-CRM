@@ -25,7 +25,6 @@ export class InvError extends Error {
   constructor(message: string) { super(message); this.name = 'InvError'; }
 }
 
-const STORAGE_KEY = 'medixpro.inventory.v1';
 const fresh = (): InvDb => JSON.parse(JSON.stringify(seed)) as InvDb;
 const SERVER_DB: InvDb = fresh();
 
@@ -50,7 +49,7 @@ function upgrade(saved: any): InvDb {
 
 /** The data loaded from the server (pages are shown only after it is loaded); the starter data before that and on the server render. */
 function load(): InvDb { return state ?? SERVER_DB; }
-registerStore({ key: 'inventory', legacyKey: STORAGE_KEY, get: () => state, set: (next: InvDb) => { state = next; emit(); }, initial: fresh, upgrade });
+registerStore({ key: 'inventory', get: () => state, set: (next: InvDb) => { state = next; emit(); }, initial: fresh, upgrade });
 
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };
 export const getInv = (): InvDb => load();

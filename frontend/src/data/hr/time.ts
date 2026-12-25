@@ -3,7 +3,7 @@
  * (Present, Absent, Half Day, Leave, LWP, Holiday, Weekly Off, Not employed, Unmarked) from the attendance marks,
  * approved leave, holidays and the employee's weekly off.
  */
-import { type Actor, type HrDb, type Rec, HrError, actorName, addDays, blank, byId, commit, daysBetween, daysInMonth, docNo, fyOf, isWhole, logTo, monthOf, must, nowIso, today, uid, ymd } from './store';
+import { type Actor, type HrDb, type Rec, HrError, actorName, addDays, blank, byId, commit, daysBetween, daysInMonth, docNo, fyOf, logTo, monthOf, must, nowIso, today, uid } from './store';
 
 export const ATT_STATUS = ['Present', 'Absent', 'Half Day', 'On Duty', 'Late'] as const;
 export const dow = (date: string) => new Date(`${date}T00:00:00`).getDay();
@@ -22,24 +22,6 @@ export function rosterOn(d: HrDb, empId: string, date: string) {
 }
 export const isWeekOff = (d: HrDb, empId: string, date: string) => rosterOn(d, empId, date).weekOff.includes(dow(date));
 
-export type RosterForm = { employeeIds: string[]; from: string; to: string; shiftId: string; weekOff: number[] };
-export function saveRoster(f: RosterForm, user: Actor) {
-  return commit((d) => {
-    if (!f.employeeIds.length) throw new HrError('Choose at least one employee');
-    if (!f.shiftId || !byId(d.shifts, f.shiftId)) throw new HrError('Choose the shift');
-    if (!f.from || !f.to) throw new HrError('From and To dates are required');
-    if (f.to < f.from) throw new HrError('To date cannot be before From date');
-    if (daysBetween(f.from, f.to) > 92) throw new HrError('A roster can cover at most 3 months at a time');
-    if (!f.weekOff.length) throw new HrError('Choose at least one weekly off day');
-    if (f.weekOff.length > 2) throw new HrError('At most two weekly off days can be chosen');
-    for (const id of f.employeeIds) {
-      const e = must(byId(d.employees, id), 'Employee'); if (!isActive(e)) throw new HrError(`${e.firstName} is no longer employed`);
-      const r = { id: uid('ros'), employeeId: id, from: f.from, to: f.to, shiftId: f.shiftId, weekOff: [...f.weekOff], createdAt: nowIso(), createdBy: actorName(user) };
-      d.rosters.push(r);
-    }
-    return f.employeeIds.length;
-  });
-}
 
 // ---------------------------------------------------------------- weekly roster (Draft -> Pending Approval -> Approved -> Published)
 /** One roster per department per week (Monday to Sunday). A cell is a shift id, 'OFF' (weekly off) or '' (unassigned). */

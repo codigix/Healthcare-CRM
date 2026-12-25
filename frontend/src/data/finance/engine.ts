@@ -25,13 +25,10 @@ export type FinUser = { name: string; role: string; department?: string };
 export const actorName = (u: FinUser) => u.name;
 
 // ================================================================ constants
-export const WORKFLOW = ['Service / Consultation', 'Charge Generation', 'Bill Creation', 'Advance / Payment', 'Discount Approval', 'Final Invoice', 'Payment Settlement', 'Receipt', 'Financial Reports'];
 
 export const PAY_MODES = ['Cash', 'Card', 'UPI', 'Net Banking', 'Cheque', 'NEFT / RTGS', 'Insurance / TPA', 'Corporate Credit'];
 export const CASH_MODES = ['Cash'];
 export const PAYER_TYPES = ['General', 'Insurance / TPA', 'Corporate', 'Government Scheme'];
-export const BILL_TYPES = ['OPD', 'IPD'] as const;
-export const BILL_STATUSES = ['Draft', 'Unpaid', 'Partially Paid', 'Paid', 'Cancelled'];
 export const SERVICE_CATEGORIES = ['Consultation', 'Laboratory', 'Radiology', 'Procedure', 'Room', 'Pharmacy', 'Package', 'Other'];
 /** Healthcare services by a clinical establishment are exempt from GST; only non-clinical supplies are taxed. */
 export const GST_DEFAULT: Record<string, number> = { Consultation: 0, Laboratory: 0, Radiology: 0, Procedure: 0, Room: 0, Package: 0, Pharmacy: 12, Other: 18 };
@@ -42,9 +39,6 @@ export const DISCOUNT_REASONS = ['Senior citizen', 'Staff / dependant', 'Hospita
 export const REFUND_REASONS = ['Service not availed', 'Duplicate payment', 'Excess advance collected', 'Bill revised downwards', 'Procedure cancelled', 'Patient discharged / LAMA'];
 export const CLAIM_STAGES = ['Pre-Auth Pending', 'Pre-Auth Approved', 'Submitted', 'Query Raised', 'Approved', 'Settled', 'Rejected'];
 export const EXPENSE_HEADS = ['Salaries & Wages', 'Electricity & Water', 'Housekeeping', 'Security Services', 'Repairs & Maintenance', 'Medical Consumables', 'Printing & Stationery', 'Rent & Rates', 'Telephone & Internet', 'Travel & Conveyance', 'Professional Fees', 'Bank Charges', 'Biomedical Waste Disposal', 'Marketing', 'Other Expenses'];
-export const ACCOUNT_KINDS = ['Cash', 'Bank'];
-export const BANK_TXN_KINDS = ['Deposit', 'Withdrawal', 'Transfer'];
-export const PACKAGE_CATEGORIES = ['Maternity', 'Surgery', 'Health Check', 'Cardiology', 'Critical Care', 'Orthopedics', 'Dialysis', 'Other'];
 
 /** Chart of accounts used by the vouchers this module posts. */
 export const COA: { code: string; name: string; type: 'Asset' | 'Liability' | 'Income' | 'Expense' }[] = [
@@ -68,7 +62,6 @@ export const money = (n: any) => Math.round((Number(n) || 0) * 100) / 100;
 export const num = (n: any) => (Number.isFinite(Number(n)) ? Number(n) : 0);
 export const patientName = (db: Db, id: string) => patientLabel(db, id) || '-';
 export const staffName = (db: Db, id: string) => db.staff.find((s) => s.id === id)?.name || '-';
-export const deptName = (db: Db, id: string) => db.departments.find((d) => d.id === id)?.name || '-';
 export const daysOld = (date: string) => Math.max(0, Math.floor((new Date(today()).getTime() - new Date(date).getTime()) / 86400000));
 export { FinError };
 
@@ -87,7 +80,6 @@ export function tariffPrice(db: Db, serviceId: string, payerType: string): numbe
   const exact = rows.find((t) => t.payerType === payerType);
   return num((exact || rows[0])?.price);
 }
-export const serviceOf = (db: Db, id: string) => db.services.find((s) => s.id === id);
 /** Services that can be billed, with the price for this payer type. */
 export const billableServices = (db: Db, payerType: string): (Row & { price: number })[] => db.services.filter((s) => s.status !== 'Inactive')
   .map((s) => ({ ...s, price: tariffPrice(db, s.id, payerType) }));
@@ -204,13 +196,6 @@ export const bedLabel = (db: Db, bedId: string) => {
 };
 export { bedStays, billEstimate, losDays };
 
-/** The patient's open visits and admissions, for the bill header. */
-export const opdVisits = (db: Db, patientId?: string) => db.appointments
-  .filter((a) => (!patientId || a.patientId === patientId) && ['Checked-in', 'In Consultation', 'Completed', 'Booked'].includes(String(a.status)))
-  .sort((a, b) => `${b.date} ${b.time}`.localeCompare(`${a.date} ${a.time}`));
-export const admissionsOf = (db: Db, patientId?: string) => db.admissions
-  .filter((a) => !patientId || a.patientId === patientId)
-  .sort((a, b) => String(b.admittedAt).localeCompare(String(a.admittedAt)));
 
 // ================================================================ bill maths
 export type BillLineIn = { serviceId?: string; name: string; category: string; qty: any; rate: any; gstPct: any; notes?: string; source?: string; ref?: string };
@@ -1042,8 +1027,6 @@ export function cashFlow(fin: FinDb, from: string, to: string) {
   return { rows, inflow, outflow, opening, closing: money(opening + inflow - outflow) };
 }
 
-/** Every pharmacy bill of the patient, shown on the bill so nothing is billed twice. */
-export const pharmacyBillsOf = (patientId: string) => { try { return getPh().bills.filter((b: FRec) => b.patientId === patientId); } catch { return [] as FRec[]; } };
 
 export const billsOf = (fin: FinDb, patientId: string) => fin.bills.filter((b) => b.patientId === patientId && b.status !== 'Cancelled');
 export const advancesOf = (fin: FinDb, patientId: string) => fin.advances.filter((a) => a.patientId === patientId && money(a.balance) > 0.001);

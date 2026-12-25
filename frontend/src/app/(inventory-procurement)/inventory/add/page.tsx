@@ -6,7 +6,7 @@ import { ArrowLeft, Save, AlertCircle, Loader } from "lucide-react";
 import Link from "next/link";
 import { inventoryAPI } from "@/lib/api";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api";
+import { API_URL } from "@/lib/api";
 
 interface Supplier {
     id: string;

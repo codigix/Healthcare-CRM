@@ -5,13 +5,8 @@ import { staffName, tokenLabel, dateTimeOf } from './receptionActions';
 export const FREQUENCIES = ['Once a day', 'Twice a day', 'Three times a day', 'Four times a day', 'At night', 'Every 8 hours', 'Only when needed', 'Before food', 'After food'];
 export const LAB_TESTS = ['Complete blood count (CBC)', 'ESR', 'Blood sugar (fasting)', 'Blood sugar (post meal)', 'HbA1c', 'Lipid profile', 'Liver function test', 'Kidney function test', 'Serum electrolytes', 'Thyroid profile', 'Vitamin D', 'Vitamin B12', 'CRP', 'Troponin', 'PT / INR', 'Blood group and Rh', 'Urine routine', 'Urine culture', 'Blood culture', 'Dengue / malaria test', 'ECG', 'TMT (treadmill test)', 'Holter monitoring (24 h)', 'Cross-match (compatibility)', 'Direct Coombs test (DAT)', 'Indirect Coombs test (ICT)', 'Antibody screening'];
 export const RADIOLOGY_TESTS = ['Chest X-ray', 'X-ray spine', 'X-ray knee', 'X-ray (other)', 'Ultrasound abdomen and pelvis', 'Ultrasound abdomen', 'Ultrasound KUB', 'CT brain', 'CT chest', 'CT abdomen', 'MRI brain', 'MRI spine', 'MRI knee', '2D Echo', 'Doppler study', 'Mammography', 'DEXA scan (bone density)', 'Barium swallow', 'Barium meal follow-through', 'Fluoroscopy (other)'];
-export const ORDER_STATUS = ['Ordered', 'Sample collected', 'In process', 'Completed', 'Cancelled'];
 
-export interface RxItem { medicine: string; dosage: string; frequency: string; duration: string; notes: string }
 
-export function writePrescription(input: { patientId: string; doctorId: string; appointmentId?: string; diagnosis: string; advice: string; items: RxItem[] }): Row {
-  return create('prescriptions', { ...input, items: input.items.map((i) => ({ ...i })), status: 'Issued', issuedAt: new Date().toISOString() });
-}
 
 export function orderTest(input: { patientId: string; doctorId: string; appointmentId?: string; category: string; testName: string; priority: string; notes: string }): Row {
   return create('diagnosticOrders', { ...input, status: 'Ordered', result: '', fileName: '', fileSize: 0, fileData: '', orderedAt: new Date().toISOString(), completedAt: '' });

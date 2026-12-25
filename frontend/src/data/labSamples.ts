@@ -6,7 +6,6 @@
 import { create, update, remove, getDb, DbError, type Db, type Row } from './db';
 import { SPECIMEN } from './diagnostics';
 
-export type SampleStatus = 'Collected' | 'Barcode Generated' | 'Dispatched' | 'Received' | 'Accepted' | 'Processing' | 'Rejected';
 /** Order of the statuses in Sample Tracking (Collection Pending is the state before a sample exists). */
 export const TRACK_STEPS = ['Collection Pending', 'Collected', 'Barcode Generated', 'Dispatched', 'Received', 'Accepted', 'Processing'] as const;
 export interface SampleEvent { status: string; by: string; at: string; location: string; remarks?: string }

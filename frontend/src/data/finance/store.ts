@@ -32,7 +32,6 @@ export class FinError extends Error {
   constructor(message: string) { super(message); this.name = 'FinError'; }
 }
 
-const STORAGE_KEY = 'medixpro.finance.v1';
 
 /** Cash and bank accounts every hospital starts with; more can be added on the Cash & Bank page. */
 const DEFAULT_ACCOUNTS: FRec[] = [
@@ -64,7 +63,7 @@ function persist() { markChanged('finance'); }
 /** The data loaded from the server (pages are shown only after it is loaded); the starter data before that and on the server render. */
 function load(): FinDb { return state ?? SERVER_DB; }
 registerStore({
-  key: 'finance', legacyKey: STORAGE_KEY, get: () => state, set: (next: FinDb) => { state = next; emit(); },
+  key: 'finance', get: () => state, set: (next: FinDb) => { state = next; emit(); },
   initial: fresh, upgrade: (saved: any) => ({ ...fresh(), ...saved }) as FinDb,
 });
 

@@ -39,7 +39,7 @@ export default function DataServerGate({ children }: { children: React.ReactNode
       {children}
       {s.offline && (
         <div data-testid="data-server-unsaved" style={{ position: "fixed", bottom: 16, left: "50%", transform: "translateX(-50%)", zIndex: 1000, padding: "8px 14px", borderRadius: 8, background: "#b45309", color: "#fff", fontSize: 13, boxShadow: "0 2px 10px rgba(0,0,0,.2)" }}>
-          The server cannot be reached: your latest changes are not saved yet. Retrying… Keep this page open.
+          {s.error} Your latest changes are not saved yet. Retrying… Keep this page open.
         </div>
       )}
     </>

@@ -50,15 +50,3 @@ export const ipdNurseMenuItem: NavItem = {
   ],
 };
 
-/** Pharmacy and billing only give their discharge clearance, so they see the pages they need. */
-export const ipdClearanceItem: NavItem = {
-  icon: BedDouble,
-  label: "In-Patient Management",
-  href: "/ipd/discharge",
-  subItems: [
-    { label: "Admitted / Discharged Patient List", href: "/ipd/patients" },
-    { label: "Discharge", href: "/ipd/discharge" },
-    { label: "Bed Status", href: "/ipd/bed-status" },
-    { label: "Reports", href: "/ipd/reports" },
-  ],
-};

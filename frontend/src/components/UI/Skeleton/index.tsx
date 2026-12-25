@@ -147,19 +147,4 @@ export function DetailPageSkeleton() {
   );
 }
 
-/** Dashboard: header, KPI cards and two chart panels. */
-export function DashboardSkeleton() {
-  return (
-    <div role="status" aria-busy="true" aria-label="Loading page" className="w-full space-y-6">
-      <PageHeaderSkeleton />
-      <StatCardsSkeleton count={4} />
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        <Skeleton className="h-64 w-full rounded-xl" />
-        <Skeleton className="h-64 w-full rounded-xl" />
-      </div>
-      <TableSkeleton rows={4} cols={5} />
-      <span className="sr-only">Loading…</span>
-    </div>
-  );
-}
 export default PageSkeleton;

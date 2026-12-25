@@ -11,9 +11,9 @@
  *   inventory: commit + stockIn / stockOutBatch, savePR, saveAdjustment ...
  */
 import { create as dbCreate, getDb, remove as dbRemove, transaction, update as dbUpdate, DbError, type Db, type Row } from '../db';
-import { dispense as rxDispense, markUnavailable as rxMarkUnavailable, stockFor, patientLabel, calcQuantity, ROUTES, FOOD } from '../consultation';
+import { dispense as rxDispense, markUnavailable as rxMarkUnavailable, stockFor, patientLabel, ROUTES, FOOD } from '../consultation';
 import { FREQUENCIES } from '../clinical';
-import { type Actor, type InvDb, type Rec, InvError, actorName, addDays, blank, byId, commit, daysBetween, getInv, logTo, nextCode, norm, nowIso, round2, today } from '../inventory/store';
+import { type Actor, type InvDb, type Rec, InvError, actorName, addDays, blank, byId, commit, getInv, logTo, nextCode, norm, nowIso, round2, today } from '../inventory/store';
 import { heldQty, isExpired, itemOf, onHand, stockIn, stockOutBatch } from '../inventory/stock';
 import { GST_RATES } from '../inventory/items';
 import { savePR, poPending } from '../inventory/procurement';
@@ -62,7 +62,6 @@ export function audit(d: PhDb, user: Actor, area: string, action: string, ref = 
 
 // ================================================================ medicine <-> inventory item link
 export const medOf = (db: Db, id: string) => db.medicineStock.find((m) => m.id === id);
-export const itemIdOf = (ph: PhDb, medId: string) => ph.links[medId] || '';
 export const metaOf = (ph: PhDb, medId: string) => ph.meta[medId] || {};
 
 const UNIT_BY_FORM: Record<string, string> = { Tablet: 'Tablet', Capsule: 'Capsule', Syrup: 'Bottle', Injection: 'Vial', Infusion: 'Bottle', Inhaler: 'Piece', Sachet: 'Pack', Ointment: 'Piece', Drops: 'Bottle', Other: 'Piece' };
@@ -706,7 +705,6 @@ export function verifyControlled(f: { medId: string; physical: string | number; 
 }
 
 // ================================================================ small helpers for pages
-export const daysTo = (date: string) => (date ? daysBetween(today(), date) : Infinity);
 export const patientName = (db: Db, id: string) => patientLabel(db, id) || '-';
 export { DbError };
 
@@ -722,8 +720,6 @@ export type ManualRxLine = { medId: string; dosage: string; frequency: string; d
 export type ManualRxForm = { patientId: string; doctorId: string; diagnosis: string; rxDate: string; notes: string; lines: ManualRxLine[] };
 export const emptyManualLine = (): ManualRxLine => ({ medId: '', dosage: '', frequency: '', duration: '', route: 'Oral', food: '', quantity: '', notes: '' });
 export const emptyManualRx = (): ManualRxForm => ({ patientId: '', doctorId: '', diagnosis: '', rxDate: today(), notes: '', lines: [emptyManualLine()] });
-/** Quantity worked out from dose, times a day and days (same rule as the doctor's prescription); '' when it cannot be worked out. */
-export const suggestRxQty = (l: Pick<ManualRxLine, 'dosage' | 'frequency' | 'duration'>) => { const q = calcQuantity({ dosage: l.dosage, frequency: l.frequency, duration: l.duration }); return q ? String(q) : ''; };
 
 const rxLineUsed = (l: ManualRxLine) => !!(l.medId || l.customName || l.dosage || l.frequency || l.duration || l.quantity);
 /** Field errors keyed by field ('patientId', 'doctorId', 'diagnosis', 'rxDate', 'lines', or 'line0.dosage' ...). Empty when the form is valid. */

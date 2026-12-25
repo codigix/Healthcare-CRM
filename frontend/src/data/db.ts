@@ -44,7 +44,6 @@ export class DbError extends Error {
   constructor(message: string) { super(message); this.name = 'DbError'; }
 }
 
-const STORAGE_KEY = 'medixpro.hospital-admin.v1';
 export const emptyDb = (): Db => Object.fromEntries(COLLECTIONS.map((c) => [c, [] as Row[]])) as unknown as Db;
 const SERVER_DB: Db = emptyDb();
 
@@ -70,7 +69,7 @@ function upgradeDb(saved: any): Db {
 /** The data loaded from the server (pages are shown only after it is loaded); empty lists before that and on the server render. */
 function load(): Db { return state ?? SERVER_DB; }
 registerStore({
-  key: 'hospital-admin', legacyKey: STORAGE_KEY, get: () => state, set: (next: Db) => { state = next; emit(); },
+  key: 'hospital-admin', get: () => state, set: (next: Db) => { state = next; emit(); },
   initial: () => ({ ...emptyDb(), ...buildSeed() }), // collections without starter data (e.g. samples) start as empty lists
   upgrade: upgradeDb,
 });
@@ -124,10 +123,6 @@ const mobileOk = (v: any) => /^[6-9]\d{9}$/.test(digits(v)) && digits(v).length 
 const needTenDigits = (label: string, v: any, optional = false) => {
   if (blank(v)) { if (optional) return; throw new DbError(` is required`); }
   if (digits(v).length !== 10) throw new DbError(` must be 10 digits`);
-};
-const needMobile = (label: string, v: any, optional = false) => {
-  if (blank(v)) { if (optional) return; throw new DbError(`${label} is required`); }
-  if (!mobileOk(v)) throw new DbError(`${label} must be a 10 digit mobile number starting with 6, 7, 8 or 9`);
 };
 
 const RULES: Partial<Record<CollectionName, Rule>> = {
@@ -418,7 +413,7 @@ function syncBeds(next: Db, room: Row) {
   }
 }
 // ---------------------------------------------------------------- writes
-function commit(next: Db) { state = next; if (suspend) return; persist(); emit(); }
+function commit(next: Db) { if (suspend) { state = next; return; } persist(); state = next; emit(); } // persist() refuses a login without the right: then nothing changes
 
 export function create(c: CollectionName, data: Record<string, any>): Row {
   const cur = load(); const d = clean(data);
@@ -496,13 +491,14 @@ export function transaction(work: (tx: { create: typeof create; update: typeof u
   try {
     suspend = true;
     work({ create, update, remove });
+    persist();
   } catch (e) {
     state = before; suspend = false;
     emit();
     throw e;
   }
   suspend = false;
-  persist(); emit();
+  emit();
 }
 let suspend = false;
 

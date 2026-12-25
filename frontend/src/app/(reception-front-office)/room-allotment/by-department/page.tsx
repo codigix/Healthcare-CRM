@@ -5,7 +5,7 @@ import { Search, Filter, MoreVertical, Eye, Edit2, Trash2, Bed, Activity, Shield
 import Link from "next/link";
 import { TableSkeleton } from "@/components/UI/Skeleton";
 
-const API_URL = process.env.NEXT_PUBLIC_API_URL || "http://localhost:5000/api";
+import { API_URL } from "@/lib/api";
 
 interface AllotmentData {
     id: string;
