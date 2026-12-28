@@ -50,11 +50,6 @@ export default function BloodDonorsPage() {
       email: "",
       status: "",
       nextEligible: "",
-      dateOfBirth: "",
-      gender: "",
-      address: "",
-      city: "",
-      phoneNumber: "",
    });
 
    useEffect(() => {
@@ -93,11 +88,6 @@ export default function BloodDonorsPage() {
          nextEligible: donor.nextEligible
             ? new Date(donor.nextEligible).toISOString().split("T")[0]
             : "",
-         dateOfBirth: "",
-         gender: "",
-         address: "",
-         city: "",
-         phoneNumber: "",
       });
       setEditModalOpen(true);
    };
@@ -112,13 +102,14 @@ export default function BloodDonorsPage() {
 
       try {
          const submitData = {
+            name: editFormData.name,
             bloodType: editFormData.bloodType,
             contact: editFormData.contact,
             email: editFormData.email,
             status: editFormData.status,
             nextEligible: editFormData.nextEligible,
          };
-         const response = await bloodBankAPI.createDonor(submitData);
+         const response = await bloodBankAPI.updateDonor(selectedDonor.id, submitData);
 
          if (response.data.success) {
             alert("Donor updated successfully!");
@@ -127,9 +118,8 @@ export default function BloodDonorsPage() {
          } else {
             alert("Error: " + (response.data.error || "Failed to update donor"));
          }
-      } catch (error) {
-         console.error("Error updating donor:", error);
-         alert("Error updating donor");
+      } catch (error: any) {
+         alert(error.response?.data?.error || "Error updating donor");
       }
    };
 
@@ -137,13 +127,11 @@ export default function BloodDonorsPage() {
       if (!selectedDonor) return;
 
       try {
-         alert(
-            "Donor records cannot be deleted. You can mark them as ineligible instead."
-         );
+         await bloodBankAPI.deleteDonor(selectedDonor.id);
          setDeleteModalOpen(false);
-      } catch (error) {
-         console.error("Error deleting donor:", error);
-         alert("Error deleting donor");
+         fetchDonors();
+      } catch (error: any) {
+         alert(error.response?.data?.error || "Error deleting donor");
       }
    };
 
@@ -195,7 +183,7 @@ export default function BloodDonorsPage() {
 
    const columns_0: Column<any>[] = [
       {
-         header: "Donor", accessor: (donor) => (<>\n<div className="flex items-center gap-2">
+         header: "Donor", accessor: (donor) => (<><div className="flex items-center gap-2">
             <div className="w-10 h-10 bg-emerald-500/10 rounded-full flex items-center justify-center font-semibold text-emerald-500">
                {donor.name
                   .split(" ")
@@ -210,40 +198,40 @@ export default function BloodDonorsPage() {
                   {donor.id}
                </div>
             </div>
-         </div>\n</>)
+         </div></>)
       },
       {
-         header: "Blood Type", accessor: (donor) => (<>\n<span
+         header: "Blood Type", accessor: (donor) => (<><span
             className={`px-3 py-1 rounded-full text-xs font-medium ${getBloodTypeColor(
                donor.bloodType
             )}`}
          >
             {donor.bloodType}
-         </span>\n</>)
+         </span></>)
       },
       {
-         header: "Contact", accessor: (donor) => (<>\n<div className="text-mdtext-gray-300">
+         header: "Contact", accessor: (donor) => (<><div className="text-mdtext-gray-300">
             {donor.contact}
-         </div>\n\n<div className="text-xs text-gray-400">
+         </div><div className="text-xs text-gray-400">
                {donor.email}
-            </div>\n</>)
+            </div></>)
       },
       {
-         header: "Last Donation", accessor: (donor) => (<>\n{donor.lastDonation
+         header: "Last Donation", accessor: (donor) => (<>{donor.lastDonation
             ? new Date(donor.lastDonation).toLocaleDateString("en-GB")
-            : "Never"}\n</>)
+            : "Never"}</>)
       },
       {
-         header: "Status", accessor: (donor) => (<>\n<span
+         header: "Status", accessor: (donor) => (<><span
             className={`px-3 py-1 rounded-full text-xs font-medium ${getStatusColor(
                donor.status
             )}`}
          >
             {donor.status}
-         </span>\n</>)
+         </span></>)
       },
       {
-         header: "Total Donations", accessor: (donor) => (<>\n<span
+         header: "Total Donations", accessor: (donor) => (<><span
             className={`px-3 py-1 rounded text-mdfont-medium ${donor.totalDonations >= 10
                ? "bg-yellow-500/10 text-yellow-500"
                : "text-gray-300"
@@ -251,10 +239,10 @@ export default function BloodDonorsPage() {
          >
             {donor.totalDonations}
             {donor.totalDonations >= 10 && " 🏆"}
-         </span>\n</>)
+         </span></>)
       },
       {
-         header: "Actions", accessor: (donor) => (<>\n<div className="flex items-center gap-2">
+         header: "Actions", accessor: (donor) => (<><div className="flex items-center gap-2">
             <button
                onClick={() => handleViewDetails(donor)}
                className="p-2 hover:bg-blue-500/20 rounded transition-colors"
@@ -276,7 +264,7 @@ export default function BloodDonorsPage() {
             >
                <Trash2 size={16} className="text-red-500" />
             </button>
-         </div>\n</>)
+         </div></>)
       },
    ];
 
@@ -622,6 +610,7 @@ export default function BloodDonorsPage() {
                            }
                            className="input-field w-full"
                         >
+                           <option value="Active">Active</option>
                            <option value="Eligible">Eligible</option>
                            <option value="Ineligible">Ineligible</option>
                            <option value="New Donor">New Donor</option>

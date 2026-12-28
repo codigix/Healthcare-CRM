@@ -1,5 +1,6 @@
 "use client";
 
+import { toast } from "@/lib/toast";
 import { useState, useEffect } from "react";
 
 import {
@@ -66,7 +67,7 @@ export default function AmbulanceListPage() {
             fetchAmbulances();
             setOpenMenuId(null);
          } catch (error) {
-            console.error("Failed to delete ambulance", error);
+            toast.error((error as any).response?.data?.error || (error as any).message || "Failed to delete ambulance");
          }
       }
    };
@@ -116,45 +117,45 @@ export default function AmbulanceListPage() {
 
    const columns_0: Column<any>[] = [
       {
-         header: "ID", accessor: (ambulance) => (<>\n<div className="w-10 h-10 bg-blue-500/10 rounded flex items-center justify-center">
+         header: "ID", accessor: (ambulance) => (<><div className="w-10 h-10 bg-blue-500/10 rounded flex items-center justify-center">
             <AmbulanceIcon className="text-blue-500" size={20} />
-         </div>\n</>)
+         </div></>)
       },
       {
-         header: "Registration", accessor: (ambulance) => (<>\n<div className="font-medium text-white">
+         header: "Registration", accessor: (ambulance) => (<><div className="font-medium text-white">
             {ambulance.registrationNumber}
-         </div>\n</>)
+         </div></>)
       },
-      { header: "Name", accessor: (ambulance) => (<>\n<div className="text-white">{ambulance.name}</div>\n</>) },
+      { header: "Name", accessor: (ambulance) => (<><div className="text-white">{ambulance.name}</div></>) },
       {
-         header: "Status", accessor: (ambulance) => (<>\n<span
+         header: "Status", accessor: (ambulance) => (<><span
             className={`px-3 py-1 rounded-full text-xs font-medium ${getStatusColor(
                ambulance.status
             )}`}
          >
             {ambulance.status}
-         </span>\n</>)
+         </span></>)
       },
       {
-         header: "Driver", accessor: (ambulance) => (<>\n<span className="text-gray-300">
+         header: "Driver", accessor: (ambulance) => (<><span className="text-gray-300">
             {ambulance.driverName}
-         </span>\n</>)
+         </span></>)
       },
       {
-         header: "Phone", accessor: (ambulance) => (<>\n<span className="text-gray-300">
+         header: "Phone", accessor: (ambulance) => (<><span className="text-gray-300">
             {ambulance.driverPhone}
-         </span>\n</>)
+         </span></>)
       },
       {
-         header: "Location", accessor: (ambulance) => (<>\n<div className="flex items-center gap-2">
+         header: "Location", accessor: (ambulance) => (<><div className="flex items-center gap-2">
             <MapPin size={16} className="text-gray-400" />
             <span className="text-gray-300">
                {ambulance.location || "N/A"}
             </span>
-         </div>\n</>)
+         </div></>)
       },
       {
-         header: "Actions", accessor: (ambulance) => (<>\n<div className="flex items-center justify-center">
+         header: "Actions", accessor: (ambulance) => (<><div className="flex items-center justify-center">
             <button
                onClick={() =>
                   setOpenMenuId(
@@ -195,7 +196,7 @@ export default function AmbulanceListPage() {
                   </button>
                </div>
             )}
-         </div>\n</>)
+         </div></>)
       },
    ];
 

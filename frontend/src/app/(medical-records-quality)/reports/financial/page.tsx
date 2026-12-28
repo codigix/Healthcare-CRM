@@ -164,11 +164,11 @@ export default function FinancialReportsPage() {
 
   const columns_0: Column<any>[] = [
     { header: "Month", accessor: "month" },
-    { header: "Revenue", accessor: (row) => (<>\n{row.revenue}\n</>) },
-    { header: "Expenses", accessor: (row) => (<>\n{row.expenses}\n</>) },
-    { header: "Profit", accessor: (row) => (<>\n{row.profit}\n</>) },
+    { header: "Revenue", accessor: (row) => (<>{row.revenue}</>) },
+    { header: "Expenses", accessor: (row) => (<>{row.expenses}</>) },
+    { header: "Profit", accessor: (row) => (<>{row.profit}</>) },
     { header: "Margin", accessor: "margin" },
-    { header: "Growth", accessor: (row) => (<>\n{row.growth}\n</>) },
+    { header: "Growth", accessor: (row) => (<>{row.growth}</>) },
   ];
 
 

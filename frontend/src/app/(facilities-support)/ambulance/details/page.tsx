@@ -1,5 +1,6 @@
 "use client";
 
+import { toast } from "@/lib/toast";
 import { useState, useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 
@@ -79,7 +80,7 @@ function AmbulanceDetailsContent() {
             await ambulanceAPI.delete(ambulanceId!);
             router.push("/ambulance/list");
          } catch (error) {
-            console.error("Failed to delete ambulance", error);
+            toast.error((error as any).response?.data?.error || (error as any).message || "Failed to delete ambulance");
          }
       }
    };
@@ -180,40 +181,40 @@ function AmbulanceDetailsContent() {
 
    const columns_0: Column<any>[] = [
       {
-         header: "Call ID", accessor: (call) => (<>\n<span className="font-medium text-white">
+         header: "Call ID", accessor: (call) => (<><span className="font-medium text-white">
             {call.id}
-         </span>\n</>)
+         </span></>)
       },
       {
-         header: "Date & Time", accessor: (call) => (<>\n<div className="text-white">{call.date}</div>\n\n<div className="text-mdtext-gray-400">
+         header: "Date & Time", accessor: (call) => (<><div className="text-white">{call.date}</div><div className="text-mdtext-gray-400">
             {call.time}
-         </div>\n</>)
+         </div></>)
       },
       {
-         header: "Location", accessor: (call) => (<>\n<div className="flex items-center gap-2">
+         header: "Location", accessor: (call) => (<><div className="flex items-center gap-2">
             <MapPin size={16} className="text-gray-400" />
             <span className="text-gray-300">
                {call.location}
             </span>
-         </div>\n</>)
+         </div></>)
       },
       {
-         header: "Patient", accessor: (call) => (<>\n<span className="text-gray-300">
+         header: "Patient", accessor: (call) => (<><span className="text-gray-300">
             {call.patient}
-         </span>\n</>)
+         </span></>)
       },
       {
-         header: "Duration", accessor: (call) => (<>\n<div className="flex items-center gap-2">
+         header: "Duration", accessor: (call) => (<><div className="flex items-center gap-2">
             <Clock size={16} className="text-gray-400" />
             <span className="text-gray-300">
                {call.duration}
             </span>
-         </div>\n</>)
+         </div></>)
       },
       {
-         header: "Status", accessor: (call) => (<>\n<span className="px-3 py-1 bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 rounded-full text-xs">
+         header: "Status", accessor: (call) => (<><span className="px-3 py-1 bg-emerald-500/10 text-emerald-500 border border-emerald-500/20 rounded-full text-xs">
             {call.status}
-         </span>\n</>)
+         </span></>)
       },
    ];
 

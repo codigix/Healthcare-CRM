@@ -3,6 +3,7 @@ import { insert, one, rows, run, transaction, type Db } from '../config/database
 import { toDate } from '../utils/dates';
 import { forCreate, requireFields, type Fields } from '../utils/fields';
 import { badRequest, HttpError, notFound, type Query } from '../utils/http';
+import { lockUnused } from '../utils/inUse';
 import { Where } from '../utils/where';
 
 const flag = { type: 'flag' } as const;
@@ -44,7 +45,10 @@ export async function updateRoomStatus(id: string, body: any) {
 }
 
 export async function removeRoom(id: string) {
-  await run('DELETE FROM rooms WHERE id = ?', [id]);
+  await transaction(async (db) => {
+    await lockUnused('rooms', id, 'Room', [['room_allotments', 'roomId', 'patient allotment']], 'Change its status instead of deleting it.', db);
+    await run('DELETE FROM rooms WHERE id = ?', [id], db);
+  });
   return { message: 'Room deleted' };
 }
 
@@ -68,6 +72,10 @@ export async function listAllotments(query: Query) {
   return { allotments: (await rows(`${ALLOTMENTS} ${where} ORDER BY ra.createdAt DESC LIMIT 100`, where.params)).map(withRoom) };
 }
 
+/** Allotments with the patient still in the bed. */
+const ACTIVE = "status NOT IN ('Discharged', 'Released')";
+const isActive = (allotment: { status: string }) => !['Discharged', 'Released'].includes(allotment.status);
+
 const findAllotment = async (id: string, db?: Db) => {
   const allotment = await one(`${ALLOTMENTS} WHERE ra.id = ?`, [id], db);
   if (!allotment) throw notFound('Room allotment not found');
@@ -80,6 +88,17 @@ export async function createAllotment(body: any = {}) {
   const id = randomUUID();
   const now = new Date();
   await transaction(async (db) => {
+    // Locked, so two people cannot take the same bed at the same moment.
+    const room = await one('SELECT * FROM rooms WHERE id = ? FOR UPDATE', [body.roomId], db);
+    if (!room) throw notFound('Room not found');
+    const capacity = room.capacity || 1;
+    const taken = await rows(`SELECT bed FROM room_allotments WHERE roomId = ? AND ${ACTIVE}`, [room.id], db);
+    if (taken.length >= capacity) throw new HttpError(409, `Room ${room.roomNumber} is full (${capacity} bed(s)).`);
+    // One screen sends the room number as the bed: that names no bed.
+    if (body.bed && body.bed !== room.roomNumber && taken.some((a) => a.bed === body.bed)) throw new HttpError(409, `Bed ${body.bed} is already occupied.`);
+    if (await one(`SELECT id FROM room_allotments WHERE patientId = ? AND ${ACTIVE} LIMIT 1`, [body.patientId], db)) {
+      throw new HttpError(409, 'This patient already has a bed. Discharge the patient from it first.');
+    }
     await insert('room_allotments', {
       id, patientId: body.patientId, patientName: body.patientName, patientPhone: body.patientPhone ?? null, roomId: body.roomId,
       attendingDoctor: body.attendingDoctor, emergencyContact: body.emergencyContact ?? null, specialRequirements: body.specialRequirements ?? null,
@@ -87,7 +106,7 @@ export async function createAllotment(body: any = {}) {
       status: body.status || 'Occupied', paymentMethod: body.paymentMethod ?? null, insuranceDetails: body.insuranceDetails ?? null,
       additionalNotes: body.additionalNotes ?? null, bed: body.bed || null, createdAt: now, updatedAt: now,
     }, db);
-    await run("UPDATE rooms SET status = 'Occupied', updatedAt = ? WHERE id = ?", [now, body.roomId], db);
+    if (taken.length + 1 >= capacity) await run("UPDATE rooms SET status = 'Occupied', updatedAt = ? WHERE id = ?", [now, room.id], db);
     await run("UPDATE patients SET status = 'Admitted', updatedAt = ? WHERE id = ?", [now, body.patientId], db);
     if (body.recordId) await run("UPDATE records SET status = 'Admitted', updatedAt = ? WHERE id = ?", [now, body.recordId], db);
     else await moveAdmissionRequest(body.patientName, 'Pending Review', 'Admitted', db);
@@ -98,24 +117,29 @@ export async function createAllotment(body: any = {}) {
 const moveAdmissionRequest = (patientName: string, from: string, to: string, db: Db) =>
   run("UPDATE records SET status = ?, updatedAt = ? WHERE patientName = ? AND type = 'Admission Request' AND status = ?", [to, new Date(), patientName, from], db);
 
-/** The patient has left: patient active again, request closed, room free when nobody else is in it. */
+/** The patient has left: patient active again and request closed (unless in another bed too), room free when it has a free bed. */
 async function releaseRoom(allotment: any, db: Db) {
+  if (!isActive(allotment)) return; // left before: the patient or the room may be in use again
   const now = new Date();
-  await run("UPDATE patients SET status = 'Active', updatedAt = ? WHERE id = ?", [now, allotment.patientId], db);
-  await moveAdmissionRequest(allotment.patientName, 'Admitted', 'Discharged', db);
-  await run(`UPDATE rooms SET status = 'Available', updatedAt = ? WHERE id = ?
-    AND NOT EXISTS (SELECT 1 FROM room_allotments WHERE roomId = ? AND status = 'Occupied')`, [now, allotment.roomId, allotment.roomId], db);
+  if (!(await one(`SELECT id FROM room_allotments WHERE patientId = ? AND ${ACTIVE} LIMIT 1`, [allotment.patientId], db))) {
+    await run("UPDATE patients SET status = 'Active', updatedAt = ? WHERE id = ?", [now, allotment.patientId], db);
+    await moveAdmissionRequest(allotment.patientName, 'Admitted', 'Discharged', db);
+  }
+  const { n } = (await one(`SELECT COUNT(*) n FROM room_allotments WHERE roomId = ? AND ${ACTIVE}`, [allotment.roomId], db))!;
+  await run("UPDATE rooms SET status = 'Available', updatedAt = ? WHERE id = ? AND (? = 0 OR (status = 'Occupied' AND ? < capacity))",
+    [now, allotment.roomId, n, n], db);
 }
 
 export async function updateAllotment(id: string, body: any = {}) {
   await transaction(async (db) => {
     const allotment = await findAllotment(id, db);
+    if (body.status && !isActive(allotment) && isActive(body)) throw badRequest('This patient was already discharged. Make a new allotment instead.');
     const changes: Record<string, unknown> = { updatedAt: new Date() };
     if (body.status) changes.status = body.status;
     if (body.expectedDischargeDate) changes.expectedDischargeDate = toDate(body.expectedDischargeDate, 'expectedDischargeDate');
     if (body.additionalNotes !== undefined) changes.additionalNotes = body.additionalNotes;
     await run('UPDATE room_allotments SET ? WHERE id = ?', [changes, id], db);
-    if (body.status === 'Discharged') await releaseRoom(allotment, db);
+    if (body.status && !isActive(body)) await releaseRoom(allotment, db);
   });
   return findAllotment(id);
 }
@@ -129,9 +153,10 @@ export async function removeAllotment(id: string) {
   return { message: 'Room allotment deleted' };
 }
 
-const BED_ROWS = `SELECT r.id, r.roomNumber, r.roomType, r.department, r.floor, r.status, r.capacity, ra.id allotmentId, ra.patientId, ra.patientName,
+const BED_ROWS = `SELECT r.id, r.roomNumber, r.roomType, r.department, r.floor,
+  IF(ra.id IS NOT NULL AND r.status = 'Available', 'Occupied', r.status) status, r.capacity, ra.id allotmentId, ra.patientId, ra.patientName,
   ra.patientPhone, ra.attendingDoctor, ra.allotmentDate, ra.expectedDischargeDate, ra.bed, ra.paymentMethod
-  FROM rooms r LEFT JOIN room_allotments ra ON ra.roomId = r.id AND ra.status NOT IN ('Discharged', 'Released')`;
+  FROM rooms r LEFT JOIN room_allotments ra ON ra.roomId = r.id AND ra.${ACTIVE}`;
 
 function occupancy(beds: any[]) {
   const count = (...statuses: string[]) => beds.filter((b) => statuses.includes(b.status)).length;

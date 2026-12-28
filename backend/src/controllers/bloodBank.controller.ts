@@ -13,6 +13,8 @@ export const removeFromStock = respond((req) => removeStock(req.params.id));
 export const stock = respond(() => blood.stock());
 export const donors = respond(() => blood.donors());
 export const createDonor = created((req) => blood.createDonor(req.body));
+export const updateDonor = respond((req) => blood.updateDonor(req.params.id, req.body));
+export const removeDonor = respond((req) => blood.removeDonor(req.params.id));
 export const issues = respond(() => blood.issues());
 export const createIssue = created((req) => blood.createIssue(req.body));
 export const updateIssue = respond((req) => blood.updateIssue(req.params.id, req.body));

@@ -140,32 +140,32 @@ export default function BloodStockPage() {
    };
 
    const columns_0: Column<any>[] = [
-      { header: "Unit ID", accessor: (unit) => (<>\n{unit.unitId}\n</>) },
+      { header: "Unit ID", accessor: (unit) => (<>{unit.unitId}</>) },
       {
-         header: "Blood Type", accessor: (unit) => (<>\n<span
+         header: "Blood Type", accessor: (unit) => (<><span
             className={`px-3 py-1 rounded-full text-xs font-medium ${unit.bloodType.includes("+")
                ? "bg-blue-500/10 text-blue-500 border border-blue-500/20"
                : "bg-red-500/10 text-red-500 border border-red-500/20"
                }`}
          >
             {unit.bloodType}
-         </span>\n</>)
+         </span></>)
       },
-      { header: "Quantity", accessor: (unit) => (<>\n{unit.quantity}\nunit\n{unit.quantity > 1 ? "s" : ""}\n</>) },
-      { header: "Collection Date", accessor: (unit) => (<>\n{new Date(unit.collectionDate).toLocaleDateString("en-GB")}\n</>) },
-      { header: "Expiry Date", accessor: (unit) => (<>\n{new Date(unit.expiryDate).toLocaleDateString("en-GB")}\n</>) },
+      { header: "Quantity", accessor: (unit) => (<>{unit.quantity} unit{unit.quantity > 1 ? "s" : ""}</>) },
+      { header: "Collection Date", accessor: (unit) => (<>{new Date(unit.collectionDate).toLocaleDateString("en-GB")}</>) },
+      { header: "Expiry Date", accessor: (unit) => (<>{new Date(unit.expiryDate).toLocaleDateString("en-GB")}</>) },
       {
-         header: "Status", accessor: (unit) => (<>\n<span
+         header: "Status", accessor: (unit) => (<><span
             className={`px-3 py-1 rounded-full text-xs font-medium ${unit.status === "Available"
                ? "bg-emerald-500/10 text-emerald-500 border border-emerald-500/20"
                : "bg-orange-500/10 text-orange-500 border border-orange-500/20"
                }`}
          >
             {unit.status}
-         </span>\n</>)
+         </span></>)
       },
       {
-         header: "Actions", accessor: (unit) => (<>\n<div className="flex items-center gap-2">
+         header: "Actions", accessor: (unit) => (<><div className="flex items-center gap-2">
             <button
                onClick={() => handleViewDetails(unit)}
                className="p-2 hover:bg-blue-500/20 rounded transition-colors"
@@ -187,7 +187,7 @@ export default function BloodStockPage() {
             >
                <Trash2 size={16} className="text-red-500" />
             </button>
-         </div>\n</>)
+         </div></>)
       },
    ];
 

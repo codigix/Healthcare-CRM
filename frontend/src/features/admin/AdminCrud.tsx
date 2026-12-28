@@ -58,6 +58,8 @@ export interface AdminCrudProps {
   rowActions?: (r: Row, db: Db, notify: (t: 'ok' | 'err', text: string) => void) => React.ReactNode;
   canEditRow?: (r: Row) => boolean;
   canDeleteRow?: (r: Row) => boolean;
+  /** Why this row may not be deleted now, shown to the user. */
+  whyNotDelete?: (r: Row) => string | undefined;
   /** Embedded in a tab: no big page title. */
   embedded?: boolean;
   addLabel?: string;
@@ -150,6 +152,8 @@ export default function AdminCrud(p: AdminCrudProps) {
   };
 
   const del = (r: Row) => {
+    const refused = p.whyNotDelete?.(r);
+    if (refused) { notify('err', refused); return; }
     const label = cellText(p.columns[0], r) || p.singular;
     if (!window.confirm(`Delete ${p.singular.toLowerCase()} "${label}"? This cannot be undone.`)) return;
     try { remove(p.collection, r.id); notify('ok', `${p.singular} deleted`); } catch (err) { notify('err', errText(err)); }

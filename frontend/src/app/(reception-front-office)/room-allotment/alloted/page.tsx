@@ -188,49 +188,49 @@ export default function AllotedRoomsPage() {
    };
 
    const columns_0: Column<any>[] = [
-      { header: "Allotment ID", accessor: (room) => (<>#\n{room.id.slice(0, 8).toUpperCase()}\n</>) },
+      { header: "Allotment ID", accessor: (room) => (<>#{room.id.slice(0, 8).toUpperCase()}</>) },
       {
-         header: "Patient", accessor: (room) => (<>\n<div>
+         header: "Patient", accessor: (room) => (<><div>
             <p className="text-white font-medium">
                {room.patientName}
             </p>
             <p className="text-gray-400 text-[10px] font-mono mt-0.5 block uppercase">
                UHID: {room.patientId.slice(0, 8)}
             </p>
-         </div>\n</>)
+         </div></>)
       },
-      { header: "Room", accessor: (room) => (<>\n{room.room.roomNumber}\n</>) },
+      { header: "Room", accessor: (room) => (<>{room.room.roomNumber}</>) },
       {
-         header: "Bed Slot", accessor: (room) => (<>\n{room.bed ? (
+         header: "Bed Slot", accessor: (room) => (<>{room.bed ? (
             <span className="px-2.5 py-0.5 bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 rounded text-xs  font-sans">
                {room.bed}
             </span>
          ) : (
             <span className="text-gray-500 italic text-xs">Unspecified</span>
-         )}\n</>)
+         )}</>)
       },
       {
-         header: "Room Type", accessor: (room) => (<>\n<span
+         header: "Room Type", accessor: (room) => (<><span
             className={`px-2 py-1 rounded text-xs font-medium ${getRoomTypeColor(
                room.room.roomType
             )}`}
          >
             {room.room.roomType}
-         </span>\n</>)
+         </span></>)
       },
-      { header: "Department", accessor: (room) => (<>\n{room.room.department}\n</>) },
+      { header: "Department", accessor: (room) => (<>{room.room.department}</>) },
       {
-         header: "Status", accessor: (room) => (<>\n<span
+         header: "Status", accessor: (room) => (<><span
             className={`px-2 py-1 rounded-full text-xs font-medium border ${getStatusColor(
                room.status
             )}`}
          >
             {room.status}
-         </span>\n</>)
+         </span></>)
       },
-      { header: "Doctor", accessor: (room) => (<>\n{room.attendingDoctor}\n</>) },
+      { header: "Doctor", accessor: (room) => (<>{room.attendingDoctor}</>) },
       {
-         header: "Actions", accessor: (room) => (<>\n<div className="flex items-center gap-2">
+         header: "Actions", accessor: (room) => (<><div className="flex items-center gap-2">
             <button
                onClick={() => setViewRoomId(room.id)}
                className="p-1 hover:bg-dark-tertiary rounded text-gray-400 hover:text-emerald-400 transition-colors"
@@ -249,7 +249,7 @@ export default function AllotedRoomsPage() {
             >
                <Trash2 size={16} />
             </button>
-         </div>\n</>)
+         </div></>)
       },
    ];
 

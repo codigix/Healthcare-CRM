@@ -118,17 +118,17 @@ export default function AssetReportsPage() {
     { header: "Asset Name", accessor: "name" },
     { header: "Category", accessor: "category" },
     {
-      header: "Condition", accessor: (a) => (<>\n<span className={`px-2 py-0.5 rounded text-xs font-semibold ${a.condition === "Excellent" || a.condition === "Good"
+      header: "Condition", accessor: (a) => (<><span className={`px-2 py-0.5 rounded text-xs font-semibold ${a.condition === "Excellent" || a.condition === "Good"
         ? "text-emerald-400 bg-emerald-500/10 border border-emerald-500/20"
         : "text-amber-400 bg-amber-500/10 border border-amber-500/20"
         }`}>
         {a.condition}
-      </span>\n</>)
+      </span></>)
     },
     { header: "Assigned Location", accessor: "location" },
     { header: "Qty", accessor: "quantity" },
     { header: "Last Inspected", accessor: "lastMaintained" },
-    { header: "Value (₹)", accessor: (a) => (<>₹\n{a.purchasePrice.toLocaleString()}</>) },
+    { header: "Value (₹)", accessor: (a) => (<>₹{a.purchasePrice.toLocaleString()}</>) },
   ];
 
 

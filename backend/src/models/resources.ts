@@ -44,7 +44,7 @@ export const suppliers: Resource = {
 export const services: Resource = {
   table: 'services', label: 'Service', listKey: 'services',
   fields: {
-    name: required, departmentId: { createOnly: true }, type: required, duration: number, price: number,
+    name: required, departmentId: required, type: required, duration: number, price: number,
     description: text, status: { ...required, default: 'Active' },
   },
   required: ['name', 'departmentId', 'type', 'duration', 'price'], duplicateMessage: 'Service name already exists',

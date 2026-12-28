@@ -43,7 +43,7 @@ export default function InvoiceForm({
         if (invoice) {
             setFormData({
                 ...invoice,
-                patientId: invoice.patient?.id || "",
+                patientId: invoice.patientId || invoice.patient?.id || "",
                 dueDate: invoice.dueDate?.split("T")[0] || "",
             });
         }
@@ -92,8 +92,12 @@ export default function InvoiceForm({
                     onChange={handleChange}
                     className="input-field w-full"
                     required
+                    disabled={Boolean(invoice?.id)}
                 >
                     <option value="">Select Patient</option>
+                    {invoice?.patient && !patients.some((p) => p.id === formData.patientId) && (
+                        <option value={formData.patientId}>{invoice.patient.name}</option>
+                    )}
                     {patients.map((patient) => (
                         <option key={patient.id} value={patient.id}>
                             {patient.name}
@@ -153,7 +157,7 @@ export default function InvoiceForm({
                 </label>
                 <textarea
                     name="notes"
-                    value={formData.notes}
+                    value={formData.notes || ""}
                     onChange={handleChange}
                     className="input-field w-full"
                     placeholder="Add invoice notes..."

@@ -86,28 +86,28 @@ export default function InventoryDashboard() {
       { header: "Issue ID", accessor: "issueId" },
       { header: "Recipient", accessor: "recipient" },
       {
-         header: "Blood Type", accessor: (issue) => (<>\n<span className={`px-2 py-0.5 rounded text-xs font-semibold ${issue.bloodType.includes("+") ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20" : "bg-red-500/10 text-red-400 border border-red-500/20"
+         header: "Blood Type", accessor: (issue) => (<><span className={`px-2 py-0.5 rounded text-xs font-semibold ${issue.bloodType.includes("+") ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20" : "bg-red-500/10 text-red-400 border border-red-500/20"
             }`}>
             {issue.bloodType} ({issue.units} Unit{issue.units > 1 ? "s" : ""})
-         </span>\n</>)
+         </span></>)
       },
       { header: "Doctor", accessor: "requestingDoctor" },
       { header: "Dept", accessor: "department" },
       {
-         header: "Status", accessor: (issue) => (<>\n<span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold ${issue.status === "Approved" ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20" :
+         header: "Status", accessor: (issue) => (<><span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold ${issue.status === "Approved" ? "bg-emerald-500/10 text-emerald-400 border border-emerald-500/20" :
             issue.status === "Pending" ? "bg-orange-500/10 text-orange-400 border border-orange-500/20" :
                "bg-blue-500/10 text-blue-400 border border-blue-500/20"
             }`}>
             {issue.status}
-         </span>\n</>)
+         </span></>)
       },
       {
-         header: "Actions", accessor: (issue) => (<>\n{issue.status === "Pending" ? (
+         header: "Actions", accessor: (issue) => (<>{issue.status === "Pending" ? (
             <button
                onClick={async () => {
                   if (confirm(`Fulfill blood request ${issue.issueId}?`)) {
                      try {
-                        const res = await bloodBankAPI.updateIssue(issue.id, { status: "Completed" });
+                        const res = await bloodBankAPI.fulfillIssue(issue.id);
                         if (res.data && res.data.success) {
                            alert("Request fulfilled successfully!");
                            const updated = await bloodBankAPI.getIssues();
@@ -117,9 +117,8 @@ export default function InventoryDashboard() {
                         } else {
                            alert("Error: " + (res.data.error || "Failed to fulfill"));
                         }
-                     } catch (e) {
-                        console.error(e);
-                        alert("Error fulfilling request");
+                     } catch (e: any) {
+                        alert(e.response?.data?.error || "Error fulfilling request");
                      }
                   }
                }}
@@ -129,7 +128,7 @@ export default function InventoryDashboard() {
             </button>
          ) : (
             <span className="text-gray-500 text-xs italic">Fulfilled</span>
-         )}\n</>)
+         )}</>)
       },
    ];
 

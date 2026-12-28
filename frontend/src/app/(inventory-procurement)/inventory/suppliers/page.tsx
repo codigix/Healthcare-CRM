@@ -195,12 +195,12 @@ export default function SuppliersPage() {
    });
 
    const columns_0: Column<any>[] = [
-      { header: "ID", accessor: (supplier) => (<>\n{supplier.id}\n</>) },
+      { header: "ID", accessor: (supplier) => (<>{supplier.id}</>) },
       { header: "Name", accessor: "name" },
-      { header: "Category", accessor: (supplier) => (<>\n{supplier.category}\n</>) },
-      { header: "Contact", accessor: (supplier) => (<>\n{supplier.contact}\n</>) },
+      { header: "Category", accessor: (supplier) => (<>{supplier.category}</>) },
+      { header: "Contact", accessor: (supplier) => (<>{supplier.contact}</>) },
       {
-         header: "Rating", accessor: (supplier) => (<>\n<div className="flex items-center gap-1">
+         header: "Rating", accessor: (supplier) => (<><div className="flex items-center gap-1">
             {Array.from({ length: 5 }).map((_, i) => (
                <Star
                   key={i}
@@ -212,21 +212,21 @@ export default function SuppliersPage() {
                   }
                />
             ))}
-         </div>\n</>)
+         </div></>)
       },
       {
-         header: "Status", accessor: (supplier) => (<>\n<span
+         header: "Status", accessor: (supplier) => (<><span
             className={`px-3 py-1 rounded-full text-xs font-medium ${getStatusColor(
                supplier.status
             )}`}
          >
             {supplier.status}
-         </span>\n</>)
+         </span></>)
       },
       {
-         header: "Actions", accessor: (supplier) => (<>\n<button className="text-gray-400 hover:text-white transition-colors">
+         header: "Actions", accessor: (supplier) => (<><button className="text-gray-400 hover:text-white transition-colors">
             •••
-         </button>\n</>)
+         </button></>)
       },
    ];
 

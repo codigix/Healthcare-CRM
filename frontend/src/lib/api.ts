@@ -234,6 +234,8 @@ export const bloodBankAPI = {
  
  getDonors: () => apiClient.get('/blood-bank/blood-donors'),
  createDonor: (data: any) => apiClient.post('/blood-bank/blood-donors', data),
+ updateDonor: (id: string, data: any) => apiClient.put(`/blood-bank/blood-donors/${id}`, data),
+ deleteDonor: (id: string) => apiClient.delete(`/blood-bank/blood-donors/${id}`),
  
  getIssues: () => apiClient.get('/blood-bank/blood-issues'),
  createIssue: (data: any) => apiClient.post('/blood-bank/blood-issues', data),

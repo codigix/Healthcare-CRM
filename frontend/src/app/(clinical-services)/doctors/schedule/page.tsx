@@ -189,11 +189,11 @@ export default function DoctorSchedulePage() {
    };
 
    const columns_0: Column<any>[] = [
-      { header: "Patient", accessor: (apt) => (<>\n{apt.patient?.name || "Unknown Patient"}\n</>) },
-      { header: "Doctor", accessor: (apt) => (<>\n{apt.doctor?.name || "Unassigned"}\n</>) },
-      { header: "Date & Time", accessor: (apt) => (<>\n{new Date(apt.date).toLocaleDateString()}\n{" "}\n\n{formatTime(apt.time)}\n</>) },
+      { header: "Patient", accessor: (apt) => (<>{apt.patient?.name || "Unknown Patient"}</>) },
+      { header: "Doctor", accessor: (apt) => (<>{apt.doctor?.name || "Unassigned"}</>) },
+      { header: "Date & Time", accessor: (apt) => (<>{new Date(apt.date).toLocaleDateString()}{" "}{formatTime(apt.time)}</>) },
       {
-         header: "Status", accessor: (apt) => (<>\n<span
+         header: "Status", accessor: (apt) => (<><span
             className={`px-2 py-1 rounded-full text-xs font-medium ${apt.status === "completed"
                ? "bg-emerald-500/20 text-emerald-500"
                : "bg-blue-500/20 text-blue-500"
@@ -202,7 +202,7 @@ export default function DoctorSchedulePage() {
             {apt.status === "completed"
                ? "Completed"
                : "Confirmed"}
-         </span>\n</>)
+         </span></>)
       },
    ];
 

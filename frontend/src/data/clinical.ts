@@ -1,5 +1,6 @@
 // What the doctor does with a patient: prescriptions and lab / radiology orders, plus the care timeline shown on the patient profile.
-import { create, update, DbError, type Db, type Row } from './db';
+import { create, update, getDb, DbError, type Db, type Row } from './db';
+import { nextRequestNo, type Category } from './diagnostics';
 import { staffName, tokenLabel, dateTimeOf } from './receptionActions';
 
 export const FREQUENCIES = ['Once a day', 'Twice a day', 'Three times a day', 'Four times a day', 'At night', 'Every 8 hours', 'Only when needed', 'Before food', 'After food'];
@@ -9,7 +10,7 @@ export const RADIOLOGY_TESTS = ['Chest X-ray', 'X-ray spine', 'X-ray knee', 'X-r
 
 
 export function orderTest(input: { patientId: string; doctorId: string; appointmentId?: string; category: string; testName: string; priority: string; notes: string }): Row {
-  return create('diagnosticOrders', { ...input, status: 'Ordered', result: '', fileName: '', fileSize: 0, fileData: '', orderedAt: new Date().toISOString(), completedAt: '' });
+  return create('diagnosticOrders', { ...input, requestNo: nextRequestNo(getDb(), input.category as Category), status: 'Ordered', result: '', fileName: '', fileSize: 0, fileData: '', orderedAt: new Date().toISOString(), completedAt: '' });
 }
 
 /** Enter the result (and optionally the report file) of an ordered test. */

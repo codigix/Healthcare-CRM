@@ -143,9 +143,9 @@ export default function InvoicesPage() {
    const insuranceClaims = 5;
 
    const columns_0: Column<any>[] = [
-      { header: "Invoice #", accessor: (invoice) => (<>\n{invoice.id}\n</>) },
+      { header: "Invoice #", accessor: (invoice) => (<>{invoice.id}</>) },
       {
-         header: "Patient", accessor: (invoice) => (<>\n<div className="flex items-center gap-2">
+         header: "Patient", accessor: (invoice) => (<><div className="flex items-center gap-2">
             <div className="w-10 h-10 bg-emerald-500/10 rounded-full flex items-center justify-center font-semibold text-emerald-500">
                {invoice.patient
                   .split(" ")
@@ -160,29 +160,29 @@ export default function InvoicesPage() {
                   {invoice.patientId}
                </div>
             </div>
-         </div>\n</>)
+         </div></>)
       },
       {
-         header: "Date", accessor: (invoice) => (<>\n<div className="text-white">{invoice.date}</div>\n\n<div className="text-mdtext-gray-400">
+         header: "Date", accessor: (invoice) => (<><div className="text-white">{invoice.date}</div><div className="text-mdtext-gray-400">
             {invoice.dueDate}
-         </div>\n</>)
+         </div></>)
       },
-      { header: "Amount", accessor: (invoice) => (<>₹\n{invoice.amount.toFixed(2)}\n</>) },
-      { header: "Balance", accessor: (invoice) => (<>₹\n{invoice.balance.toFixed(2)}\n</>) },
+      { header: "Amount", accessor: (invoice) => (<>₹{invoice.amount.toFixed(2)}</>) },
+      { header: "Balance", accessor: (invoice) => (<>₹{invoice.balance.toFixed(2)}</>) },
       {
-         header: "Status", accessor: (invoice) => (<>\n<span
+         header: "Status", accessor: (invoice) => (<><span
             className={`px-3 py-1 rounded-full text-xs font-medium ${getStatusColor(
                invoice.status
             )}`}
          >
             {invoice.status}
-         </span>\n</>)
+         </span></>)
       },
-      { header: "Insurance", accessor: (invoice) => (<>\n{invoice.insurance}\n</>) },
+      { header: "Insurance", accessor: (invoice) => (<>{invoice.insurance}</>) },
       {
-         header: "Actions", accessor: (invoice) => (<>\n<button className="p-2 hover:bg-gray-500/20 rounded transition-colors">
+         header: "Actions", accessor: (invoice) => (<><button className="p-2 hover:bg-gray-500/20 rounded transition-colors">
             <MoreVertical size={15} className="text-gray-400" />
-         </button>\n</>)
+         </button></>)
       },
    ];
 

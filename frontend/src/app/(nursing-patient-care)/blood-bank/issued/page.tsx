@@ -243,37 +243,37 @@ export default function IssuedBloodPage() {
    ];
 
    const columns_0: Column<any>[] = [
-      { header: "Issue ID", accessor: (issue) => (<>\n{issue.issueId}\n</>) },
+      { header: "Issue ID", accessor: (issue) => (<>{issue.issueId}</>) },
       {
-         header: "Patient", accessor: (issue) => (<>\n<div className="font-medium text-white">
+         header: "Patient", accessor: (issue) => (<><div className="font-medium text-white">
             {issue.recipient}
-         </div>\n</>)
+         </div></>)
       },
       {
-         header: "Blood Type", accessor: (issue) => (<>\n<span
+         header: "Blood Type", accessor: (issue) => (<><span
             className={`px-3 py-1 rounded-full text-xs font-medium ${getBloodTypeColor(
                issue.bloodType
             )}`}
          >
             {issue.bloodType} {issue.units} unit
             {issue.units > 1 ? "s" : ""}
-         </span>\n</>)
+         </span></>)
       },
-      { header: "Issue Date", accessor: (issue) => (<>\n{new Date(issue.issueDate).toLocaleDateString("en-GB")}\n</>) },
-      { header: "Requesting Doctor", accessor: (issue) => (<>\n{issue.requestingDoctor}\n</>) },
-      { header: "Purpose", accessor: (issue) => (<>\n{issue.purpose}\n</>) },
-      { header: "Department", accessor: (issue) => (<>\n{issue.department}\n</>) },
+      { header: "Issue Date", accessor: (issue) => (<>{new Date(issue.issueDate).toLocaleDateString("en-GB")}</>) },
+      { header: "Requesting Doctor", accessor: (issue) => (<>{issue.requestingDoctor}</>) },
+      { header: "Purpose", accessor: (issue) => (<>{issue.purpose}</>) },
+      { header: "Department", accessor: (issue) => (<>{issue.department}</>) },
       {
-         header: "Status", accessor: (issue) => (<>\n<span
+         header: "Status", accessor: (issue) => (<><span
             className={`px-3 py-1 rounded-full text-xs font-medium ${getStatusColor(
                issue.status
             )}`}
          >
             {issue.status}
-         </span>\n</>)
+         </span></>)
       },
       {
-         header: "Actions", accessor: (issue) => (<>\n{(issue.status === "Pending" || issue.status === "Approved") &&
+         header: "Actions", accessor: (issue) => (<>{(issue.status === "Pending" || issue.status === "Approved") &&
             (user?.role?.toLowerCase() === "inventory" || user?.role === "INVENTORY") ? (
             <button
                onClick={async () => {
@@ -305,7 +305,7 @@ export default function IssuedBloodPage() {
             <span className="text-emerald-400 text-xs font-medium">✓ Fulfilled</span>
          ) : (
             <span className="text-gray-500 text-xs italic">{issue.status}</span>
-         )}\n</>)
+         )}</>)
       },
    ];
 

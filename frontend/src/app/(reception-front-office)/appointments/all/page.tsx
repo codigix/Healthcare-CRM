@@ -1,5 +1,6 @@
 "use client";
 
+import { toast } from "@/lib/toast";
 import { useState, useEffect } from "react";
 import { appointmentAPI, doctorAPI, patientAPI, recordsAPI, roomAllotmentAPI } from "@/lib/api";
 import {
@@ -223,7 +224,7 @@ export default function AllAppointmentsPage() {
             await appointmentAPI.delete(id);
             fetchData();
          } catch (error) {
-            console.error("Failed to delete appointment:", error);
+            toast.error((error as any).response?.data?.error || (error as any).message || "Failed to delete appointment");
          }
       }
    };
@@ -286,12 +287,12 @@ export default function AllAppointmentsPage() {
 
    const columns_0: Column<any>[] = [
       {
-         header: "Token Number", accessor: (apt) => (<>\n<span className="bg-dark-tertiary text-gray-300 border border-dark-tertiary/80 px-2.5 py-1 rounded font-mono text-xs  uppercase shadow-sm">
+         header: "Token Number", accessor: (apt) => (<><span className="bg-dark-tertiary text-gray-300 border border-dark-tertiary/80 px-2.5 py-1 rounded font-mono text-xs  uppercase shadow-sm">
             {apt.tokenNumber || "GEN-000"}
-         </span>\n</>)
+         </span></>)
       },
       {
-         header: "Patient Name", accessor: (apt) => (<>\n<div className="flex items-center gap-2">
+         header: "Patient Name", accessor: (apt) => (<><div className="flex items-center gap-2">
             <div className="w-9 h-9 rounded-full bg-emerald-500/10 flex items-center justify-center text-emerald-500 font-semibold text-sm">
                {apt.patient?.name?.charAt(0) || "?"}
             </div>
@@ -301,16 +302,16 @@ export default function AllAppointmentsPage() {
             >
                {apt.patient?.name || "Unknown"}
             </Link>
-         </div>\n</>)
+         </div></>)
       },
       {
-         header: "Department", accessor: (apt) => (<>\n<span className="bg-purple-500/10 text-purple-400 border border-purple-500/20 px-2 py-0.5 rounded text-xs font-semibold">
+         header: "Department", accessor: (apt) => (<><span className="bg-purple-500/10 text-purple-400 border border-purple-500/20 px-2 py-0.5 rounded text-xs font-semibold">
             {apt.department || "General"}
-         </span>\n</>)
+         </span></>)
       },
-      { header: "Doctor", accessor: (apt) => (<>Dr. \n{apt.doctor?.name || "Unassigned"}\n</>) },
+      { header: "Doctor", accessor: (apt) => (<>Dr. {apt.doctor?.name || "Unassigned"}</>) },
       {
-         header: "Date & Time", accessor: (apt) => (<>\n<div className="flex flex-col text-sm">
+         header: "Date & Time", accessor: (apt) => (<><div className="flex flex-col text-sm">
             <span className="text-white font-semibold">
                {new Date(apt.date).toLocaleDateString("en-US", {
                   year: "numeric",
@@ -321,24 +322,24 @@ export default function AllAppointmentsPage() {
             <span className="text-xs text-gray-500 mt-0.5">
                {apt.time}
             </span>
-         </div>\n</>)
+         </div></>)
       },
       {
-         header: "Visit Type", accessor: (apt) => (<>\n<span className="text-gray-300 text-xs font-medium bg-dark-tertiary/45 border border-dark-tertiary/60 px-2 py-0.5 rounded">
+         header: "Visit Type", accessor: (apt) => (<><span className="text-gray-300 text-xs font-medium bg-dark-tertiary/45 border border-dark-tertiary/60 px-2 py-0.5 rounded">
             {apt.visitType || apt.type || "Check-up"}
-         </span>\n</>)
+         </span></>)
       },
       {
-         header: "Appointment Status", accessor: (apt) => (<>\n<span
+         header: "Appointment Status", accessor: (apt) => (<><span
             className={`px-3 py-1 rounded-full text-xs font-medium border ${getStatusColor(
                apt.status
             )}`}
          >
             {apt.status}
-         </span>\n</>)
+         </span></>)
       },
       {
-         header: "Actions", accessor: (apt) => (<>\n<div className="flex items-center justify-end gap-2.5">
+         header: "Actions", accessor: (apt) => (<><div className="flex items-center justify-end gap-2.5">
             {isDoctor && apt.status?.toLowerCase() !== "completed" ? (
                <Link href={`/appointments/consultation/${apt.id}`}>
                   <button
@@ -505,7 +506,7 @@ export default function AllAppointmentsPage() {
                   </button>
                </>
             )}
-         </div>\n</>)
+         </div></>)
       },
    ];
 

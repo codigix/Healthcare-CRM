@@ -1,5 +1,7 @@
 "use client";
 
+import { parseDetails } from "@/lib/parseDetails";
+import { toast } from "@/lib/toast";
 import { useState, useEffect } from "react";
 
 import {
@@ -52,10 +54,7 @@ export default function BirthRecordsPage() {
          setLoading(true);
          const response = await recordsAPI.list(1, 100, "birth");
          const records = response.data.records.map((record: any) => {
-            const details =
-               typeof record.details === "string"
-                  ? JSON.parse(record.details)
-                  : record.details;
+            const details = parseDetails(record.details);
             return {
                id: record.id,
                childName: details.childName || record.patientName || "",
@@ -82,7 +81,7 @@ export default function BirthRecordsPage() {
          setBirthRecords((prev) => prev.filter((r) => r.id !== id));
          setDeleteConfirm({ show: false, id: null });
       } catch (error) {
-         console.error("Failed to delete record:", error);
+         toast.error((error as any).response?.data?.error || (error as any).message || "Failed to delete record");
       }
    };
 
@@ -94,7 +93,7 @@ export default function BirthRecordsPage() {
          );
          setStatusUpdate({ show: false, id: null, status: "" });
       } catch (error) {
-         console.error("Failed to update status:", error);
+         toast.error((error as any).response?.data?.error || (error as any).message || "Failed to update status");
       }
    };
 
@@ -125,13 +124,13 @@ export default function BirthRecordsPage() {
    });
 
    const columns_0: Column<any>[] = [
-      { header: "Record ID", accessor: (record) => (<>\n{record.id}\n</>) },
-      { header: "Child Name", accessor: (record) => (<>\n{record.childName}\n</>) },
-      { header: "Date of Birth", accessor: (record) => (<>\n{record.dateOfBirth}\n</>) },
-      { header: "Parents", accessor: (record) => (<>\n{record.parents}\n</>) },
-      { header: "Attending Doctor", accessor: (record) => (<>\n{record.attendingDoctor}\n</>) },
+      { header: "Record ID", accessor: (record) => (<>{record.id}</>) },
+      { header: "Child Name", accessor: (record) => (<>{record.childName}</>) },
+      { header: "Date of Birth", accessor: (record) => (<>{record.dateOfBirth}</>) },
+      { header: "Parents", accessor: (record) => (<>{record.parents}</>) },
+      { header: "Attending Doctor", accessor: (record) => (<>{record.attendingDoctor}</>) },
       {
-         header: "Status", accessor: (record) => (<>\n<button
+         header: "Status", accessor: (record) => (<><button
             onClick={() =>
                setStatusUpdate({
                   show: true,
@@ -144,10 +143,10 @@ export default function BirthRecordsPage() {
             )}`}
          >
             {record.status}
-         </button>\n</>)
+         </button></>)
       },
       {
-         header: "Actions", accessor: (record) => (<>\n<div className="flex items-center gap-2">
+         header: "Actions", accessor: (record) => (<><div className="flex items-center gap-2">
             <Link href={`/records/birth/edit/${record.id}`}>
                <button className="p-1 hover:bg-dark-tertiary rounded text-gray-400 hover:text-blue-400 transition-colors">
                   <Edit size={16} />
@@ -161,7 +160,7 @@ export default function BirthRecordsPage() {
             >
                <Trash2 size={16} />
             </button>
-         </div>\n</>)
+         </div></>)
       },
    ];
 

@@ -13,6 +13,8 @@ export const config = {
   /** The website's address when it differs from the API's. Without it only the same address is allowed. */
   origin: env.ORIGIN || false,
   jwtSecret: env.JWT_SECRET!,
+  /** Shown to the login page for the quick department logins; only on a developer's PC. */
+  demoPassword: env.NODE_ENV === 'production' ? undefined : env.DEMO_PASSWORD,
   /** Name of the MySQL server this setup is meant for, e.g. the live one. Another server is refused. */
   expectedServer: env.DB_EXPECT_HOST,
   db: {

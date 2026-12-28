@@ -1,5 +1,6 @@
 "use client";
 
+import { toast } from "@/lib/toast";
 import { useState, useEffect, useRef } from "react";
 import {
    Search,
@@ -165,7 +166,6 @@ export default function DepartmentsPage() {
    };
 
    const handleEdit = async (dept: Department) => {
-      setEditingId(dept.id);
       setDoctorSearch("");
       setShowDropdown(false);
       try {
@@ -184,25 +184,14 @@ export default function DepartmentsPage() {
                description: data.description || "",
                assignedDoctors: data.assignedDoctors || [],
             });
-         } else {
-            setEditForm({
-               name: dept.name,
-               head: dept.head || "",
-               status: dept.status,
-               description: dept.description || "",
-               assignedDoctors: [],
-            });
+            setEditingId(dept.id);
+            return;
          }
       } catch (err) {
          console.error("Failed to fetch department details for edit:", err);
-         setEditForm({
-            name: dept.name,
-            head: dept.head || "",
-            status: dept.status,
-            description: dept.description || "",
-            assignedDoctors: [],
-         });
       }
+      // Without its doctors the form must not open: saving it would unassign them all.
+      toast.error("The department could not be loaded. Please try again.");
    };
 
    const selectDoctorInEdit = (docId: string) => {
@@ -245,12 +234,12 @@ export default function DepartmentsPage() {
                body: JSON.stringify(payload),
             });
 
-            if (!response.ok) throw new Error("Failed to save changes");
+            if (!response.ok) throw new Error((await response.json().catch(() => ({}))).error || "Failed to save changes");
 
             setEditingId(null);
             fetchData();
          } catch (err) {
-            console.error("Failed to update department", err);
+            toast.error((err as any).response?.data?.error || (err as any).message || "Failed to update department");
          }
       }
    };
@@ -262,7 +251,7 @@ export default function DepartmentsPage() {
             setDepartments((prev) => prev.filter((dept) => dept.id !== id));
             fetchData();
          } catch (err) {
-            console.error("Failed to delete department", err);
+            toast.error((err as any).response?.data?.error || (err as any).message || "Failed to delete department");
          }
       }
    };
@@ -295,41 +284,41 @@ export default function DepartmentsPage() {
 
    const columns_0: Column<any>[] = [
       {
-         header: "Department Name", accessor: (dept) => (<>\n<div className="font-semibold text-white">{dept.name}</div>\n\n<div className="text-xs text-gray-500 mt-1 max-w-[280px] truncate">
+         header: "Department Name", accessor: (dept) => (<><div className="font-semibold text-white">{dept.name}</div><div className="text-xs text-gray-500 mt-1 max-w-[280px] truncate">
             {dept.description || "No description provided"}
-         </div>\n</>)
+         </div></>)
       },
       {
-         header: "Department Head", accessor: (dept) => (<>\n{dept.head ? (
+         header: "Department Head", accessor: (dept) => (<>{dept.head ? (
             <div className="text-white text-sm flex items-center gap-1.5">
                <User size={14} className="text-emerald-400" />
                {dept.head}
             </div>
          ) : (
             <span className="text-gray-500 text-xs italic">Not Assigned</span>
-         )}\n</>)
+         )}</>)
       },
-      { header: "Doctors Count", accessor: (dept) => (<>\n{dept.doctorsCount !== undefined ? dept.doctorsCount : dept.staffCount}\n</>) },
+      { header: "Doctors Count", accessor: (dept) => (<>{dept.doctorsCount !== undefined ? dept.doctorsCount : dept.staffCount}</>) },
       {
-         header: "Appointments Today", accessor: (dept) => (<>\n{dept.appointmentsToday && dept.appointmentsToday > 0 ? (
+         header: "Appointments Today", accessor: (dept) => (<>{dept.appointmentsToday && dept.appointmentsToday > 0 ? (
             <span className="bg-blue-500/10 text-blue-400 border border-blue-500/20 px-2 py-0.5 rounded-full text-xs  shadow-sm">
                {dept.appointmentsToday} Today
             </span>
          ) : (
             <span className="text-gray-600 text-xs">0 Today</span>
-         )}\n</>)
+         )}</>)
       },
       {
-         header: "Status", accessor: (dept) => (<>\n<span
+         header: "Status", accessor: (dept) => (<><span
             className={`px-2.5 py-0.5 rounded-full text-xs font-medium border ${getStatusColor(
                dept.status
             )}`}
          >
             {dept.status}
-         </span>\n</>)
+         </span></>)
       },
       {
-         header: "Actions", accessor: (dept) => (<>\n<div className="flex items-center justify-end gap-2">
+         header: "Actions", accessor: (dept) => (<><div className="flex items-center justify-end gap-2">
             <button
                onClick={() => handleView(dept)}
                className="p-1.5 bg-dark-tertiary/30 hover:bg-blue-500/20 text-gray-400 hover:text-blue-400 rounded transition-all"
@@ -351,7 +340,7 @@ export default function DepartmentsPage() {
             >
                <Trash2 size={15} />
             </button>
-         </div>\n</>)
+         </div></>)
       },
    ];
 

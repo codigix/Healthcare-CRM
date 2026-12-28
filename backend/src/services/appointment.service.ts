@@ -52,13 +52,14 @@ export async function get(id: string, user?: AuthUser) {
   return one(`SELECT a.*, d.name doctorName, d.specialization, p.name patientName, NULL prescriptionStatus ${JOINS} WHERE a.id = ?`, [id]);
 }
 
-/** Token shown in the queue, e.g. CARD-003: the third booking of that doctor on that day. */
-async function nextToken(doctorId: string, date: Date) {
-  const doctor = await one('SELECT specialization FROM doctors WHERE id = ?', [doctorId]);
+/** Token shown in the queue, e.g. CARD-003: one more than the highest of that doctor on that day. The doctor is locked, so no number is given twice. */
+async function nextToken(doctorId: string, date: Date, db: Db) {
+  const doctor = await one('SELECT specialization FROM doctors WHERE id = ? FOR UPDATE', [doctorId], db);
   if (!doctor) throw badRequest('The selected doctor does not exist');
-  const booked = await one('SELECT COUNT(*) total FROM appointments WHERE doctorId = ? AND DATE(date) = DATE(?)', [doctorId, date]);
+  const last = await one(`SELECT MAX(CAST(SUBSTRING_INDEX(tokenNumber, '-', -1) AS UNSIGNED)) number FROM appointments
+    WHERE doctorId = ? AND DATE(date) = DATE(?) AND tokenNumber REGEXP '-[0-9]+$'`, [doctorId, date], db);
   const code = (doctor.specialization || 'GEN').trim().split(' ')[0].slice(0, 4).toUpperCase();
-  return `${code}-${String(booked.total + 1).padStart(3, '0')}`;
+  return `${code}-${String(Number(last.number ?? 0) + 1).padStart(3, '0')}`;
 }
 
 export async function create(body: any = {}) {
@@ -66,11 +67,11 @@ export async function create(body: any = {}) {
   const date = toDate(body.date)!;
   const id = randomUUID();
   const now = new Date();
-  await insert('appointments', {
+  await transaction(async (db) => insert('appointments', {
     id, doctorId: body.doctorId, patientId: body.patientId, date, time: body.time, roomId: body.roomId || null,
-    tokenNumber: await nextToken(body.doctorId, date), status: 'Scheduled', notes: body.notes || null,
+    tokenNumber: await nextToken(body.doctorId, date, db), status: 'Scheduled', notes: body.notes || null,
     department: body.department || null, visitType: body.visitType || null, createdAt: now, updatedAt: now,
-  });
+  }, db));
   return plain(id);
 }
 

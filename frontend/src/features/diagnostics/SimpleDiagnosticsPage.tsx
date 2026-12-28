@@ -14,7 +14,7 @@ import { useAuthStore } from '@/lib/store';
 import { useDb, type Row } from '@/data/db';
 import { ageOf, dateTimeOf, fullName, patientOf, staffName } from '@/data/receptionActions';
 import { simpleStageOf, scheduleOrder, uploadReportSimple, dispatchSimpleReport, type ScheduleExtra, TEST_PARAMS } from '@/data/labFlow';
-import { SPECIMEN } from '@/data/diagnostics';
+import { SPECIMEN, requestNoOf } from '@/data/diagnostics';
 import type { Category } from '@/data/diagnostics';
 import { useMounted } from '@/features/admin/ui';
 import ReportViewer from './ReportViewer';
@@ -324,7 +324,7 @@ export default function SimpleDiagnosticsPage({ category, initialQ = '' }: { cat
 
   if (!mounted) return <div className="py-16 text-center text-sm text-gray-400">Loading…</div>;
 
-  const orders = db.diagnosticOrders.filter((o) => o.category === category && o.status !== 'Cancelled');
+  const orders = db.diagnosticOrders.filter((o) => o.category === category && o.status !== 'Cancelled').map((o) => (o.requestNo ? o : { ...o, requestNo: requestNoOf(o) }));
   const needle = q.trim().toLowerCase();
   const matchQ = (o: Row) => { if (!needle) return true; const p = patientOf(db, o.patientId); return [String(o.requestNo), fullName(p), String(p?.uhid || ''), String(o.testName || '')].some((v) => v.toLowerCase().includes(needle)); };
   const base = orders.filter(matchQ);

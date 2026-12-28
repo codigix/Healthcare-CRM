@@ -1,5 +1,7 @@
 "use client";
 
+import { parseDetails } from "@/lib/parseDetails";
+import { toast } from "@/lib/toast";
 import { useState, useEffect } from "react";
 
 import {
@@ -51,10 +53,7 @@ export default function DeathRecordsPage() {
          setLoading(true);
          const response = await recordsAPI.list(1, 100, "death");
          const records = response.data.records.map((record: any) => {
-            const details =
-               typeof record.details === "string"
-                  ? JSON.parse(record.details)
-                  : record.details;
+            const details = parseDetails(record.details);
             return {
                id: record.id,
                name: details.name || record.patientName || "",
@@ -80,7 +79,7 @@ export default function DeathRecordsPage() {
          setDeathRecords((prev) => prev.filter((r) => r.id !== id));
          setDeleteConfirm({ show: false, id: null });
       } catch (error) {
-         console.error("Failed to delete record:", error);
+         toast.error((error as any).response?.data?.error || (error as any).message || "Failed to delete record");
       }
    };
 
@@ -92,7 +91,7 @@ export default function DeathRecordsPage() {
          );
          setStatusUpdate({ show: false, id: null, status: "" });
       } catch (error) {
-         console.error("Failed to update status:", error);
+         toast.error((error as any).response?.data?.error || (error as any).message || "Failed to update status");
       }
    };
 
@@ -123,13 +122,13 @@ export default function DeathRecordsPage() {
    });
 
    const columns_0: Column<any>[] = [
-      { header: "Record ID", accessor: (record) => (<>\n{record.id}\n</>) },
-      { header: "Name", accessor: (record) => (<>\n{record.name}\n</>) },
-      { header: "Age", accessor: (record) => (<>\n{record.age}\n</>) },
-      { header: "Date of Death", accessor: (record) => (<>\n{record.dateOfDeath}\n</>) },
-      { header: "Cause of Death", accessor: (record) => (<>\n{record.causeOfDeath}\n</>) },
+      { header: "Record ID", accessor: (record) => (<>{record.id}</>) },
+      { header: "Name", accessor: (record) => (<>{record.name}</>) },
+      { header: "Age", accessor: (record) => (<>{record.age}</>) },
+      { header: "Date of Death", accessor: (record) => (<>{record.dateOfDeath}</>) },
+      { header: "Cause of Death", accessor: (record) => (<>{record.causeOfDeath}</>) },
       {
-         header: "Status", accessor: (record) => (<>\n<button
+         header: "Status", accessor: (record) => (<><button
             onClick={() =>
                setStatusUpdate({
                   show: true,
@@ -142,10 +141,10 @@ export default function DeathRecordsPage() {
             )}`}
          >
             {record.status}
-         </button>\n</>)
+         </button></>)
       },
       {
-         header: "Actions", accessor: (record) => (<>\n<div className="flex items-center gap-2">
+         header: "Actions", accessor: (record) => (<><div className="flex items-center gap-2">
             <Link href={`/records/death/edit/${record.id}`}>
                <button className="p-1 hover:bg-dark-tertiary rounded text-gray-400 hover:text-blue-400 transition-colors">
                   <Edit size={16} />
@@ -159,7 +158,7 @@ export default function DeathRecordsPage() {
             >
                <Trash2 size={16} />
             </button>
-         </div>\n</>)
+         </div></>)
       },
    ];
 

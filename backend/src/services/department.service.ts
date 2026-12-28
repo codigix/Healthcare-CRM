@@ -3,6 +3,7 @@ import { insert, one, rows, run, transaction, type Db } from '../config/database
 import { startOfDay } from '../utils/dates';
 import { forUpdate, type Fields } from '../utils/fields';
 import { badRequest, notFound, paging, type Query } from '../utils/http';
+import { lockUnused } from '../utils/inUse';
 import { Where } from '../utils/where';
 
 const FIELDS: Fields = { name: { keepOnEmpty: true }, head: {}, status: { keepOnEmpty: true }, description: {} };
@@ -70,8 +71,9 @@ export async function update(id: string, body: any = {}) {
 }
 
 export async function remove(id: string) {
-  await plain(id);
   await transaction(async (db) => {
+    await lockUnused('departments', id, 'Department', [['services', 'departmentId', 'service'], ['department_heads', 'departmentId', 'department head'],
+      ['department_units', 'departmentId', 'unit'], ['cost_centers', 'departmentId', 'cost centre']], 'Move or delete them first.', db);
     await unassign(id, db);
     await run('DELETE FROM departments WHERE id = ?', [id], db);
   });

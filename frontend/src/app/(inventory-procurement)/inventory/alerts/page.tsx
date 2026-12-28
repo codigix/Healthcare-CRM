@@ -296,18 +296,18 @@ export default function StockAlertsPage() {
     { header: "Current Stock", accessor: "currentStock" },
     { header: "Min. Level", accessor: "minLevel" },
     {
-      header: "Status", accessor: (item) => (<>\n<span className={`px-2.5 py-1 rounded-full text-xs font-semibold ${getStatusColor(item.status)}`}>
+      header: "Status", accessor: (item) => (<><span className={`px-2.5 py-1 rounded-full text-xs font-semibold ${getStatusColor(item.status)}`}>
         {item.status}
-      </span>\n</>)
+      </span></>)
     },
     { header: "Supplier", accessor: "supplier" },
     {
-      header: "Actions", accessor: (item) => (<>\n<button
+      header: "Actions", accessor: (item) => (<><button
         onClick={() => window.alert(`Restock order query dispatched for ${item.name} to ${item.supplier}`)}
         className="btn-secondary py-1 px-3 text-xs font-semibold text-gray-300 border border-dark-tertiary"
       >
         Procure Item
-      </button>\n</>)
+      </button></>)
     },
   ];
 
@@ -315,15 +315,15 @@ export default function StockAlertsPage() {
     { header: "Request ID", accessor: "id" },
     { header: "Medication Name", accessor: "medicineName" },
     { header: "Qty Requested", accessor: "quantityRequested" },
-    { header: "Notes", accessor: (refill) => (<>\n{refill.notes || "N/A"}\n</>) },
+    { header: "Notes", accessor: (refill) => (<>{refill.notes || "N/A"}</>) },
     {
-      header: "Status", accessor: (refill) => (<>\n<span className={`px-2.5 py-1 rounded-full text-xs font-semibold ${getRefillStatusColor(refill.status)}`}>
+      header: "Status", accessor: (refill) => (<><span className={`px-2.5 py-1 rounded-full text-xs font-semibold ${getRefillStatusColor(refill.status)}`}>
         {refill.status}
-      </span>\n</>)
+      </span></>)
     },
-    { header: "Date", accessor: (refill) => (<>\n{new Date(refill.createdAt).toLocaleDateString()}\n</>) },
+    { header: "Date", accessor: (refill) => (<>{new Date(refill.createdAt).toLocaleDateString()}</>) },
     {
-      header: "Workflow Action", accessor: (refill) => (<>\n{refill.status === "Pending" && (
+      header: "Workflow Action", accessor: (refill) => (<>{refill.status === "Pending" && (
         <button
           onClick={() => handleUpdateRefillStatus(refill.id, "Approved")}
           disabled={refillActionLoading === refill.id}
@@ -331,7 +331,7 @@ export default function StockAlertsPage() {
         >
           {refillActionLoading === refill.id ? "Approving..." : "Approve Request"}
         </button>
-      )}\n\n{refill.status === "Approved" && (
+      )}{refill.status === "Approved" && (
         <button
           onClick={() => handleUpdateRefillStatus(refill.id, "Issued")}
           disabled={refillActionLoading === refill.id}
@@ -344,7 +344,7 @@ export default function StockAlertsPage() {
             </>
           )}
         </button>
-      )}\n\n{refill.status === "Issued" && (
+      )}{refill.status === "Issued" && (
         <button
           onClick={() => handleUpdateRefillStatus(refill.id, "Completed")}
           disabled={refillActionLoading === refill.id}
@@ -357,12 +357,12 @@ export default function StockAlertsPage() {
             </>
           )}
         </button>
-      )}\n\n{refill.status === "Completed" && (
+      )}{refill.status === "Completed" && (
         <span className="text-emerald-500  flex items-center gap-1 justify-center text-xs">
           <CheckCircle2 size={13} />
           Transferred & Closed
         </span>
-      )}\n</>)
+      )}</>)
     },
   ];
 

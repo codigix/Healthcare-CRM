@@ -7,13 +7,19 @@ import { getHr } from '@/data/hr/store';
 
 export const plainName = (v: any) => String(v ?? '').toLowerCase().replace(/\b(dr|mr|mrs|ms|miss|prof)\b\.?/g, '').replace(/[^a-z ]/g, ' ').replace(/\s+/g, ' ').trim();
 
+const isActive = (e: Row) => !['Relieved', 'Terminated'].includes(e.status);
+const samePerson = (e: Row, s: Row) => s.hrEmployeeId === e.id || (e.email && String(s.email || '').toLowerCase() === String(e.email).toLowerCase())
+  || (e.phone && String(s.phone || '') === String(e.phone)) || plainName(s.name) === plainName(`${e.firstName} ${e.lastName}`);
+
+/** True when syncStaffFromHr() would add this person again after a delete. */
+export const isActiveInHr = (staff: Row) => (getHr().employees as Row[]).some((e) => isActive(e) && e.adminStaffId == null && samePerson(e, staff));
+
 export function syncStaffFromHr() {
   if (typeof window === 'undefined') return;
   let hr; let db;
   try { hr = getHr(); db = getDb(); } catch { return; }
-  const known = (e: Row) => (db.staff as Row[]).some((s) => s.hrEmployeeId === e.id || (e.email && String(s.email || '').toLowerCase() === String(e.email).toLowerCase())
-    || (e.phone && String(s.phone || '') === String(e.phone)) || plainName(s.name) === plainName(`${e.firstName} ${e.lastName}`));
-  const missing = (hr.employees as Row[]).filter((e) => !['Relieved', 'Terminated'].includes(e.status) && e.adminStaffId == null && !known(e));
+  const known = (e: Row) => (db.staff as Row[]).some((s) => samePerson(e, s));
+  const missing = (hr.employees as Row[]).filter((e) => isActive(e) && e.adminStaffId == null && !known(e));
   if (!missing.length) return;
   for (const e of missing) {
     try {

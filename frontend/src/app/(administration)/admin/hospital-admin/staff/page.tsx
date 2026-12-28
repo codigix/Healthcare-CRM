@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useState } from 'react';
-import { syncStaffFromHr } from '@/data/hrToStaff';
+import { isActiveInHr, syncStaffFromHr } from '@/data/hrToStaff';
 import { KeyRound, Users } from 'lucide-react';
 import Modal from '@/components/UI/Modal';
 import AdminCrud from '@/features/admin/AdminCrud';
@@ -55,6 +55,7 @@ export default function DoctorStaffMasterPage() {
       {toast && <div className="fixed top-20 right-6 z-[100] max-w-md px-4 py-3 rounded-lg text-sm border shadow-xl bg-emerald-50 border-emerald-300 text-emerald-700" role="status" data-testid="login-toast">{toast} <button onClick={() => setToast('')} className="ml-2 underline text-xs">Dismiss</button></div>}
       <AdminCrud collection="staff" title="Doctor & Staff Master" singular="Staff member" icon={Users} {...staffDef}
         description="Doctors, nurses and staff, the department each one belongs to, and the role they hold in the hospital. Use the key button to give a doctor or nurse a login."
+        whyNotDelete={(r) => (isActiveInHr(r) ? `${r.name} is still an active employee in HR, so the person would be added here again. Relieve them in HR first, or set the status here to Inactive.` : undefined)}
         rowActions={(r) => (LOGIN_TYPES.includes(r.staffType)
           ? <button type="button" title="Login access" onClick={() => setTarget(r)} data-testid={`login-btn-${r.employeeId}`} className="flex items-center gap-1 px-2 py-1 rounded text-xs font-medium text-blue-500 hover:bg-blue-500/10"><KeyRound size={13} />{r.passwordHash ? 'Login' : 'Create login'}</button>
           : null)} />

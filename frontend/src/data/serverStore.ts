@@ -126,7 +126,8 @@ export const useSyncStatus = () => useSyncExternalStore(
 
 // ---------------------------------------------------------------- server calls
 class NotSignedIn extends Error {}
-class NotAllowed extends Error {}
+/** The server will never accept this change, so sending it again cannot help. */
+class Refused extends Error {}
 function signOut() { localStorage.removeItem('token'); window.location.href = '/login'; }
 async function call(method: 'GET' | 'POST', url: string, body?: any): Promise<{ status: number; json: any }> {
   let res: Response;
@@ -137,7 +138,8 @@ async function call(method: 'GET' | 'POST', url: string, body?: any): Promise<{ 
   }
   const json = await res.json().catch(() => ({}));
   if (res.status === 401) throw new NotSignedIn('Your sign-in has ended. Please sign in again.');
-  if (res.status === 403) throw new NotAllowed(json?.error || 'Your login may not do this');
+  if (res.status === 403) throw new Refused(json?.error || 'Your login may not do this');
+  if (res.status === 400 || res.status === 413) throw new Refused(json?.error || 'The server did not accept this change');
   if (!res.ok && res.status !== 409) throw new Error(json?.error || `The data server answered ${res.status}.`);
   return { status: res.status, json };
 }
@@ -190,8 +192,9 @@ async function push(e: Entry) {
     e.failures = 0; e.error = '';
   } catch (err: any) {
     e.busy = false;
-    if (err instanceof NotAllowed) { // trying again cannot help: undo the change and say why
-      e.failures = 0; e.set(clone(e.base)); refreshUnsaved();
+    if (err instanceof Refused) { // undo the change and say why; keep what was entered after it
+      e.failures = 0; e.error = '';
+      rebase(e, e.base, e.version, diffOps(sent, e.get() as any)); refreshUnsaved();
       window.alert(`${err.message}. The change was not saved.`);
       return;
     }

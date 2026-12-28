@@ -3,19 +3,19 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { AlertTriangle, ArrowRight, Download, RotateCcw } from 'lucide-react';
+import { ArrowRight, Download } from 'lucide-react';
 import { useMounted } from '@/features/admin/ui';
-import { exportInventoryJson, resetInventory, today, useInv } from '@/data/inventory/store';
+import { exportInventoryJson, today, useInv } from '@/data/inventory/store';
 import { type Perm, can } from '@/data/inventory/roles';
 import { activeItems, daysLeft, isExpired, onHand, stockState } from '@/data/inventory/stock';
 import { balanceOf, isOverdue } from '@/data/inventory/accounts';
-import { Btn, Dialog, InvPage, Kpi, Note, Section, Stat, fmtDate, itemName, rs, useInvUser, whName, type Msg } from './ui';
+import { Btn, InvPage, Kpi, Note, Section, Stat, fmtDate, itemName, rs, useInvUser, whName, type Msg } from './ui';
 
 type Task = { label: string; n: number; href: string; perm: Perm; color: string };
 
 export function InventoryDashboardPage() {
   const d = useInv(); const mounted = useMounted(); const user = useInvUser(); const router = useRouter();
-  const [msg, setMsg] = useState<Msg>(null); const [reset, setReset] = useState(false);
+  const [msg, setMsg] = useState<Msg>(null);
   if (!mounted) return <div className="evs"><p className="evs-hint">Loading...</p></div>;
   const stockValue = d.batches.filter((b) => b.qty > 0).reduce((a, b) => a + b.qty * b.rate, 0);
   const low = activeItems(d).map((it) => ({ it, q: onHand(d, it.id), st: stockState(it, onHand(d, it.id)) })).filter((x) => ['Out of Stock', 'Below Minimum', 'Reorder'].includes(x.st));
@@ -87,14 +87,10 @@ export function InventoryDashboardPage() {
                 {!expired.length && !expiring.length && <tr><td colSpan={5} className="evs-none">No batch expires in the next 90 days.</td></tr>}</tbody></table>
           </Section>
         </div>
-        <Section title="Demo Data" right={<span className="flex gap-2"><Btn small onClick={exportJson} testid="inv-export"><Download size={13} /><span>Export JSON</span></Btn><Btn small color="#c62828" onClick={() => setReset(true)} testid="inv-reset"><RotateCcw size={13} /><span>Reset demo data</span></Btn></span>}>
-          <p className="evs-sub" style={{ margin: 0 }}>All inventory records are stored as JSON in this browser (no server). Export keeps a copy; reset restores the opening demo data.</p>
+        <Section title="Backup" right={<span className="flex gap-2"><Btn small onClick={exportJson} testid="inv-export"><Download size={13} /><span>Export JSON</span></Btn></span>}>
+          <p className="evs-sub" style={{ margin: 0 }}>All inventory records are saved in the hospital database and shared by every user. Export keeps a copy on this computer.</p>
         </Section>
       </div>
-      {reset && <Dialog title="Reset inventory demo data" onClose={() => setReset(false)} width={480} testid="inv-reset-dlg">
-        <p><AlertTriangle size={14} style={{ display: 'inline', color: '#c62828' }} /> Every inventory record entered in this browser will be replaced with the opening demo data. Other modules are not affected.</p>
-        <div className="flex justify-end gap-2" style={{ marginTop: 10 }}><Btn color="#6b7480" onClick={() => setReset(false)}><span>Cancel</span></Btn><Btn color="#c62828" onClick={() => { resetInventory(); setReset(false); setMsg({ t: 'Inventory data reset to the opening demo data.' }); }} testid="inv-reset-ok"><span>Reset</span></Btn></div>
-      </Dialog>}
     </InvPage>
   );
 }

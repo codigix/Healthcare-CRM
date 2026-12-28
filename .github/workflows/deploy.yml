@@ -28,6 +28,7 @@ jobs:
             # Create this file by hand once those records are confirmed to be in MySQL (docs/json-to-mysql).
             [ -f backend/data/.moved-to-mysql ] || { echo "STOPPED, nothing changed: the JSON data of this server is not confirmed to be in MySQL."; exit 1; }
             for name in DB_HOST DB_PORT DB_USER DB_PASSWORD DB_NAME PORT JWT_SECRET; do grep -qE "^$name=.+" backend/.env || { echo "STOPPED, nothing changed: $name is missing in backend/.env."; exit 1; }; done
+            if grep -qE "^DEMO_PASSWORD=.+" backend/.env; then echo "STOPPED, nothing changed: DEMO_PASSWORD in backend/.env would show a password on the live login page."; exit 1; fi
             cp -a backend/data "$HOME/medixpro-data-$(date +%Y%m%d-%H%M%S)"
             # Next.js edits tsconfig.json during a build; drop that local edit so the pull is never blocked.
             git checkout -- frontend/tsconfig.json
@@ -41,22 +42,30 @@ jobs:
             git diff --cached --quiet || git -c user.name=deploy -c user.email=deploy@localhost commit -q -m "untrack data"
             git reset --keep origin/main || { git reset -q "$old"; echo "STOPPED: local edits on this server block the update."; exit 1; }
 
+            # Reinstall packages only when the lock file or the Node version changed. The mark is written after a complete install,
+            # and lives in node_modules, which npm ci deletes first: a broken install is never taken for a good one.
+            install() { local key; key="$(node -v) $(sha256sum < package-lock.json)"; if [ "$(cat node_modules/.installed-for 2>/dev/null)" = "$key" ]; then echo "Packages unchanged, install skipped."; else npm ci && echo "$key" > node_modules/.installed-for; fi; }
+
             # Backend: the TypeScript build needs devDependencies, so install them all.
             cd backend
-            npm ci
+            install
             npm run build
             cd ..
 
             # Frontend (Next.js). Build into a separate folder so the running site keeps serving its own
             # files during the build; swap the new build in only once it is complete, right before the restart.
             cd frontend
-            npm ci
+            install
             rm -rf .next-build
+            # Start from the live build's cache, so only changed code is compiled again. A copy: a failed build leaves the live one alone.
+            if [ -d .next/cache ]; then mkdir .next-build && cp -a .next/cache .next-build/cache; fi
             # The live build's type files list its own pages; deleted pages there would fail the type check.
             rm -rf .next/types
             NEXT_DIST_DIR=.next-build npm run build
             rm -rf .next-old
             if [ -d .next ]; then mv .next .next-old; fi
+            # The previous build stays for a rollback; its cache (about 1 GB) is not needed for that.
+            rm -rf .next-old/cache
             mv .next-build .next
             cd ..
 

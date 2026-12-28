@@ -1,9 +1,10 @@
 import { randomUUID } from 'crypto';
-import { insert, one, rows, run } from '../config/database';
+import { insert, one, rows, run, transaction } from '../config/database';
 import { isDoctor } from '../middleware/auth';
 import { ageOn, shortDate, startOfDay } from '../utils/dates';
 import { forCreate, forUpdate, type Fields } from '../utils/fields';
 import { badRequest, forbidden, HttpError, notFound, paging, text, type AuthUser, type Query } from '../utils/http';
+import { lockUnused } from '../utils/inUse';
 import { Where } from '../utils/where';
 
 const TEXT_COLUMNS = ['address', 'history', 'bloodGroup', 'firstName', 'middleName', 'lastName', 'title', 'maritalStatus', 'nationality', 'religion',
@@ -96,7 +97,12 @@ export async function update(id: string, body: any = {}) {
 }
 
 export async function remove(id: string) {
-  if (!(await run('DELETE FROM patients WHERE id = ?', [id]))) throw notFound('Patient not found');
+  await transaction(async (db) => {
+    await lockUnused('patients', id, 'Patient', [['appointments', 'patientId', 'appointment'], ['prescriptions', 'patientId', 'prescription'],
+      ['invoices', 'patientId', 'invoice'], ['insurance_claims', 'patientId', 'insurance claim'], ['patient_documents', 'patientId', 'document'],
+      ['consent_forms', 'patientId', 'consent form'], ['room_allotments', 'patientId', 'room allotment']], 'They would be lost, so the patient cannot be deleted.', db);
+    await run('DELETE FROM patients WHERE id = ?', [id], db);
+  });
   return { message: 'Patient deleted successfully' };
 }
 

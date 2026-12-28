@@ -6,6 +6,7 @@ import { allowedOps, levelOf, requireActiveStaff, visible } from '../src/service
 import { ageOn } from '../src/utils/dates';
 import { forCreate, forUpdate } from '../src/utils/fields';
 import { paging } from '../src/utils/http';
+import { lockUnused } from '../src/utils/inUse';
 import { Where } from '../src/utils/where';
 
 test('store: rows are merged by id, rows without an id are kept, the input is not changed', () => {
@@ -92,4 +93,12 @@ test('store access: a staff login stops when the administrator switches it off',
   requireActiveStaff(nurse, hospital);
   for (const change of [{ loginEnabled: 'No' }, { status: 'Inactive' }]) assert.throws(() => requireActiveStaff(nurse, { staff: [{ ...hospital.staff[0], ...change }] }), /switched off/);
   assert.throws(() => requireActiveStaff(as('Nursing', 'local-staff:gone'), hospital), /switched off/);
+});
+
+test('delete: refused while other records belong to the row', async () => {
+  const fake = (row: object | undefined, count: number) => ({ query: async (sql: string) => [sql.includes('COUNT') ? [{ n: count }] : row ? [row] : []] }) as any;
+  const links: [string, string, string][] = [['appointments', 'doctorId', 'appointment']];
+  await assert.rejects(lockUnused('doctors', '1', 'Doctor', links, 'Keep it.', fake({ id: '1' }, 2)), { status: 409, message: 'This doctor has 2 appointment(s). Keep it.' });
+  await assert.rejects(lockUnused('doctors', '1', 'Doctor', links, 'Keep it.', fake(undefined, 0)), { status: 404 });
+  assert.deepEqual(await lockUnused('doctors', '1', 'Doctor', links, 'Keep it.', fake({ id: '1' }, 0)), { id: '1' });
 });

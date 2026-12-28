@@ -174,21 +174,21 @@ export default function LabTestsPage() {
 
    const columns_0: Column<any>[] = [
       {
-         header: "Date", accessor: (record) => (<>\n{new Date(record.date).toLocaleDateString("en-US", {
+         header: "Date", accessor: (record) => (<>{new Date(record.date).toLocaleDateString("en-US", {
             month: "short",
             day: "numeric",
             year: "numeric"
-         })}\n</>)
+         })}</>)
       },
-      { header: "Patient Name", accessor: (record) => (<>\n<span className="text-white font-semibold text-sm">{record.patientName}</span>\n</>) },
-      { header: "Requested Tests", accessor: (record) => (<>\n{parseLabDetails(record.details).request.replace("Recommended Laboratory Tests: ", "")}\n</>) },
+      { header: "Patient Name", accessor: (record) => (<><span className="text-white font-semibold text-sm">{record.patientName}</span></>) },
+      { header: "Requested Tests", accessor: (record) => (<>{parseLabDetails(record.details).request.replace("Recommended Laboratory Tests: ", "")}</>) },
       {
-         header: "Status", accessor: (record) => (<>\n<span className={`px-2.5 py-1 rounded-full text-xs  border ${getStatusStyle(record.status)}`}>
+         header: "Status", accessor: (record) => (<><span className={`px-2.5 py-1 rounded-full text-xs  border ${getStatusStyle(record.status)}`}>
             {record.status}
-         </span>\n</>)
+         </span></>)
       },
       {
-         header: "Actions", accessor: (record) => (<>\n{record.status?.toLowerCase() === "pending" ? (
+         header: "Actions", accessor: (record) => (<>{record.status?.toLowerCase() === "pending" ? (
             <button
                onClick={() => handleOpenReportModal(record)}
                className="px-3.5 py-1.5 text-xs  bg-emerald-500 hover:bg-emerald-600 text-white rounded transition-all shadow shadow-emerald-500/10 flex items-center gap-1.5 ml-auto active:scale-95"
@@ -206,7 +206,7 @@ export default function LabTestsPage() {
                   View Findings
                </button>
             </div>
-         )}\n</>)
+         )}</>)
       },
    ];
 

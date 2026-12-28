@@ -1,5 +1,6 @@
 "use client";
 
+import { toast } from "@/lib/toast";
 import React, { useState, useEffect, useCallback } from 'react';
 import { useRouter } from 'next/navigation';
 import {
@@ -195,7 +196,7 @@ export default function RoomAllotmentPage() {
             await roomAllotmentAPI.update(allotmentId, { status: 'Discharged' });
             setMenuOpenId(null);
             fetchData();
-        } catch (e) { console.error(e); }
+        } catch (e: any) { toast.error(e.response?.data?.error || 'Failed to discharge the patient'); }
     };
 
     // Filtered current allotments

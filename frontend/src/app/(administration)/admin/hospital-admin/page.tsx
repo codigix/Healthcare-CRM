@@ -2,8 +2,8 @@
 
 import React, { useRef, useState } from 'react';
 import Link from 'next/link';
-import { Building2, CheckCircle2, Circle, Lock, ArrowRight, Download, Upload, RotateCcw, Trash2, GitBranch, Network, Wallet, Layers, DoorOpen, BedDouble, Users, Receipt, FileText, ClipboardCheck, BarChart3, Database } from 'lucide-react';
-import { useDb, exportJson, importJson, resetToStarterData, clearAllData, trimAllData, countRows, DbError } from '@/data/db';
+import { Building2, CheckCircle2, Circle, Lock, ArrowRight, Download, Upload, GitBranch, Network, Wallet, Layers, DoorOpen, BedDouble, Users, Receipt, FileText, ClipboardCheck, BarChart3, Database } from 'lucide-react';
+import { useDb, exportJson, importJson, countRows, DbError } from '@/data/db';
 import { computeWorkflow, type StepStatus } from '@/data/workflow';
 import { ADMIN_ROLES } from '@/data/actions';
 import { PageHeader, Panel, useMounted } from '@/features/admin/ui';
@@ -46,7 +46,7 @@ export default function HospitalAdministrationHome() {
   const upload = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0]; e.target.value = '';
     if (!file) return;
-    if (!window.confirm('Replace all current data with the data in this file?')) return;
+    if (!window.confirm('Replace the hospital data of EVERY user with the data in this file? Entries made after the backup was downloaded will be deleted. Download a new backup first.')) return;
     try { importJson(await file.text()); setMsg({ t: 'ok', text: 'Data restored from the file.' }); } catch (err) { setMsg({ t: 'err', text: err instanceof DbError ? err.message : 'Could not read this file.' }); }
   };
 
@@ -112,16 +112,13 @@ export default function HospitalAdministrationHome() {
 
       <Panel title="Saved data">
         <p className="text-sm text-gray-400 flex items-start gap-2"><Database size={16} className="mt-0.5 shrink-0" />
-          This module saves its data as JSON in this browser ({countRows(db)} records). It is not sent to a server, so it stays on this computer. Download a backup before clearing your browser data.</p>
+          This module saves its data in the hospital database ({countRows(db)} records), shared by every user. A backup is a copy on this computer.</p>
         {msg && <p className={`mt-3 text-sm ${msg.t === 'ok' ? 'text-emerald-500' : 'text-red-500'}`} role="status">{msg.text}</p>}
         <div className="flex flex-wrap gap-3 mt-4">
           <button onClick={download} className="flex items-center gap-2 px-4 py-2 bg-dark-tertiary border border-gray-700 rounded-lg text-sm text-white hover:bg-gray-800"><Download size={16} /> Download backup (JSON)</button>
           <button onClick={() => fileRef.current?.click()} className="flex items-center gap-2 px-4 py-2 bg-dark-tertiary border border-gray-700 rounded-lg text-sm text-white hover:bg-gray-800"><Upload size={16} /> Restore from file</button>
           <input ref={fileRef} type="file" accept="application/json,.json" className="hidden" onChange={upload} />
-          <button onClick={() => { if (window.confirm('Replace everything with the starter hospital data?')) { resetToStarterData(); setMsg({ t: 'ok', text: 'Starter data loaded.' }); } }} className="flex items-center gap-2 px-4 py-2 bg-dark-tertiary border border-gray-700 rounded-lg text-sm text-white hover:bg-gray-800"><RotateCcw size={16} /> Load starter data</button>
-          <button onClick={() => { if (window.confirm('Keep only the first 4 rows of every table and delete all the other rows? Download a backup first, this cannot be undone.')) { const n = trimAllData(4); setMsg({ t: 'ok', text: `${n} rows deleted. Every table now has at most 4 rows.` }); } }} className="flex items-center gap-2 px-4 py-2 bg-amber-500/10 border border-amber-500/30 rounded-lg text-sm text-amber-600 hover:bg-amber-500/20" data-testid="trim-data"><Trash2 size={16} /> Keep only 4 rows per table</button>
-        <button onClick={() => { if (window.confirm('Delete ALL hospital administration data? You can then build the hospital from step 1.')) { clearAllData(); setMsg({ t: 'ok', text: 'All data cleared. Start with step 1.' }); } }} className="flex items-center gap-2 px-4 py-2 bg-red-500/10 border border-red-500/30 rounded-lg text-sm text-red-500 hover:bg-red-500/20"><Trash2 size={16} /> Clear all data</button>
-        </div>
+          </div>
       </Panel>
     </div>
   );

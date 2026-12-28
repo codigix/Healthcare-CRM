@@ -18,7 +18,7 @@ import { SearchSelect, type Opt } from '@/features/consultation/SearchSelect';
 import { addDiagnosisName, diagnosisNames } from '@/data/diagnosisMaster';
 import { blankDx, cancelPrescription, discardDraft, saveDiagnosis, type Dx } from '@/data/consultation';
 import { RxPanel } from '@/features/consultation/VisitPanels';
-import { OrderTestModal } from '@/features/clinical/ClinicalForms';
+import { OrderTestDialog } from '@/features/consultation/QuickCheckup';
 
 const errText = (e: unknown) => (e instanceof DbError ? e.message : e instanceof Error ? e.message : 'Something went wrong. Please try again.');
 type Sec = 'exam' | 'diagnosis' | 'prescription';
@@ -93,11 +93,11 @@ function InlineWriter({ encId, onClose }: { encId: string; onClose: () => void }
       <section className="evs-panel" style={{ minHeight: 0 }} data-testid="cr-panel-prescription">
         <QuickDiagnosis enc={enc} readOnly={readOnly} notify={notify} doctorName={p.doctorName} />
         <div style={{ borderTop: '1px solid #dbe3ec', margin: '14px 0 6px' }} />
-        {done.diagnosis && (enc.diagnoses || []).some((d: Row) => String(d?.name || '').trim()) ? <RxPanel {...p} onOrder={() => setOrderOpen(true)} />
+        {done.diagnosis && (enc.diagnoses || []).some((d: Row) => String(d?.name || '').trim()) ? <RxPanel {...p} onOrder={() => setOrderOpen(true)} adviceTextOnly />
           : <><h3>Prescription Medicine</h3><p className="evs-hint" data-testid="cr-rx-wait">Add the diagnosis name above. The medicine form opens here.</p></>}
         {done.prescription && <p className="evs-sub" style={{ marginTop: 12 }} data-testid="cr-next">The prescription is signed and sent to the pharmacy. Advice, certificate and completing the visit are in <Link href={`/doctor/consultation/workspace/${enc.id}?step=complete`} className="evs-link">Patient Visits</Link>.</p>}
       </section>
-      {orderOpen && <OrderTestModal open onClose={() => setOrderOpen(false)} ctx={{ patientId: enc.patientId, doctorId: enc.doctorId, doctors: doctorsOf(db).map((d) => ({ id: d.id, name: d.name })), appointmentId: enc.appointmentId }} onDone={(m) => notify(m)} />}
+      {orderOpen && <OrderTestDialog enc={enc} onClose={() => setOrderOpen(false)} notify={notify} />}
     </div>
   );
 }

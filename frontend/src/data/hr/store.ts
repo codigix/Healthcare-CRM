@@ -92,7 +92,6 @@ export function commit<T>(change: (d: HrDb) => T): T {
   emit();
   return result;
 }
-export function resetHr() { state = fresh(); persist(); emit(); }
 export function exportHrJson() {
   const url = URL.createObjectURL(new Blob([JSON.stringify(load(), null, 1)], { type: 'application/json' }));
   const a = document.createElement('a'); a.href = url; a.download = `medixpro-hr-${today()}.json`; a.click(); URL.revokeObjectURL(url);

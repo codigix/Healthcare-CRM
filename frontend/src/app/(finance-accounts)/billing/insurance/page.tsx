@@ -1,5 +1,6 @@
 "use client";
 
+import { toast } from "@/lib/toast";
 import { useState, useEffect } from "react";
 
 import {
@@ -168,7 +169,7 @@ export default function InsuranceClaimsPage() {
             });
             setIsAddingNew(false);
          } catch (err) {
-            console.error("Failed to add claim", err);
+            toast.error((err as any).response?.data?.error || (err as any).message || "Failed to add claim");
          }
       }
    };
@@ -207,7 +208,7 @@ export default function InsuranceClaimsPage() {
             setClaims(claimsRes.data.claims || []);
             setEditingId(null);
          } catch (err) {
-            console.error("Failed to update claim", err);
+            toast.error((err as any).response?.data?.error || (err as any).message || "Failed to update claim");
          }
       }
    };
@@ -219,43 +220,43 @@ export default function InsuranceClaimsPage() {
             setClaims((prev) => prev.filter((claim) => claim.id !== id));
             setOpenMenuId(null);
          } catch (err) {
-            console.error("Failed to delete claim", err);
+            toast.error((err as any).response?.data?.error || (err as any).message || "Failed to delete claim");
          }
       }
    };
 
    const columns_0: Column<any>[] = [
-      { header: "Claim ID", accessor: (claim) => (<>\n{claim.id}\n</>) },
+      { header: "Claim ID", accessor: (claim) => (<>{claim.id}</>) },
       {
-         header: "Patient", accessor: (claim) => (<>\n<div className="font-medium text-white">
+         header: "Patient", accessor: (claim) => (<><div className="font-medium text-white">
             {claim.patient?.name || "N/A"}
-         </div>\n\n<div className="text-mdtext-gray-400">
+         </div><div className="text-mdtext-gray-400">
                {claim.patientId}
-            </div>\n</>)
+            </div></>)
       },
       {
-         header: "Provider", accessor: (claim) => (<>\n<div className="text-white">{claim.provider}</div>\n\n<div className="text-mdtext-gray-400">
+         header: "Provider", accessor: (claim) => (<><div className="text-white">{claim.provider}</div><div className="text-mdtext-gray-400">
             {claim.policyNumber}
-         </div>\n</>)
+         </div></>)
       },
       {
-         header: "Submitted", accessor: (claim) => (<>\n{claim.submittedDate
+         header: "Submitted", accessor: (claim) => (<>{claim.submittedDate
             ? new Date(claim.submittedDate).toLocaleDateString()
-            : "Not submitted"}\n</>)
+            : "Not submitted"}</>)
       },
-      { header: "Amount", accessor: (claim) => (<>₹\n{convertAmount(claim.amount).toFixed(2)}\n</>) },
+      { header: "Amount", accessor: (claim) => (<>₹{convertAmount(claim.amount).toFixed(2)}</>) },
       {
-         header: "Status", accessor: (claim) => (<>\n<span
+         header: "Status", accessor: (claim) => (<><span
             className={`px-3 py-1 rounded-full text-xs font-medium ${getStatusColor(
                claim.status
             )}`}
          >
             {claim.status}
-         </span>\n</>)
+         </span></>)
       },
       { header: "Type", accessor: "type" },
       {
-         header: "Actions", accessor: (claim) => (<>\n<div className="flex items-center justify-center">
+         header: "Actions", accessor: (claim) => (<><div className="flex items-center justify-center">
             <button
                onClick={() =>
                   setOpenMenuId(
@@ -285,7 +286,7 @@ export default function InsuranceClaimsPage() {
                   </button>
                </div>
             )}
-         </div>\n</>)
+         </div></>)
       },
    ];
 

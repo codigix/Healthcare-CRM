@@ -106,12 +106,12 @@ export default function InventoryPage() {
    const uniqueCategories = Array.from(new Set(items.map((i) => i.category)));
 
    const columns_0: Column<any>[] = [
-      { header: "Item ID", accessor: (item) => (<>\n{item.id.slice(0, 8)}\n</>) },
-      { header: "Name", accessor: (item) => (<>\n<div className="font-medium">{item.name}</div>\n</>) },
-      { header: "Category", accessor: (item) => (<>\n{item.category}\n</>) },
-      { header: "Stock Level", accessor: (item) => (<>\n{item.initialQuantity}\n</>) },
+      { header: "Item ID", accessor: (item) => (<>{item.id.slice(0, 8)}</>) },
+      { header: "Name", accessor: (item) => (<><div className="font-medium">{item.name}</div></>) },
+      { header: "Category", accessor: (item) => (<>{item.category}</>) },
+      { header: "Stock Level", accessor: (item) => (<>{item.initialQuantity}</>) },
       {
-         header: "Status", accessor: (item) => (<>\n<span
+         header: "Status", accessor: (item) => (<><span
             className={`px-3 py-1 rounded-full text-xs font-medium ${getStatusColor(
                item.initialQuantity,
                item.reorderLevel
@@ -121,18 +121,18 @@ export default function InventoryPage() {
                item.initialQuantity,
                item.reorderLevel
             )}
-         </span>\n</>)
+         </span></>)
       },
       {
          header: "Unit Price", accessor: (item) => (<>₹
-            \n{typeof item.purchasePrice === "string"
+            {typeof item.purchasePrice === "string"
                ? parseFloat(item.purchasePrice).toFixed(2)
-               : item.purchasePrice.toFixed(2)}\n</>)
+               : item.purchasePrice.toFixed(2)}</>)
       },
       {
-         header: "Actions", accessor: (item) => (<>\n<button className="p-2 hover:bg-gray-500/20 rounded transition-colors">
+         header: "Actions", accessor: (item) => (<><button className="p-2 hover:bg-gray-500/20 rounded transition-colors">
             <MoreVertical size={15} className="text-gray-400" />
-         </button>\n</>)
+         </button></>)
       },
    ];
 

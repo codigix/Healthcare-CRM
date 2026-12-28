@@ -89,6 +89,8 @@ export default function LoginPage() {
             }
         };
         fetchDummyLogins();
+        // Gets the dashboard page ready while the user signs in: `next dev` only builds a page when it is first asked for.
+        fetch("/dashboard").catch(() => {});
     }, []);
 
     const { setAuth } = useAuthStore();
@@ -106,9 +108,7 @@ export default function LoginPage() {
             localStorage.setItem("token", token);
             setAuth(user, token);
             setSuccess("Logged in successfully! Redirecting...");
-            setTimeout(() => {
-                window.location.href = "/dashboard";
-            }, 1000);
+            window.location.href = "/dashboard";
         } catch (err: any) {
             if (!err.response) {
                 setError(`Unable to connect to the backend server (${API_URL}). Please verify that your backend server is running and accessible.`);
@@ -158,9 +158,7 @@ export default function LoginPage() {
             localStorage.setItem("token", token);
             setAuth(user, token);
             setSuccess("Account registered successfully! Welcome aboard.");
-            setTimeout(() => {
-                window.location.href = "/dashboard";
-            }, 1500);
+            window.location.href = "/dashboard";
         } catch (err: any) {
             if (!err.response) {
                 setError(`Unable to connect to the backend server (${API_URL}). Please verify that your backend server is running and accessible.`);
@@ -255,7 +253,7 @@ export default function LoginPage() {
                         <aside className="ecl-card ecl-rise" style={{ animationDelay: "120ms" }} data-testid="demo-panel">
                             <div className="ecl-card-band"><h2>Quick Department Logins</h2><span className="ecl-badge">Demo</span></div>
                             <div className="ecl-card-body">
-                                <p className="text-sm text-gray-500 mb-4">Pick a department to fill in its email, then type the password.</p>
+                                <p className="text-sm text-gray-500 mb-4">{sortedDemo.some((u) => u.password) ? "Pick a department to fill in its email and password, then press Access Dashboard." : "Pick a department to fill in its email, then type the password."}</p>
                                 {sortedDemo.length > 0 ? (
                                     <div className="grid grid-cols-1 sm:grid-cols-2 gap-3" data-testid="demo-grid">
                                         {sortedDemo.map((user, i) => {
@@ -263,7 +261,7 @@ export default function LoginPage() {
                                             const Icon = dept.icon; const ac = ACCENT[dept.role] || "#0d59a0";
                                             return (
                                                 <button key={user.id} type="button" disabled={loading} data-demo={dept.label}
-                                                    onClick={() => { setLoginEmail(user.email); setLoginPassword(""); }}
+                                                    onClick={() => { setLoginEmail(user.email); setLoginPassword(user.password || ""); }}
                                                     className="ecl-demo-card" style={{ ["--ac" as any]: ac, ["--i" as any]: i }}>
                                                     <span className="ecl-demo-icon"><Icon size={20} /></span>
                                                     <span className="min-w-0 text-left flex-1">

@@ -66,12 +66,6 @@ export function commit<T>(change: (d: InvDb) => T): T {
   return result;
 }
 
-/** Puts the starter data back (used by "Reset demo data"). */
-export function resetInventory() {
-  state = fresh();
-  persist();
-  emit();
-}
 export function exportInventoryJson() {
   const url = URL.createObjectURL(new Blob([JSON.stringify(load(), null, 1)], { type: 'application/json' }));
   const a = document.createElement('a'); a.href = url; a.download = `medixpro-inventory-${today()}.json`; a.click(); URL.revokeObjectURL(url);

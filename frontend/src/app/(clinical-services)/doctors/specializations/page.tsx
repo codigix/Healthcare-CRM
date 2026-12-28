@@ -1,5 +1,6 @@
 "use client";
 
+import { toast } from "@/lib/toast";
 import { useState, useEffect } from "react";
 
 import {
@@ -88,7 +89,7 @@ export default function SpecializationsPage() {
             await fetchSpecializations();
             setEditingId(null);
          } catch (err) {
-            console.error("Failed to update specialization", err);
+            toast.error((err as any).response?.data?.error || (err as any).message || "Failed to update specialization");
          }
       }
    };
@@ -100,7 +101,7 @@ export default function SpecializationsPage() {
             setSpecializations((prev) => prev.filter((spec) => spec.id !== id));
             setOpenMenuId(null);
          } catch (err) {
-            console.error("Failed to delete specialization", err);
+            toast.error((err as any).response?.data?.error || (err as any).message || "Failed to delete specialization");
          }
       }
    };
@@ -121,7 +122,7 @@ export default function SpecializationsPage() {
          }
          setOpenMenuId(null);
       } catch (err) {
-         console.error("Failed to toggle specialization status", err);
+         toast.error((err as any).response?.data?.error || (err as any).message || "Failed to toggle specialization status");
       }
    };
 
@@ -144,7 +145,7 @@ export default function SpecializationsPage() {
             });
             setIsAddingNew(false);
          } catch (err) {
-            console.error("Failed to add specialization", err);
+            toast.error((err as any).response?.data?.error || (err as any).message || "Failed to add specialization");
          }
       }
    };
@@ -159,23 +160,23 @@ export default function SpecializationsPage() {
 
    const columns_0: Column<any>[] = [
       {
-         header: "Name", accessor: (specialization) => (<>\n<span className="font-medium">
+         header: "Name", accessor: (specialization) => (<><span className="font-medium">
             {specialization.name}
-         </span>\n</>)
+         </span></>)
       },
-      { header: "Description", accessor: (specialization) => (<>\n{specialization.description || "N/A"}\n</>) },
+      { header: "Description", accessor: (specialization) => (<>{specialization.description || "N/A"}</>) },
       {
-         header: "Department", accessor: (specialization) => (<>\n<span className="text-yellow-500">
+         header: "Department", accessor: (specialization) => (<><span className="text-yellow-500">
             {specialization.department}
-         </span>\n</>)
+         </span></>)
       },
       {
-         header: "Doctors", accessor: (specialization) => (<>\n<span className="text-blue-500 font-medium">
+         header: "Doctors", accessor: (specialization) => (<><span className="text-blue-500 font-medium">
             {specialization.doctorCount}
-         </span>\n</>)
+         </span></>)
       },
       {
-         header: "Status", accessor: (specialization) => (<>\n<span
+         header: "Status", accessor: (specialization) => (<><span
             className={`px-3 py-1 rounded-full text-xs font-medium ${specialization.status === "active"
                ? "bg-emerald-500/20 text-emerald-500"
                : "bg-yellow-500/20 text-yellow-500"
@@ -184,10 +185,10 @@ export default function SpecializationsPage() {
             {specialization.status === "active"
                ? "Active"
                : "Inactive"}
-         </span>\n</>)
+         </span></>)
       },
       {
-         header: "Actions", accessor: (specialization) => (<>\n<div className="flex items-center justify-center">
+         header: "Actions", accessor: (specialization) => (<><div className="flex items-center justify-center">
             <button
                onClick={() =>
                   setOpenMenuId(
@@ -234,7 +235,7 @@ export default function SpecializationsPage() {
                   </button>
                </div>
             )}
-         </div>\n</>)
+         </div></>)
       },
    ];
 

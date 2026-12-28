@@ -1,5 +1,6 @@
 "use client";
 
+import { toast } from "@/lib/toast";
 import { useState, useEffect } from "react";
 
 import {
@@ -121,7 +122,7 @@ export default function AmbulanceCallsPage() {
         try {
             await emergencyCallsAPI.updateStatus(callId, newStatus);
         } catch (error) {
-            console.error("Failed to update call status", error);
+            toast.error((error as any).response?.data?.error || (error as any).message || "Failed to update call status");
             setCalls(calls);
         }
     };

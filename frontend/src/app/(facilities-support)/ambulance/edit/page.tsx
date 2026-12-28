@@ -1,68 +1,47 @@
 "use client";
 
-import { useState, useEffect, Suspense } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { Suspense, useEffect, useState } from "react";
 
-import { ArrowLeft } from "lucide-react";
+import { ArrowLeft, Truck } from "lucide-react";
 import Link from "next/link";
+import { useRouter, useSearchParams } from "next/navigation";
 import { ambulanceAPI } from "@/lib/api";
 
 function EditAmbulanceContent() {
     const router = useRouter();
-    const searchParams = useSearchParams();
-    const ambulanceId = searchParams.get("id");
+    const ambulanceId = useSearchParams().get("id");
     const [loading, setLoading] = useState(false);
+    const [ready, setReady] = useState(false);
     const [error, setError] = useState("");
-    const [fetchLoading, setFetchLoading] = useState(true);
 
     const [formData, setFormData] = useState({
-        registration: "",
-        model: "",
-        year: new Date().getFullYear(),
-        type: "",
-        status: "Available",
-        driver: "",
+        name: "",
+        registrationNumber: "",
+        driverName: "",
+        driverPhone: "",
+        status: "available",
         location: "",
-        fuelType: "Diesel",
-        mileage: "",
-        capacity: "",
-        lastMaintenance: "",
-        nextMaintenance: "",
     });
 
     useEffect(() => {
-        if (ambulanceId) {
-            fetchAmbulance();
+        if (!ambulanceId) {
+            setError("No ambulance was chosen");
+            return;
         }
+        ambulanceAPI.get(ambulanceId)
+            .then(({ data }) => {
+                setFormData({
+                    name: data.name || "",
+                    registrationNumber: data.registrationNumber || "",
+                    driverName: data.driverName || "",
+                    driverPhone: data.driverPhone || "",
+                    status: data.status || "available",
+                    location: data.location || "",
+                });
+                setReady(true);
+            })
+            .catch((err) => setError(err.response?.data?.error || "Failed to fetch ambulance details"));
     }, [ambulanceId]);
-
-    const fetchAmbulance = async () => {
-        try {
-            setFetchLoading(true);
-            const response = await ambulanceAPI.get(ambulanceId!);
-            const data = response.data;
-            setFormData({
-                registration: data.registration || "",
-                model: data.model || "",
-                year: data.year || new Date().getFullYear(),
-                type: data.type || "",
-                status: data.status || "Available",
-                driver: data.driver || "",
-                location: data.location || "",
-                fuelType: data.fuelType || "Diesel",
-                mileage: data.mileage || "",
-                capacity: data.capacity || "",
-                lastMaintenance: data.lastMaintenance || "",
-                nextMaintenance: data.nextMaintenance || "",
-            });
-        } catch (err: any) {
-            setError(
-                err.response?.data?.error || "Failed to fetch ambulance details"
-            );
-        } finally {
-            setFetchLoading(false);
-        }
-    };
 
     const handleChange = (
         e: React.ChangeEvent<
@@ -92,262 +71,161 @@ function EditAmbulanceContent() {
         }
     };
 
-    if (fetchLoading) {
-        return (
-            <div className="flex justify-center items-center py-8">
-                <div className="text-gray-400">Loading...</div>
-            </div>
-        );
-    }
-
     return (
-        <div className="space-y-6">
-            <div className="flex items-center gap-4">
-                <Link
-                    href={`/ambulance/details?id=${ambulanceId}`}
-                    className="p-2 hover:bg-dark-tertiary rounded transition-colors"
-                >
-                    <ArrowLeft size={20} />
-                </Link>
-                <div>
-                    <h1 className="text-3xl  mb-2">Edit Ambulance</h1>
-                    <p className="text-gray-400">
-                        Update ambulance information and details.
-                    </p>
+        <>
+            <div className="space-y-6">
+                <div className="flex items-center gap-4">
+                    <Link
+                        href="/ambulance/list"
+                        className="p-2 hover:bg-dark-tertiary rounded transition-colors"
+                    >
+                        <ArrowLeft size={24} />
+                    </Link>
+                    <div>
+                        <h1 className="text-3xl  mb-2">Edit Ambulance</h1>
+                        <p className="text-gray-400">
+                            Update the details of this ambulance.
+                        </p>
+                    </div>
+                </div>
+
+                <div className="card">
+                    <form onSubmit={handleSubmit}>
+                        {error && (
+                            <div className="mb-6 p-4 bg-red-500/10 border border-red-500/20 rounded text-red-400 text-sm">
+                                {error}
+                            </div>
+                        )}
+
+                        <div className="space-y-6">
+                            <div>
+                                <h3 className="text-lg font-semibold mb-4 flex items-center gap-2">
+                                    <Truck size={20} className="text-blue-500" />
+                                    Ambulance Information
+                                </h3>
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                    <div>
+                                        <label className="block text-mdfont-medium text-gray-300 mb-2">
+                                            Ambulance Name *
+                                        </label>
+                                        <input
+                                            type="text"
+                                            name="name"
+                                            value={formData.name}
+                                            onChange={handleChange}
+                                            className="input-field w-full"
+                                            placeholder="e.g., Ambulance 1"
+                                            required
+                                        />
+                                    </div>
+
+                                    <div>
+                                        <label className="block text-mdfont-medium text-gray-300 mb-2">
+                                            Registration Number *
+                                        </label>
+                                        <input
+                                            type="text"
+                                            name="registrationNumber"
+                                            value={formData.registrationNumber}
+                                            onChange={handleChange}
+                                            className="input-field w-full"
+                                            placeholder="e.g., AMB-001"
+                                            required
+                                        />
+                                    </div>
+
+                                    <div>
+                                        <label className="block text-mdfont-medium text-gray-300 mb-2">
+                                            Status *
+                                        </label>
+                                        <select
+                                            name="status"
+                                            value={formData.status}
+                                            onChange={handleChange}
+                                            className="input-field w-full"
+                                            required
+                                        >
+                                            <option value="available">Available</option>
+                                            <option value="dispatched">Dispatched</option>
+                                            <option value="maintenance">Maintenance</option>
+                                        </select>
+                                    </div>
+
+                                    <div>
+                                        <label className="block text-mdfont-medium text-gray-300 mb-2">
+                                            Location
+                                        </label>
+                                        <input
+                                            type="text"
+                                            name="location"
+                                            value={formData.location}
+                                            onChange={handleChange}
+                                            className="input-field w-full"
+                                            placeholder="e.g., Main Hospital"
+                                        />
+                                    </div>
+                                </div>
+                            </div>
+
+                            <div>
+                                <h3 className="text-lg font-semibold mb-4">
+                                    Driver Information
+                                </h3>
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                                    <div>
+                                        <label className="block text-mdfont-medium text-gray-300 mb-2">
+                                            Driver Name *
+                                        </label>
+                                        <input
+                                            type="text"
+                                            name="driverName"
+                                            value={formData.driverName}
+                                            onChange={handleChange}
+                                            className="input-field w-full"
+                                            placeholder="Driver name"
+                                            required
+                                        />
+                                    </div>
+
+                                    <div>
+                                        <label className="block text-mdfont-medium text-gray-300 mb-2">
+                                            Driver Phone *
+                                        </label>
+                                        <input
+                                            type="tel"
+                                            name="driverPhone"
+                                            value={formData.driverPhone}
+                                            onChange={handleChange}
+                                            className="input-field w-full"
+                                            placeholder="Phone number"
+                                            required
+                                        />
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+
+                        <div className="flex gap-3 mt-8">
+                            <button type="submit" disabled={loading || !ready} className="btn-primary">
+                                {loading ? "Saving..." : "Save Changes"}
+                            </button>
+                            <Link href="/ambulance/list">
+                                <button type="button" className="btn-secondary">
+                                    Cancel
+                                </button>
+                            </Link>
+                        </div>
+                    </form>
                 </div>
             </div>
-
-            <div className="card">
-                <form onSubmit={handleSubmit}>
-                    {error && (
-                        <div className="mb-6 p-4 bg-red-500/10 border border-red-500/20 rounded text-red-400 text-sm">
-                            {error}
-                        </div>
-                    )}
-
-                    <div className="space-y-6">
-                        <div>
-                            <h3 className="text-lg font-semibold mb-4">
-                                General Information
-                            </h3>
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                <div>
-                                    <label className="block text-mdfont-medium text-gray-300 mb-2">
-                                        Registration Number
-                                    </label>
-                                    <input
-                                        type="text"
-                                        name="registration"
-                                        value={formData.registration}
-                                        onChange={handleChange}
-                                        className="input-field w-full"
-                                        required
-                                    />
-                                </div>
-
-                                <div>
-                                    <label className="block text-mdfont-medium text-gray-300 mb-2">
-                                        Model
-                                    </label>
-                                    <input
-                                        type="text"
-                                        name="model"
-                                        value={formData.model}
-                                        onChange={handleChange}
-                                        className="input-field w-full"
-                                        required
-                                    />
-                                </div>
-
-                                <div>
-                                    <label className="block text-mdfont-medium text-gray-300 mb-2">
-                                        Year
-                                    </label>
-                                    <input
-                                        type="number"
-                                        name="year"
-                                        value={formData.year}
-                                        onChange={handleChange}
-                                        className="input-field w-full"
-                                        required
-                                    />
-                                </div>
-
-                                <div>
-                                    <label className="block text-mdfont-medium text-gray-300 mb-2">
-                                        Type
-                                    </label>
-                                    <select
-                                        name="type"
-                                        value={formData.type}
-                                        onChange={handleChange}
-                                        className="input-field w-full"
-                                        required
-                                    >
-                                        <option value="">Select Type</option>
-                                        <option value="Basic Life Support">
-                                            Basic Life Support
-                                        </option>
-                                        <option value="Advanced Life Support">
-                                            Advanced Life Support
-                                        </option>
-                                        <option value="Patient Transport">Patient Transport</option>
-                                    </select>
-                                </div>
-
-                                <div>
-                                    <label className="block text-mdfont-medium text-gray-300 mb-2">
-                                        Status
-                                    </label>
-                                    <select
-                                        name="status"
-                                        value={formData.status}
-                                        onChange={handleChange}
-                                        className="input-field w-full"
-                                        required
-                                    >
-                                        <option value="Available">Available</option>
-                                        <option value="On Call">On Call</option>
-                                        <option value="Maintenance">Maintenance</option>
-                                    </select>
-                                </div>
-
-                                <div>
-                                    <label className="block text-mdfont-medium text-gray-300 mb-2">
-                                        Fuel Type
-                                    </label>
-                                    <select
-                                        name="fuelType"
-                                        value={formData.fuelType}
-                                        onChange={handleChange}
-                                        className="input-field w-full"
-                                        required
-                                    >
-                                        <option value="Diesel">Diesel</option>
-                                        <option value="Petrol">Petrol</option>
-                                        <option value="CNG">CNG</option>
-                                        <option value="Electric">Electric</option>
-                                    </select>
-                                </div>
-                            </div>
-                        </div>
-
-                        <div>
-                            <h3 className="text-lg font-semibold mb-4">
-                                Operational Details
-                            </h3>
-                            <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                                <div>
-                                    <label className="block text-mdfont-medium text-gray-300 mb-2">
-                                        Driver
-                                    </label>
-                                    <input
-                                        type="text"
-                                        name="driver"
-                                        value={formData.driver}
-                                        onChange={handleChange}
-                                        className="input-field w-full"
-                                    />
-                                </div>
-
-                                <div>
-                                    <label className="block text-mdfont-medium text-gray-300 mb-2">
-                                        Current Location
-                                    </label>
-                                    <input
-                                        type="text"
-                                        name="location"
-                                        value={formData.location}
-                                        onChange={handleChange}
-                                        className="input-field w-full"
-                                    />
-                                </div>
-
-                                <div>
-                                    <label className="block text-mdfont-medium text-gray-300 mb-2">
-                                        Mileage
-                                    </label>
-                                    <input
-                                        type="text"
-                                        name="mileage"
-                                        value={formData.mileage}
-                                        onChange={handleChange}
-                                        className="input-field w-full"
-                                        placeholder="e.g., 12,450 km"
-                                    />
-                                </div>
-
-                                <div>
-                                    <label className="block text-mdfont-medium text-gray-300 mb-2">
-                                        Capacity
-                                    </label>
-                                    <input
-                                        type="text"
-                                        name="capacity"
-                                        value={formData.capacity}
-                                        onChange={handleChange}
-                                        className="input-field w-full"
-                                        placeholder="e.g., 2 stretchers, 3 seated"
-                                    />
-                                </div>
-
-                                <div>
-                                    <label className="block text-mdfont-medium text-gray-300 mb-2">
-                                        Last Maintenance
-                                    </label>
-                                    <input
-                                        type="date"
-                                        name="lastMaintenance"
-                                        value={formData.lastMaintenance}
-                                        onChange={handleChange}
-                                        className="input-field w-full"
-                                    />
-                                </div>
-
-                                <div>
-                                    <label className="block text-mdfont-medium text-gray-300 mb-2">
-                                        Next Maintenance
-                                    </label>
-                                    <input
-                                        type="date"
-                                        name="nextMaintenance"
-                                        value={formData.nextMaintenance}
-                                        onChange={handleChange}
-                                        className="input-field w-full"
-                                    />
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-
-                    <div className="flex gap-3 mt-8">
-                        <button type="submit" disabled={loading} className="btn-primary">
-                            {loading ? "Saving..." : "Save Changes"}
-                        </button>
-                        <Link href={`/ambulance/details?id=${ambulanceId}`}>
-                            <button type="button" className="btn-secondary">
-                                Cancel
-                            </button>
-                        </Link>
-                    </div>
-                </form>
-            </div>
-        </div>
+        </>
     );
 }
 
 export default function EditAmbulancePage() {
     return (
-        <>
-            <Suspense
-                fallback={
-                    <div className="flex justify-center items-center py-8">
-                        <div className="text-gray-400">Loading...</div>
-                    </div>
-                }
-            >
-                <EditAmbulanceContent />
-            </Suspense>
-        </>
+        <Suspense fallback={null}>
+            <EditAmbulanceContent />
+        </Suspense>
     );
 }

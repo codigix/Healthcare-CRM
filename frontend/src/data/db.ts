@@ -121,8 +121,8 @@ const digits = (v: any) => String(v ?? '').replace(/\D/g, '');
 const mobileOk = (v: any) => /^[6-9]\d{9}$/.test(digits(v)) && digits(v).length === 10;
 // Patient mobile numbers only need to be 10 digits (any starting digit).
 const needTenDigits = (label: string, v: any, optional = false) => {
-  if (blank(v)) { if (optional) return; throw new DbError(` is required`); }
-  if (digits(v).length !== 10) throw new DbError(` must be 10 digits`);
+  if (blank(v)) { if (optional) return; throw new DbError(`${label} is required`); }
+  if (digits(v).length !== 10) throw new DbError(`${label} must be 10 digits`);
 };
 
 const RULES: Partial<Record<CollectionName, Rule>> = {
@@ -502,7 +502,7 @@ export function transaction(work: (tx: { create: typeof create; update: typeof u
 }
 let suspend = false;
 
-// ---------------------------------------------------------------- backup, restore, reset
+// ---------------------------------------------------------------- backup, restore
 export function exportJson(): string {
   return JSON.stringify({ app: 'medixpro-hospital-admin', version: 1, exportedAt: nowIso(), data: load() }, null, 2);
 }
@@ -512,7 +512,7 @@ export function importJson(text: string): void {
   try { parsed = JSON.parse(text); } catch { throw new DbError('This file is not valid JSON.'); }
   const data = parsed?.data;
   if (!data || typeof data !== 'object') throw new DbError('This file is not a MedixPro export.');
-  const next = emptyDb();
+  const next: Db = { ...load() }; // a list that is not in the file stays as it is
   for (const c of COLLECTIONS) {
     const rows = data[c];
     if (rows === undefined) continue;
@@ -522,13 +522,4 @@ export function importJson(text: string): void {
   commit(next);
 }
 
-export function resetToStarterData() { commit({ ...emptyDb(), ...buildSeed() }); }
-export function clearAllData() { commit(emptyDb()); }
-/** Keeps only the first `keep` rows of every table and drops the rest. Returns how many rows were removed. */
-export function trimAllData(keep = 4): number {
-  const next = emptyDb(); let removed = 0;
-  for (const c of COLLECTIONS) { next[c] = state[c].slice(0, keep); removed += state[c].length - next[c].length; }
-  commit(next);
-  return removed;
-}
 export const countRows = (db: Db) => COLLECTIONS.reduce((a, c) => a + db[c].length, 0);

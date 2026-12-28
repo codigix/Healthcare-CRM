@@ -3,10 +3,15 @@ import { insert, one, rows, run, transaction } from '../config/database';
 import { toDate } from '../utils/dates';
 import { forUpdate, requireFields, type Fields } from '../utils/fields';
 import { badRequest, HttpError, notFound, paging, type Query } from '../utils/http';
+import { lockUnused } from '../utils/inUse';
 import { Where } from '../utils/where';
 
 const SHELF_LIFE_DAYS = 35;
 const UNIT_CHANGES: Fields = { quantity: { type: 'number' }, status: { keepOnEmpty: true }, expiryDate: { type: 'date', keepOnEmpty: true }, notes: {} };
+const DONOR_CHANGES: Fields = {
+  name: { keepOnEmpty: true }, bloodType: { keepOnEmpty: true }, contact: { keepOnEmpty: true }, email: { keepOnEmpty: true }, status: { keepOnEmpty: true },
+  nextEligible: { type: 'date' }, dateOfBirth: { type: 'date' }, gender: {}, address: {}, city: {}, phoneNumber: {},
+};
 const ISSUE_CHANGES: Fields = { status: { keepOnEmpty: true }, units: { type: 'number' } };
 
 /** Printed number: prefix, date and time, and a part that keeps two entries in the same second apart. */
@@ -61,7 +66,7 @@ export async function createUnit(body: any = {}) {
   const now = new Date();
   await insert('blood_units', {
     id, unitId: printedNumber('BU', id), bloodType: body.bloodType, donorId: donor?.id ?? null, quantity: positive(body.quantity, 'quantity'),
-    collectionDate, expiryDate, status: body.status || 'available', createdAt: now, updatedAt: now,
+    collectionDate, expiryDate, status: body.status || 'available', notes: body.notes || null, createdAt: now, updatedAt: now,
   });
   return getUnit(id);
 }
@@ -78,6 +83,24 @@ export async function donors() {
   return { success: true, data, total: data.length };
 }
 
+const duplicateDonor = (error: any): never => {
+  throw error?.code === 'ER_DUP_ENTRY' ? badRequest('A donor with this email already exists') : error;
+};
+
+export async function updateDonor(id: string, body: any) {
+  const answer = await update('blood_donors', DONOR_CHANGES, id, body).catch(duplicateDonor);
+  if (!answer.data) throw notFound('Donor not found');
+  return answer;
+}
+
+export async function removeDonor(id: string) {
+  await transaction(async (db) => {
+    await lockUnused('blood_donors', id, 'Donor', [['blood_units', 'donorId', 'blood unit']], 'Mark the donor as Ineligible instead, so the units keep their donor.', db);
+    await run('DELETE FROM blood_donors WHERE id = ?', [id], db);
+  });
+  return { success: true, message: 'Donor deleted' };
+}
+
 export async function createDonor(body: any = {}) {
   requireFields(body, ['name', 'bloodType', 'contact', 'email']);
   const id = randomUUID();
@@ -86,7 +109,7 @@ export async function createDonor(body: any = {}) {
     id, name: body.name, bloodType: body.bloodType, contact: body.contact, email: body.email, dateOfBirth: toDate(body.dateOfBirth, 'dateOfBirth'),
     gender: body.gender || null, address: body.address || null, city: body.city || null, phoneNumber: body.phoneNumber || null, status: 'Active',
     createdAt: now, updatedAt: now,
-  });
+  }).catch(duplicateDonor);
   return { success: true, data: await one('SELECT * FROM blood_donors WHERE id = ?', [id]) };
 }
 

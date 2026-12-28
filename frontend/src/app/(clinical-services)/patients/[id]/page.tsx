@@ -193,15 +193,15 @@ export default function PatientProfilePage() {
   ];
 
   const columns_1: Column<any>[] = [
-    { header: "Invoice ID", accessor: (inv) => (<>{inv.id.substring(0, 8)}\n...</>) },
+    { header: "Invoice ID", accessor: (inv) => (<>{inv.id.substring(0, 8)}...</>) },
     { header: "Created Date", accessor: (inv) => (<>{formatDate(inv.date)}</>) },
     { header: "Due Date", accessor: (inv) => (<>{formatDate(inv.dueDate)}</>) },
-    { header: "Amount", accessor: (inv) => (<>$\n{parseFloat(inv.amount).toFixed(2)}</>) },
+    { header: "Amount", accessor: (inv) => (<>${parseFloat(inv.amount).toFixed(2)}</>) },
     {
-      header: "Status", accessor: (inv) => (<>\n<span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold ${inv.status === "paid" ? "bg-emerald-500/10 text-emerald-400" : "bg-red-500/10 text-red-400"
+      header: "Status", accessor: (inv) => (<><span className={`px-2.5 py-0.5 rounded-full text-xs font-semibold ${inv.status === "paid" ? "bg-emerald-500/10 text-emerald-400" : "bg-red-500/10 text-red-400"
         }`}>
         {inv.status.toUpperCase()}
-      </span>\n</>)
+      </span></>)
     },
   ];
 

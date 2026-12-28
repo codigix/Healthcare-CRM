@@ -174,37 +174,37 @@ export default function ServicesOfferedPage() {
 
    const columns_0: Column<any>[] = [
       {
-         header: "Service Name", accessor: (service) => (<>\n<div className="font-medium text-white">
+         header: "Service Name", accessor: (service) => (<><div className="font-medium text-white">
             {service.name}
-         </div>\n\n<div className="text-mdtext-gray-400">{service.id}</div>\n</>)
+         </div><div className="text-mdtext-gray-400">{service.id}</div></>)
       },
-      { header: "Department", accessor: (service) => (<>\n{departmentMap[service.departmentId] || "N/A"}\n</>) },
+      { header: "Department", accessor: (service) => (<>{departmentMap[service.departmentId] || "N/A"}</>) },
       {
-         header: "Type", accessor: (service) => (<>\n<span
+         header: "Type", accessor: (service) => (<><span
             className={`px-3 py-1 rounded-full text-xs font-medium ${getTypeColor(
                service.type
             )}`}
          >
             {service.type}
-         </span>\n</>)
+         </span></>)
       },
       {
-         header: "Duration", accessor: (service) => (<>\n{service.duration}\nmin
+         header: "Duration", accessor: (service) => (<>{service.duration} min
          </>)
       },
-      { header: "Price", accessor: (service) => (<>₹\n{parseFloat(String(service.price)).toFixed(2)}\n</>) },
+      { header: "Price", accessor: (service) => (<>₹{parseFloat(String(service.price)).toFixed(2)}</>) },
       {
-         header: "Status", accessor: (service) => (<>\n<span
+         header: "Status", accessor: (service) => (<><span
             className={`px-3 py-1 rounded-full text-xs font-medium ${service.status === "Active"
                ? "bg-emerald-500/10 text-emerald-500 border border-emerald-500/20"
                : "bg-red-500/10 text-red-500 border border-red-500/20"
                }`}
          >
             {service.status}
-         </span>\n</>)
+         </span></>)
       },
       {
-         header: "Actions", accessor: (service) => (<>\n<div className="flex gap-2">
+         header: "Actions", accessor: (service) => (<><div className="flex gap-2">
             <button
                onClick={() => handleView(service)}
                className="p-2 hover:bg-blue-500/20 rounded transition-colors text-blue-400 hover:text-blue-300"
@@ -231,7 +231,7 @@ export default function ServicesOfferedPage() {
             >
                <Trash2 size={15} />
             </button>
-         </div>\n</>)
+         </div></>)
       },
    ];
 

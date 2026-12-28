@@ -1,5 +1,6 @@
 'use client';
 
+import { toast } from "@/lib/toast";
 import { useState, useEffect } from 'react';
 
 import { invoiceAPI, patientAPI } from '@/lib/api';
@@ -67,7 +68,7 @@ export default function InvoicesPage() {
             await invoiceAPI.delete(id);
             fetchData();
          } catch (error) {
-            console.error('Failed to delete invoice', error);
+            toast.error((error as any).response?.data?.error || (error as any).message || "Failed to delete invoice");
          }
       }
    };
@@ -83,7 +84,7 @@ export default function InvoicesPage() {
          link.click();
          link.parentNode?.removeChild(link);
       } catch (error) {
-         console.error('Failed to download PDF', error);
+         toast.error((error as any).response?.data?.error || (error as any).message || "Failed to download PDF");
       }
    };
 
@@ -113,15 +114,15 @@ export default function InvoicesPage() {
    const columns_0: Column<any>[] = [
       { header: "Invoice ID", accessor: (inv) => (<>{inv.id.substring(0, 8)}</>) },
       { header: "Patient", accessor: (inv) => (<>{inv.patient.name}</>) },
-      { header: "Amount", accessor: (inv) => (<>₹\n{inv.amount}</>) },
+      { header: "Amount", accessor: (inv) => (<>₹{inv.amount}</>) },
       { header: "Date", accessor: (inv) => (<>{new Date(inv.date).toLocaleDateString()}</>) },
       {
-         header: "Status", accessor: (inv) => (<>\n<span className={`status-badge ${getStatusColor(inv.status)}`}>
+         header: "Status", accessor: (inv) => (<><span className={`status-badge ${getStatusColor(inv.status)}`}>
             {inv.status}
-         </span>\n</>)
+         </span></>)
       },
       {
-         header: "Actions", accessor: (inv) => (<>\n<div className="flex gap-2">
+         header: "Actions", accessor: (inv) => (<><div className="flex gap-2">
             <button
                onClick={() => handleDownload(inv.id)}
                className="p-2 hover:bg-green-500 hover:bg-opacity-20 rounded transition-colors"
@@ -141,7 +142,7 @@ export default function InvoicesPage() {
             >
                <Trash2 size={15} className="text-red-500" />
             </button>
-         </div>\n</>)
+         </div></>)
       },
    ];
 

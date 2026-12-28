@@ -29,9 +29,9 @@ const Block = ({ title, children }: { title: string; children: React.ReactNode }
   </div>
 );
 /** One aligned row: fixed-width label on the left, field on the right. */
-const Line = ({ label, children }: { label: string; children: React.ReactNode }) => (
+const Line = ({ label, required, children }: { label: string; required?: boolean; children: React.ReactNode }) => (
   <div style={{ display: 'grid', gridTemplateColumns: '170px 1fr', alignItems: 'start', columnGap: 12, marginBottom: 12 }}>
-    <span style={{ fontSize: 13, paddingTop: 7, color: '#334155' }}>{label}</span><div style={{ minWidth: 0 }}>{children}</div>
+    <span style={{ fontSize: 13, paddingTop: 7, color: '#334155' }}>{label}{required && <b style={{ color: '#c62828' }}> *</b>}</span><div style={{ minWidth: 0 }}>{children}</div>
   </div>
 );
 
@@ -252,9 +252,9 @@ export function OrderTestDialog({ enc, onClose, notify }: { enc: Row; onClose: (
   return (
     <Dialog title="Order Lab / Radiology Test" onClose={onClose} testid="order-dialog" width={720} center>
       {err && <p className="evs-note bad" role="alert">{err}</p>}
-      <Line label="Category"><select value={category} onChange={(e) => { setCategory(e.target.value); setTest(''); }} data-testid="order-category" style={{ width: '100%' }}><option>Laboratory</option><option>Radiology</option></select></Line>
+      <Line label="Category" required><select value={category} onChange={(e) => { setCategory(e.target.value); setTest(''); }} data-testid="order-category" style={{ width: '100%' }}><option>Laboratory</option><option>Radiology</option></select></Line>
       <Line label="Priority"><select value={priority} onChange={(e) => setPriority(e.target.value)} style={{ width: '100%' }}><option>Routine</option><option>Urgent</option><option>Emergency</option></select></Line>
-      <Line label="Test">
+      <Line label="Test" required>
         <div style={{ position: 'relative' }}>
           <input value={test} onChange={(e) => { setTest(e.target.value); setOpenL(true); }} onFocus={() => setOpenL(true)} onBlur={() => setTimeout(() => setOpenL(false), 150)} placeholder="Search, select or type a test" autoComplete="off" data-testid="order-test-pick" style={{ width: '100%' }} />
           {openL && <div style={{ position: 'absolute', zIndex: 20, left: 0, right: 0, top: '100%', maxHeight: 200, overflowY: 'auto', background: '#fff', border: '1px solid #1f8ee3', boxShadow: '0 4px 10px rgba(0,0,0,.15)' }}>
@@ -264,7 +264,7 @@ export function OrderTestDialog({ enc, onClose, notify }: { enc: Row; onClose: (
         </div>
       </Line>
       <Line label="Clinical notes"><input value={notes} onChange={(e) => setNotes(e.target.value)} placeholder="Why the test is needed" style={{ width: '100%' }} /></Line>
-      <div style={{ textAlign: 'right', marginTop: 8 }}><button type="button" className="ecl-ibtn evs-save" onClick={save} data-testid="order-save"><Save size={16} /><span>Order Test</span></button></div>
+      <div className="flex justify-end gap-2" style={{ marginTop: 8 }}><button type="button" className="ecl-ibtn evs-save" style={{ background: '#6b7480' }} onClick={onClose}><span>Cancel</span></button><button type="button" className="ecl-ibtn evs-save" onClick={save} data-testid="order-save"><Save size={16} /><span>Order Test</span></button></div>
     </Dialog>
   );
 }

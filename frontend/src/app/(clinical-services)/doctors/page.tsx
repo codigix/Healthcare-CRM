@@ -1,5 +1,6 @@
 'use client';
 
+import { toast } from "@/lib/toast";
 import { useState, useEffect } from 'react';
 
 import { doctorAPI, appointmentAPI } from '@/lib/api';
@@ -51,39 +52,39 @@ export default function DoctorsPage() {
             await doctorAPI.delete(id);
             fetchDoctors();
          } catch (error) {
-            console.error('Failed to delete doctor', error);
+            toast.error((error as any).response?.data?.error || (error as any).message || "Failed to delete doctor");
          }
       }
    };
 
    const columns_0: Column<any>[] = [
       {
-         header: "Name", accessor: (doctor) => (<>\n<div className="flex items-center gap-2">
+         header: "Name", accessor: (doctor) => (<><div className="flex items-center gap-2">
             <div className="w-10 h-10 rounded-full bg-emerald-500/20 flex items-center justify-center text-emerald-500 font-semibold">
                {doctor.name.charAt(0)}
             </div>
             <span className="font-medium">{doctor.name}</span>
-         </div>\n</>)
+         </div></>)
       },
       { header: "Specialty", accessor: "specialization" },
       {
-         header: "Status", accessor: (doctor) => (<>\n<span className={`px-3 py-1 rounded-full text-xs font-medium ${doctor.status === 'On Leave'
+         header: "Status", accessor: (doctor) => (<><span className={`px-3 py-1 rounded-full text-xs font-medium ${doctor.status === 'On Leave'
             ? 'bg-yellow-500/20 text-yellow-500'
             : 'bg-emerald-500/20 text-emerald-500'
             }`}>
             {doctor.status || 'Active'}
-         </span>\n</>)
+         </span></>)
       },
       { header: "Patients", accessor: (doctor) => (<>{doctor.patients || 0}</>) },
-      { header: "Experience", accessor: (doctor) => (<>{doctor.experience}\nyears</>) },
+      { header: "Experience", accessor: (doctor) => (<>{doctor.experience} years</>) },
       {
-         header: "Contact", accessor: (doctor) => (<>\n<div className="text-gray-300">
+         header: "Contact", accessor: (doctor) => (<><div className="text-gray-300">
             <div className="text-sm">{doctor.email}</div>
             <div className="text-xs text-gray-400">{doctor.phone}</div>
-         </div>\n</>)
+         </div></>)
       },
       {
-         header: "Actions", accessor: (doctor) => (<>\n<div className="flex items-center justify-center">
+         header: "Actions", accessor: (doctor) => (<><div className="flex items-center justify-center">
             <button
                onClick={() => setOpenMenuId(openMenuId === doctor.id ? null : doctor.id)}
                className="p-2 hover:bg-dark-tertiary rounded transition-colors"
@@ -111,7 +112,7 @@ export default function DoctorsPage() {
                   </button>
                </div>
             )}
-         </div>\n</>)
+         </div></>)
       },
    ];
 

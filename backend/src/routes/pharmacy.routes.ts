@@ -21,6 +21,7 @@ r.use('/suppliers', crudRoutes(resources.suppliers));
 r.route('/blood-bank/blood-stock').get(blood.stock).post(blood.createUnit);
 r.route('/blood-bank/blood-stock/:id').put(blood.updateUnit).delete(blood.removeFromStock);
 r.route('/blood-bank/blood-donors').get(blood.donors).post(blood.createDonor);
+r.route('/blood-bank/blood-donors/:id').put(blood.updateDonor).delete(blood.removeDonor);
 r.route('/blood-bank/blood-issues').get(blood.issues).post(blood.createIssue);
 r.route('/blood-bank/blood-issues/:id').put(blood.updateIssue).delete(blood.removeIssue);
 r.post('/blood-bank/blood-issues/:id/fulfill', blood.fulfillIssue);

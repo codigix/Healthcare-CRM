@@ -2,6 +2,7 @@ import { randomUUID } from 'crypto';
 import { insert, one, rows, run, transaction } from '../config/database';
 import { forCreate, forUpdate, type Fields } from '../utils/fields';
 import { badRequest, notFound, paging, text, type Query } from '../utils/http';
+import { lockUnused } from '../utils/inUse';
 import { Where } from '../utils/where';
 import { hashPassword } from './auth.service';
 
@@ -82,8 +83,9 @@ export async function update(id: string, body: any = {}) {
 }
 
 export async function remove(id: string) {
-  const { email } = await get(id);
   await transaction(async (db) => {
+    const { email } = await lockUnused('doctors', id, 'Doctor', [['appointments', 'doctorId', 'appointment'], ['prescriptions', 'doctorId', 'prescription']],
+      'They would be lost, so the doctor cannot be deleted.', db);
     await run('DELETE FROM doctors WHERE id = ?', [id], db);
     await run("DELETE FROM users WHERE email = ? AND role = 'doctor'", [email], db);
   });

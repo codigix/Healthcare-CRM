@@ -146,9 +146,9 @@ export default function PaymentsHistoryPage() {
    ];
 
    const columns_0: Column<any>[] = [
-      { header: "Payment ID", accessor: (payment) => (<>\n{payment.id}\n</>) },
+      { header: "Payment ID", accessor: (payment) => (<>{payment.id}</>) },
       {
-         header: "Patient", accessor: (payment) => (<>\n<div className="flex items-center gap-2">
+         header: "Patient", accessor: (payment) => (<><div className="flex items-center gap-2">
             <div className="w-10 h-10 bg-emerald-500/10 rounded-full flex items-center justify-center font-semibold text-emerald-500">
                {payment.patient
                   .split(" ")
@@ -163,25 +163,25 @@ export default function PaymentsHistoryPage() {
                   {payment.patientId}
                </div>
             </div>
-         </div>\n</>)
+         </div></>)
       },
-      { header: "Invoice", accessor: (payment) => (<>\n{payment.invoiceId}\n</>) },
+      { header: "Invoice", accessor: (payment) => (<>{payment.invoiceId}</>) },
       { header: "Date", accessor: "date" },
-      { header: "Amount", accessor: (payment) => (<>₹\n{payment.amount.toFixed(2)}\n</>) },
-      { header: "Method", accessor: (payment) => (<>\n{payment.method}\n</>) },
+      { header: "Amount", accessor: (payment) => (<>₹{payment.amount.toFixed(2)}</>) },
+      { header: "Method", accessor: (payment) => (<>{payment.method}</>) },
       {
-         header: "Status", accessor: (payment) => (<>\n<span
+         header: "Status", accessor: (payment) => (<><span
             className={`px-3 py-1 rounded-full text-xs font-medium ${getStatusColor(
                payment.status
             )}`}
          >
             {payment.status}
-         </span>\n</>)
+         </span></>)
       },
       {
-         header: "Actions", accessor: (payment) => (<>\n<button className="p-2 hover:bg-gray-500/20 rounded transition-colors">
+         header: "Actions", accessor: (payment) => (<><button className="p-2 hover:bg-gray-500/20 rounded transition-colors">
             <MoreVertical size={15} className="text-gray-400" />
-         </button>\n</>)
+         </button></>)
       },
    ];
 

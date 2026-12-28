@@ -25,7 +25,7 @@ const nowIso = () => new Date().toISOString();
 const PREFIX: Record<Category, string> = { Laboratory: 'LAB', Radiology: 'RAD' };
 
 /** Next request number such as LAB-2026-0007. */
-function nextRequestNo(db: Db, category: Category): string {
+export function nextRequestNo(db: Db, category: Category): string {
   const y = new Date().getFullYear(); let max = 0; const re = new RegExp(`^${PREFIX[category]}-${y}-(\\d+)$`);
   for (const o of db.diagnosticOrders) { const m = String(o.requestNo || '').match(re); if (m) max = Math.max(max, Number(m[1])); }
   return `${PREFIX[category]}-${y}-${String(max + 1).padStart(4, '0')}`;
@@ -48,6 +48,7 @@ export function createRequest(x: RequestInput): Row[] {
   const db = getDb(); const p = db.patients.find((q) => q.id === x.patientId);
   if (!p) throw new DbError('Choose the patient');
   if (p.status === 'Inactive') throw new DbError('This patient is marked Inactive');
+  if (blank(x.doctorId)) throw new DbError('Choose the requesting doctor');
   if (!db.staff.some((s) => s.id === x.doctorId)) throw new DbError('The ordering doctor is not known. Link your login to a doctor in Staff master.');
   if (!x.tests.length) throw new DbError(x.category === 'Laboratory' ? 'Choose at least one test' : 'Choose at least one study');
   if (!PRIORITIES.includes(x.priority)) throw new DbError('Choose the priority');
@@ -130,6 +131,8 @@ export function markReviewed(id: string, doctorName: string): Row {
 // ---------------------------------------------------------------- grouping and form data
 export interface RequestGroup { requestNo: string; category: string; patientId: string; doctorId: string; priority: string; orderedAt: string; tests: Row[]; status: string }
 const RANK: Record<string, number> = { Ordered: 0, 'Sample collected': 1, 'In process': 2, Completed: 3, Cancelled: 4 };
+/** The number shown for an order; older orders were saved without one and get a short code from their id. */
+export const requestNoOf = (o: Row): string => o.requestNo || `${PREFIX[o.category as Category] || 'REQ'}-${String(o.id).slice(-5).toUpperCase()}`;
 /** Rows without a request number (older single orders) each form their own request. */
 export function groupRequests(orders: Row[]): RequestGroup[] {
   const map = new Map<string, Row[]>();
@@ -138,7 +141,7 @@ export function groupRequests(orders: Row[]): RequestGroup[] {
     const live = tests.filter((t) => t.status !== 'Cancelled'); const pool = live.length ? live : tests;
     const status = pool.every((t) => t.status === 'Completed') ? 'Completed' : pool.every((t) => t.status === 'Cancelled') ? 'Cancelled' : pool.some((t) => ['In process', 'Sample collected'].includes(t.status)) || pool.some((t) => t.status === 'Completed') ? 'In progress' : 'Ordered';
     const first = tests[0];
-    return { requestNo: first.requestNo || `${PREFIX[first.category as Category] || 'REQ'}-${String(first.id).slice(-5).toUpperCase()}`, category: first.category, patientId: first.patientId, doctorId: first.doctorId, priority: tests.some((t) => t.priority === 'STAT') ? 'STAT' : tests.some((t) => t.priority === 'Urgent') ? 'Urgent' : first.priority || 'Routine', orderedAt: first.orderedAt || first.createdAt, tests: tests.sort((a, b) => (RANK[a.status] ?? 9) - (RANK[b.status] ?? 9)), status };
+    return { requestNo: requestNoOf(first), category: first.category, patientId: first.patientId, doctorId: first.doctorId, priority: tests.some((t) => t.priority === 'STAT') ? 'STAT' : tests.some((t) => t.priority === 'Urgent') ? 'Urgent' : first.priority || 'Routine', orderedAt: first.orderedAt || first.createdAt, tests: tests.sort((a, b) => (RANK[a.status] ?? 9) - (RANK[b.status] ?? 9)), status };
   }).sort((a, b) => String(b.orderedAt).localeCompare(String(a.orderedAt)));
 }
 

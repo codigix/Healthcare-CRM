@@ -3,16 +3,16 @@
 import React, { useState } from 'react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
-import { Download, RotateCcw } from 'lucide-react';
+import { Download } from 'lucide-react';
 import { useMounted } from '@/features/admin/ui';
-import { exportHrJson, resetHr, today, useHr, fyOf, fullName } from '@/data/hr/store';
+import { exportHrJson, today, useHr, fyOf, fullName } from '@/data/hr/store';
 import { type Perm, can } from '@/data/hr/roles';
 import { credState } from '@/data/hr/employees';
 import { compState } from '@/data/hr/people';
-import { Btn, Dialog, HrPage, Kpi, Note, Section, Stat, fmtDate, inr, useAct, useHrUser } from './ui';
+import { Btn, HrPage, Kpi, Note, Section, Stat, fmtDate, inr, useAct, useHrUser } from './ui';
 
 export function HrDashboardPage() {
-  const d = useHr(); const mounted = useMounted(); const user = useHrUser(); const router = useRouter(); const { msg, setMsg } = useAct(); const [reset, setReset] = useState(false);
+  const d = useHr(); const mounted = useMounted(); const user = useHrUser(); const router = useRouter(); const { msg, setMsg } = useAct();
   if (!mounted) return <div className="evs"><p className="evs-hint">Loading...</p></div>;
   const live = d.employees.filter((e) => ['Active', 'On Notice'].includes(e.status));
   const lastRun = [...d.runs].filter((r) => r.status !== 'Cancelled').sort((a, b) => b.month.localeCompare(a.month))[0];
@@ -66,14 +66,10 @@ export function HrDashboardPage() {
           </Section>
         </div>
         <div className="flex items-center justify-between" style={{ marginTop: 14 }}>
-          <span className="evs-sub">Financial year {fyOf()} · data is stored in this browser only</span>
-          <span className="flex gap-2"><Btn color="#3d4a5c" onClick={() => exportHrJson()} testid="hr-export"><Download size={13} /> <span>Export JSON</span></Btn>{can(user.role, 'master.edit') && <Btn color="#c62828" onClick={() => setReset(true)} testid="hr-reset"><RotateCcw size={13} /> <span>Reset demo data</span></Btn>}</span>
+          <span className="evs-sub">Financial year {fyOf()} · data is saved in the hospital database</span>
+          <span className="flex gap-2"><Btn color="#3d4a5c" onClick={() => exportHrJson()} testid="hr-export"><Download size={13} /> <span>Export JSON</span></Btn></span>
         </div>
       </div>
-      {reset && <Dialog title="Reset HR demo data" onClose={() => setReset(false)} testid="hr-reset-d" width={480}>
-        <p style={{ fontSize: 13 }}>This removes everything entered in the HR module in this browser and loads the starter data again. Other modules are not affected.</p>
-        <div className="flex justify-end gap-2" style={{ marginTop: 10 }}><Btn color="#6b7480" onClick={() => setReset(false)}><span>Cancel</span></Btn><Btn color="#c62828" onClick={() => { resetHr(); setReset(false); setMsg({ t: 'HR data was reset to the starter data.' }); }} testid="hr-reset-ok"><span>Reset</span></Btn></div>
-      </Dialog>}
     </HrPage>
   );
 }
