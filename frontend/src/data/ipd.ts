@@ -7,6 +7,7 @@
  */
 import { getDb, reloadFromStorage, transaction, DbError, type Db, type Row } from './db';
 import { activeAdmission, admissionNoOf, fullName, nextAdmissionNo, patientOf, staffName } from './receptionActions';
+import { stayBill } from './finance/engine';
 import { nowTime, todayStr } from './slots';
 
 export { admissionNoOf, nextAdmissionNo };
@@ -18,13 +19,6 @@ export const BED_STATES = ['Available', 'Occupied', 'Reserved', 'Cleaning', 'Mai
 export const CONDITIONS = ['Recovered', 'Improved', 'Stable', 'Critical', 'Deceased'];
 export const DISCHARGE_KINDS = ['Normal discharge', 'Discharge against medical advice (LAMA)', 'Referred to another hospital', 'Absconded', 'Death'];
 export const BILL_STATES = ['Cleared', 'Pending', 'Insurance approval pending'];
-export const CLEARANCES = [
-  { key: 'doctor', label: 'Doctor approval', who: 'a doctor' },
-  { key: 'nursing', label: 'Nursing clearance', who: 'nursing staff' },
-  { key: 'pharmacy', label: 'Pharmacy clearance', who: 'pharmacy staff' },
-  { key: 'billing', label: 'Billing clearance', who: 'billing / front office staff' },
-] as const;
-export type ClearanceKey = (typeof CLEARANCES)[number]['key'];
 
 /** Billing categories come from the tariff master (payer types), so the bill uses the same names. */
 export const billingCategories = (db: Db) => { const s = [...new Set(db.tariffs.map((t) => String(t.payerType || '')).filter(Boolean))]; return s.length ? s : ['General', 'Insurance / TPA', 'Corporate']; };
@@ -36,7 +30,6 @@ const isAdmin = (u: IpdUser) => /admin|superadmin|super admin|administrator/.tes
 export const can = {
   /** admit, edit, transfer, change bed status, final discharge */
   operate: (u: IpdUser) => isAdmin(u) || /recept|front|nurs|doctor|clinical|records/.test(roleText(u)),
-  clear: (u: IpdUser, k: ClearanceKey) => isAdmin(u) || ({ doctor: /doctor|clinical/, nursing: /nurs/, pharmacy: /pharm/, billing: /financ|account|billing|recept|front/ } as Record<ClearanceKey, RegExp>)[k].test(roleText(u)),
   /** discharge cancellation is an administrative correction */
   cancelDischarge: (u: IpdUser) => isAdmin(u) || /records|medical records|quality/.test(roleText(u)),
 };
@@ -223,56 +216,32 @@ export function setBedStatus(bedId: string, status: string, note: string, user: 
   return out!;
 }
 
-// ---------------------------------------------------------------- discharge: draft, clearances, final discharge
+// ---------------------------------------------------------------- discharge: draft, checks, final discharge
 export interface DischargeDraft { dischargeType: string; condition: string; diagnosis: string; treatmentSummary: string; summary: string; instructions: string; followUpDate: string; finalBill: string; billStatus: string; billNote: string }
 export const emptyDraft = (a?: Row): DischargeDraft => ({ dischargeType: 'Normal discharge', condition: 'Improved', diagnosis: String(a?.diagnosis || ''), treatmentSummary: '', summary: '', instructions: '', followUpDate: '', finalBill: '', billStatus: 'Pending', billNote: '', ...(a?.dischargeDraft || {}) });
-const CLINICAL_FIELDS: (keyof DischargeDraft)[] = ['dischargeType', 'condition', 'diagnosis', 'treatmentSummary', 'summary', 'instructions', 'followUpDate'];
-const BILL_FIELDS: (keyof DischargeDraft)[] = ['finalBill', 'billStatus'];
 
-/** Saves the discharge draft. Changing what an approval was given for withdraws that approval. */
-export function saveDischargeDraft(admissionId: string, d: DischargeDraft, user: IpdUser): { revoked: string[] } {
-  need(can.operate(user) || CLEARANCES.some((c) => can.clear(user, c.key)), 'Your login cannot prepare discharges');
-  const revoked: string[] = [];
+/** Saves the discharge draft. */
+export function saveDischargeDraft(admissionId: string, d: DischargeDraft, user: IpdUser) {
+  need(can.operate(user), 'Your login cannot prepare discharges');
   transaction((tx) => {
-    const db = getDb(); const a = db.admissions.find((x) => x.id === admissionId); need(!!a && a.status === 'Admitted', 'Choose an admission that is currently open');
+    const a = getDb().admissions.find((x) => x.id === admissionId); need(!!a && a.status === 'Admitted', 'Choose an admission that is currently open');
     need(!d.finalBill.trim() || Number(d.finalBill) >= 0, 'The final bill cannot be negative');
-    const old = emptyDraft(a); const cl = { ...(a!.clearances || {}) };
-    if (cl.doctor && CLINICAL_FIELDS.some((k) => String(old[k]) !== String(d[k]))) { delete cl.doctor; revoked.push('Doctor approval'); }
-    if (cl.billing && BILL_FIELDS.some((k) => String(old[k]) !== String(d[k]))) { delete cl.billing; revoked.push('Billing clearance'); }
-    tx.update('admissions', admissionId, { dischargeDraft: { ...d }, clearances: cl });
-    if (revoked.length) log(tx, { type: 'Clearance withdrawn', admissionId, patientId: a!.patientId, by: byName(user), text: `${revoked.join(', ')} withdrawn because the discharge details changed` });
+    tx.update('admissions', admissionId, { dischargeDraft: { ...d } });
   });
-  return { revoked };
 }
 
-export function setClearance(admissionId: string, key: ClearanceKey, on: boolean, user: IpdUser, note = ''): Row {
-  const c = CLEARANCES.find((x) => x.key === key)!;
-  need(can.clear(user, key), `${c.label} can be given only by ${c.who} (or an administrator)`);
-  let out: Row | undefined;
-  transaction((tx) => {
-    const db = getDb(); const a = db.admissions.find((x) => x.id === admissionId); need(!!a && a.status === 'Admitted', 'Choose an admission that is currently open');
-    const d = emptyDraft(a); const pend = pendingWork(db, a!);
-    if (on) {
-      if (key === 'doctor') { need(d.diagnosis.trim().length >= 3, 'Enter and save the discharge diagnosis before the doctor approves'); need(d.treatmentSummary.trim().length >= 10, 'Enter and save the treatment summary before the doctor approves'); }
-      if (key === 'pharmacy') need(!pend.pharmacy.length, `${pend.pharmacy.length} pharmacy order(s) of this stay are not dispensed yet. Dispense or cancel them first.`);
-      if (key === 'billing') { need(d.finalBill.trim() !== '' && Number(d.finalBill) >= 0, 'Enter and save the final bill amount first (final bill verification)'); need(d.billStatus === 'Cleared', 'Set the bill status to Cleared and save, after the payment is settled'); }
-    }
-    const cl = { ...(a!.clearances || {}) };
-    if (on) cl[key] = { by: byName(user), at: new Date().toISOString(), note: note.trim() }; else delete cl[key];
-    out = tx.update('admissions', admissionId, { clearances: cl });
-    log(tx, { type: on ? 'Clearance given' : 'Clearance withdrawn', admissionId, patientId: a!.patientId, by: byName(user), reason: note.trim(), text: c.label });
-  });
-  return out!;
-}
+/** Unpaid money on the hospital bill of the stay, whatever was typed on the discharge form. */
+const billOwed = (db: Db, a: Row) => stayBill(db, a)?.owed || '';
 
 /** What still blocks the final discharge (empty list = ready). */
 export function dischargeBlockers(db: Db, a: Row, d: DischargeDraft): string[] {
-  const cl = a.clearances || {}; const out: string[] = [];
-  if (!cl.doctor) out.push('Doctor approval');
+  const out: string[] = [];
+  if (d.diagnosis.trim().length < 3) out.push('Discharge diagnosis');
   if (d.dischargeType === 'Normal discharge') {
-    for (const k of ['nursing', 'pharmacy', 'billing'] as const) if (!cl[k]) out.push(CLEARANCES.find((c) => c.key === k)!.label);
-    if (d.summary.trim().length < 10) out.push('Discharge summary');
-    if (d.instructions.trim().length < 5) out.push('Discharge instructions');
+    const meds = pendingWork(db, a).pharmacy.length; if (meds) out.push(`${meds} pharmacy order(s) to dispense or cancel`);
+    const owed = billOwed(db, a); if (owed) out.push(`Payment (${owed})`);
+    if (!d.finalBill.trim()) out.push('Final bill amount');
+    if (d.billStatus !== 'Cleared') out.push('Bill status Cleared');
   }
   return out;
 }
@@ -310,6 +279,27 @@ export function dischargeIpd(admissionId: string, when: { date: string; time: st
   return out!;
 }
 
+/** Deletes the saved discharge details of a patient who is still admitted. The admission, the bed and the bills stay. */
+export function deleteDischargeDraft(admissionId: string, user: IpdUser) {
+  need(can.operate(user), 'Your login cannot prepare discharges');
+  transaction((tx) => {
+    const a = getDb().admissions.find((x) => x.id === admissionId); need(!!a && a.status === 'Admitted', 'This patient is already discharged. Use Discharge Cancellation.');
+    tx.update('admissions', admissionId, { dischargeDraft: {} });
+    log(tx, { type: 'Discharge details deleted', admissionId, patientId: a!.patientId, by: byName(user), text: `${admissionNoOf(a)}: saved discharge details deleted`, data: { draft: a!.dischargeDraft } });
+  });
+}
+
+/** Deletes a discharge whose admission no longer exists. A discharge with an admission is undone on Discharge Cancellation, which also restores the bed. */
+export function deleteOldDischarge(regId: string, user: IpdUser) {
+  need(can.operate(user), 'Your login cannot delete discharges');
+  transaction((tx) => {
+    const db = getDb(); const r = db.dischargeRegs.find((x) => x.id === regId); need(!!r, 'This discharge no longer exists');
+    need(!db.admissions.some((x) => x.id === r!.admissionId), 'Undo this discharge on Discharge Cancellation');
+    tx.remove('dischargeRegs', regId);
+    log(tx, { type: 'Discharge deleted', admissionId: r!.admissionId, patientId: r!.patientId, by: byName(user), text: `Discharge of ${r!.dischargeDate} deleted; its admission no longer exists`, data: { discharge: r } });
+  });
+}
+
 // ---------------------------------------------------------------- discharge cancellation
 export function cancelDischarge(admissionId: string, reason: string, user: IpdUser, otherBedId = ''): Row {
   need(can.cancelDischarge(user), 'Only an administrator or medical records may cancel a discharge');
@@ -326,7 +316,7 @@ export function cancelDischarge(admissionId: string, reason: string, user: IpdUs
     const ok = ['Available', 'Cleaning'].includes(String(b!.bed.status)) && !occupantOf(db, bedId);
     need(ok, `Bed ${b!.bed.bedNumber} is now ${String(b!.bed.status).toLowerCase()}${occupantOf(db, bedId) ? ` by ${admissionNoOf(occupantOf(db, bedId))}` : ''}. Choose another free bed to restore the admission.`);
     tx.update('beds', bedId, { status: 'Occupied', reservedFor: '' });
-    // clearances are given again for the next discharge; the discharge draft is kept for correction
+    // the discharge draft is kept for correction
     tx.update('admissions', a!.id, { status: 'Admitted', dischargedAt: '', dischargedBy: '', clearances: {}, bedId, bedNumber: b!.bed.bedNumber, wardName: b!.ward?.name || '', bedCategory: b!.category });
     tx.update('patients', a!.patientId, { patientType: 'IPD', ...(reg!.dischargeType === 'Death' ? { status: 'Active' } : {}) });
     tx.remove('dischargeRegs', reg!.id); // the register keeps only valid discharges; the full record is kept in the audit trail

@@ -94,6 +94,13 @@ export function usePager<T>(rows: T[], initial = 15) {
   const offset = (cur - 1) * size;
   return { rows: rows.slice(offset, offset + size), offset, pager: <Pager page={cur} pages={pages} total={rows.length} size={size} onPage={setPage} onSize={(n) => { setSize(n); setPage(1); }} /> };
 }
+/** Kept with the pager, so it looks the same on pages outside the pharmacy. */
+const PAGER_CSS = `
+.ph-pager{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding:0 10px 12px;font-size:12px;color:#3d4a5c}
+.ph-pager select{border:1px solid #b9c4d1;padding:1px 4px;font-size:12px}
+.ph-pg{min-width:26px;height:26px;border:1px solid #b9c4d1;background:#fff;color:#0d3b6e;font-size:12px;display:inline-flex;align-items:center;justify-content:center;padding:0 6px}
+.ph-pg.on{background:#1e9bea;color:#fff;border-color:#1e9bea;font-weight:700}.ph-pg:disabled{opacity:.4}
+`;
 function Pager({ page, pages, total, size, onPage, onSize }: { page: number; pages: number; total: number; size: number; onPage: (p: number) => void; onSize: (n: number) => void }) {
   if (!total) return null;
   const from = (page - 1) * size + 1; const to = Math.min(total, page * size);
@@ -101,7 +108,7 @@ function Pager({ page, pages, total, size, onPage, onSize }: { page: number; pag
   const B = ({ n, children, off, label }: { n: number; children: React.ReactNode; off?: boolean; label: string }) =>
     <button type="button" className={`ph-pg ${n === page && typeof children === 'number' ? 'on' : ''}`} disabled={off} onClick={() => onPage(n)} aria-label={label}>{children}</button>;
   return (
-    <div className="ph-pager" data-testid="ph-pager">
+    <div className="ph-pager" data-testid="ph-pager"><style>{PAGER_CSS}</style>
       <span>Showing <b>{from}</b>-<b>{to}</b> of <b>{total}</b></span>
       <span className="flex items-center gap-1">
         <label className="inline-flex items-center gap-1" style={{ marginRight: 8 }}>Rows <select value={size} onChange={(e) => onSize(Number(e.target.value))}>{[10, 15, 25, 50].map((n) => <option key={n}>{n}</option>)}</select></label>
@@ -122,7 +129,7 @@ const TONE: Record<string, string> = {
   Active: 'green', Approved: 'green', Available: 'green', 'All Available': 'green', Dispensed: 'green', Paid: 'green', Completed: 'green', OK: 'green', 'In stock': 'green', Matched: 'green', Received: 'green', 'GRN Generated': 'green', 'Fully Received': 'green', Closed: 'grey', 'Credit Note Received': 'green',
   Pending: 'amber', 'Pending Approval': 'amber', 'Partially dispensed': 'amber', 'Partly Available': 'amber', 'Partial Stock': 'amber', 'Partially Paid': 'amber', Reorder: 'amber', Quarantine: 'amber', 'Short Expiry': 'amber', 'Awaiting Stock': 'amber', 'Pending Dispatch': 'amber', 'Pending QC': 'amber', 'Sent Back': 'amber', 'Partially Received': 'amber', 'Refund Due': 'amber',
   Unpaid: 'red', Rejected: 'red', Cancelled: 'grey', Inactive: 'grey', Expired: 'red', 'Out of Stock': 'red', 'Below Minimum': 'red', 'Not Available': 'red', 'Not in Master': 'red', Unavailable: 'red', Difference: 'red',
-  'Posted to IPD Bill': 'purple', 'Over Maximum': 'purple', OPD: 'blue', IPD: 'purple', Draft: 'grey', 'RFQ Created': 'blue', 'PO Created': 'blue', 'Sent to Vendor': 'blue', Inspected: 'blue', Dispatched: 'blue', 'In Transit': 'blue', 'Quotations Received': 'blue', Sent: 'blue',
+  'Posted to IPD Bill': 'purple', 'Posted to OPD Bill': 'purple', 'Over Maximum': 'purple', OPD: 'blue', IPD: 'purple', Draft: 'grey', 'RFQ Created': 'blue', 'PO Created': 'blue', 'Sent to Vendor': 'blue', Inspected: 'blue', Dispatched: 'blue', 'In Transit': 'blue', 'Quotations Received': 'blue', Sent: 'blue',
   'In Pharmacy': 'green', 'Moved to Pharmacy': 'green', 'To Move': 'amber', 'Not Moved': 'grey',
   Valid: 'green', Expiring: 'amber', Missing: 'red', Routine: 'grey', Urgent: 'amber', Emergency: 'red',
   'Schedule H': 'blue', 'Schedule H1': 'red', 'Schedule X': 'red', NDPS: 'red', 'Schedule G': 'blue', OTC: 'green',
@@ -150,10 +157,6 @@ export const PhStyles = () => (
 .ph-crumb{display:flex;gap:6px;align-items:center;font-size:11.5px;color:#6b7480;margin-bottom:4px;flex-wrap:wrap}.ph-crumb a{color:#1b7fc7}.ph-crumb a:hover{text-decoration:underline}.ph-crumb b{color:#0d3b6e}
 .ph-role{border:1px solid #8fb5dc;background:#fff;font-size:12px;padding:2px 4px;color:#0d3b6e;font-weight:600}
 .ph-tabs .evs-tab{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.ph-pager{display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;padding:0 10px 12px;font-size:12px;color:#3d4a5c}
-.ph-pager select{border:1px solid #b9c4d1;padding:1px 4px;font-size:12px}
-.ph-pg{min-width:26px;height:26px;border:1px solid #b9c4d1;background:#fff;color:#0d3b6e;font-size:12px;display:inline-flex;align-items:center;justify-content:center;padding:0 6px}
-.ph-pg.on{background:#1e9bea;color:#fff;border-color:#1e9bea;font-weight:700}.ph-pg:disabled{opacity:.4}
 .ph-steps{display:flex;flex-wrap:wrap;gap:0;list-style:none;margin:0 0 10px;padding:0;border:1px solid #cfd8e3;background:#f8fbfe}
 .ph-steps li{flex:1 1 140px;display:flex;gap:8px;align-items:flex-start;padding:8px 10px;border-right:1px solid #dfe6ee;font-size:12px;color:#6b7480}
 .ph-steps li:last-child{border-right:0}.ph-steps li b{display:block;color:#3d4a5c;font-size:12px}.ph-steps li em{display:block;font-style:normal;font-size:11px}

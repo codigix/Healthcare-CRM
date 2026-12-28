@@ -1,11 +1,11 @@
 "use client";
 
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import Link from 'next/link';
 import { CheckCircle2, Eye, Lock, Plus, Save, Search, Trash2, UserRound, X } from 'lucide-react';
 import { Dialog } from '@/features/ipd/parts';
 import { useAuthStore } from '@/lib/store';
-import { useDb, DbError, type Row } from '@/data/db';
+import { getDb, useDb, DbError, type Row } from '@/data/db';
 import { ageOf, dateTimeOf, doctorsOf, fullName, patientOf } from '@/data/receptionActions';
 import { isActive, prescriptionOfEncounter, saveExamination, startManualConsultation } from '@/data/consultation';
 import { useMounted } from '@/features/admin/ui';
@@ -14,9 +14,8 @@ import { myDoctorId } from '@/features/doctor/DoctorAppointments';
 import { incompleteVisits, unsentPrescriptions } from '@/data/visitLink';
 import { viewPdf } from '@/data/prescriptionPdf';
 import { ProgressStrip } from '@/features/doctor/VisitLinkParts';
-import { SearchSelect, type Opt } from '@/features/consultation/SearchSelect';
-import { addDiagnosisName, diagnosisNames } from '@/data/diagnosisMaster';
-import { blankDx, cancelPrescription, discardDraft, saveDiagnosis, type Dx } from '@/data/consultation';
+import { diagnosisNames } from '@/data/diagnosisMaster';
+import { blankDx, cancelPrescription, discardDraft, newDraft, saveDiagnosis, type Dx } from '@/data/consultation';
 import { RxPanel } from '@/features/consultation/VisitPanels';
 import { OrderTestDialog } from '@/features/consultation/QuickCheckup';
 
@@ -24,47 +23,32 @@ const errText = (e: unknown) => (e instanceof DbError ? e.message : e instanceof
 type Sec = 'exam' | 'diagnosis' | 'prescription';
 const Row2 = ({ label, children }: { label: string; children: React.ReactNode }) => <label className="evs-f wide"><span>{label}</span><div>{children}</div></label>;
 
-/** One-line diagnosis for the quick writer: pick the diagnosis name (ICD-10 filled in), + adds it. Saved like the full Diagnosis step
+/** One-line diagnosis for the quick writer: type the diagnosis name (the ICD-10 code of a known name is filled in) and add it. Saved like the full Diagnosis step
  *  (first = Primary, then Secondary; Provisional; New). The full form with all fields stays in Patient Visits. */
 function QuickDiagnosis({ enc, readOnly, notify, doctorName }: { enc: Row; readOnly: boolean; notify: (m: string, bad?: boolean) => void; doctorName: string }) {
-  const db = useDb(); const me = useAuthStore((s) => s.user);
+  const db = useDb();
   const list: (Dx & Record<string, any>)[] = enc.diagnoses || [];
-  const [name, setName] = useState(''); const [icd, setIcd] = useState('');
-  const [addNew, setAddNew] = useState<{ name: string; icd10: string } | null>(null);
-  const opts = useMemo<Opt[]>(() => diagnosisNames(db).map((d) => ({ value: d.name, title: d.name, sub: [d.icd10 && `ICD-10 ${d.icd10}`, d.source === 'Added' ? `added${d.by ? ` by ${d.by}` : ''}` : d.source === 'Used before' ? 'used before' : ''].filter(Boolean).join(' · '), right: d.icd10, search: `${d.name} ${d.icd10}` })), [db]);
+  const [name, setName] = useState('');
   const persist = (next: Dx[], ok: string) => { try { saveDiagnosis(enc.id, next); notify(ok); return true; } catch (e) { notify(errText(e), true); return false; } };
-  const add = (n = name, c = icd) => {
-    const v = n.trim(); if (!v) return notify('Select the diagnosis name.', true);
+  const add = () => {
+    const v = name.trim().replace(/\s+/g, ' '); if (!v) return notify('Type the diagnosis name.', true);
     if (list.some((d) => String(d.name).trim().toLowerCase() === v.toLowerCase())) return notify(`"${v}" is already added.`, true);
     const cat = list.length ? 'Secondary' : 'Primary';
-    const dx = { ...blankDx(cat), type: cat, name: v, icd10: c, status: 'Provisional', notes: '', attendance: '', dxType: 'Provisional', drg: '', dxStatus: 'New', adverse: '', by: doctorName };
-    if (persist([...list, dx], `${v} added.`)) { setName(''); setIcd(''); }
-  };
-  const saveNew = () => {
-    if (!addNew) return;
-    try { const r = addDiagnosisName(addNew.name, addNew.icd10, { name: me?.name || doctorName, role: String(me?.role || '') }); setAddNew(null); add(String(r.name), String(r.icd10 || '')); }
-    catch (e) { notify(errText(e), true); }
+    const dx = { ...blankDx(cat), type: cat, name: v, icd10: diagnosisNames(db).find((d) => d.name.toLowerCase() === v.toLowerCase())?.icd10 || '', status: 'Provisional', notes: '', attendance: '', dxType: 'Provisional', drg: '', dxStatus: 'New', adverse: '', by: doctorName };
+    if (persist([...list, dx], `${v} added.`)) setName('');
   };
   return (<div data-testid="cr-dx">
     <h3>Diagnosis</h3>
     {!readOnly && <div className="flex items-center gap-2" style={{ maxWidth: 720 }}>
       <span style={{ width: 120, fontSize: 12.5, color: '#33445a' }}>Diagnosis Name <b style={{ color: '#d32f2f' }}>*</b></span>
-      <div style={{ flex: 1 }}><SearchSelect value={name} options={opts} onChange={(v, o) => { if (v) add(v, o?.right || ''); else { setName(''); setIcd(''); } }} placeholder={list.length ? 'Select another diagnosis (optional)' : 'Select diagnosis (saved when picked)'} searchPlaceholder="Search diagnosis name or ICD-10 code..." emptyText="Type the diagnosis name." typedNote="use once, not saved to the list" addLabel="Add new diagnosis to the list" onAddNew={(t) => setAddNew({ name: t, icd10: '' })} testId="dx-name" /></div>
-    </div>}
-    {addNew && <div style={{ border: '1px solid #9cc3e6', background: '#f3f8fd', padding: '8px 10px', marginTop: 8, maxWidth: 720 }} data-testid="dx-new">
-      <b style={{ fontSize: 12.5, color: '#1b4f80' }}>Add new diagnosis to the list</b> <span className="evs-sub">(then available in every prescription)</span>
-      <div className="flex items-center gap-2" style={{ marginTop: 6 }}>
-        <input autoFocus value={addNew.name} onChange={(e) => setAddNew({ ...addNew, name: e.target.value })} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); saveNew(); } }} placeholder="Diagnosis name *" style={{ flex: 2 }} data-testid="dx-new-name" />
-        <input value={addNew.icd10} onChange={(e) => setAddNew({ ...addNew, icd10: e.target.value.toUpperCase() })} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); saveNew(); } }} placeholder="ICD-10 (optional)" style={{ flex: 1 }} data-testid="dx-new-icd" />
-        <button type="button" className="ecl-ibtn evs-save" onClick={saveNew} data-testid="dx-new-save"><Save size={15} /><span>Save &amp; add</span></button>
-        <button type="button" className="ecl-ibtn" style={{ background: '#6b7785' }} onClick={() => setAddNew(null)}><span>Cancel</span></button>
-      </div>
+      <input value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); add(); } }} onBlur={(e) => { if (name.trim() && !e.relatedTarget?.closest('[data-testid=cr-close], [data-testid=cr-modal-close]')) add(); }} maxLength={200} autoComplete="off" aria-label="Diagnosis name" placeholder={list.length ? 'Type another diagnosis (optional)' : 'Type the diagnosis'} style={{ flex: 1 }} data-testid="dx-name" />
+      <button type="button" className="ecl-ibtn evs-save" onMouseDown={(e) => e.preventDefault()} onClick={add} data-testid="dx-add"><Plus size={15} /><span>Add</span></button>
     </div>}
     <div className="flex flex-wrap gap-2" style={{ marginTop: 8 }} data-testid="dx-table">
       {list.map((d, i) => <span key={i} style={{ display: 'inline-flex', alignItems: 'center', gap: 6, border: '1px solid #b9d3ec', background: i === 0 ? '#e3f0fc' : '#f5f8fb', padding: '3px 8px', fontSize: 12.5 }}>
         <b>{d.name}</b>{d.icd10 && <span className="evs-sub">{d.icd10}</span>}<span className="evs-sub">· {d.type}</span>
         {!readOnly && <button type="button" onClick={() => persist(list.filter((_, j) => j !== i), 'Diagnosis removed.')} title="Remove" data-testid={`dx-del-${i}`}><X size={13} color="#d32f2f" /></button>}</span>)}
-      {!list.length && <span className="evs-sub">No diagnosis yet. Pick one from the list above; it is saved straight away and the medicine form opens below.</span>}
+      {!list.length && <span className="evs-sub">No diagnosis yet. It is needed to approve the prescription.</span>}
     </div>
   </div>);
 }
@@ -89,12 +73,11 @@ function InlineWriter({ encId, onClose }: { encId: string; onClose: () => void }
       <div className="evs-bar"><span style={{ fontSize: 15 }}>Prescription Details</span><span className="text-xs">{rx ? `${rx.rxNo || 'Draft'} · ${rx.status}` : 'No prescription yet'}</span></div>
       {readOnly && <p className="evs-note">{enc.status === 'CONSULTATION_COMPLETED' ? 'This visit is complete. It is shown read-only.' : 'This visit belongs to another doctor. It is shown read-only.'}</p>}
       {msg && <p className={`evs-note ${msg.bad ? 'bad' : 'ok'}`} role={msg.bad ? 'alert' : 'status'} data-testid={msg.bad ? 'cr-error' : 'cr-flash'}>{msg.t}</p>}
-      {/* one form: 1. diagnosis name, 2. medicines (shown once a diagnosis is added) */}
+      {/* one form: 1. diagnosis name, 2. medicines */}
       <section className="evs-panel" style={{ minHeight: 0 }} data-testid="cr-panel-prescription">
         <QuickDiagnosis enc={enc} readOnly={readOnly} notify={notify} doctorName={p.doctorName} />
         <div style={{ borderTop: '1px solid #dbe3ec', margin: '14px 0 6px' }} />
-        {done.diagnosis && (enc.diagnoses || []).some((d: Row) => String(d?.name || '').trim()) ? <RxPanel {...p} onOrder={() => setOrderOpen(true)} adviceTextOnly />
-          : <><h3>Prescription Medicine</h3><p className="evs-hint" data-testid="cr-rx-wait">Add the diagnosis name above. The medicine form opens here.</p></>}
+        <RxPanel {...p} onOrder={() => setOrderOpen(true)} adviceTextOnly direct />
         {done.prescription && <p className="evs-sub" style={{ marginTop: 12 }} data-testid="cr-next">The prescription is signed and sent to the pharmacy. Advice, certificate and completing the visit are in <Link href={`/doctor/consultation/workspace/${enc.id}?step=complete`} className="evs-link">Patient Visits</Link>.</p>}
       </section>
       {orderOpen && <OrderTestDialog enc={enc} onClose={() => setOrderOpen(false)} notify={notify} />}
@@ -120,8 +103,13 @@ export default function CreatePrescription() {
   const mine = myDoctorId(db, user);
   const open = (e: Row, how = '') => { setNote(how); setErr(''); setEncId(e.id); setModal(true); };
   const newOne = () => { setEncId(''); setPatient(null); setReason(''); setErr(''); setNote(''); setModal(true); };
-  const close = () => { setModal(false); setEncId(''); setNote(''); setErr(''); };
-  const start = () => { setErr(''); setNote(''); try { if (!mine && !pickDoc) throw new DbError('Choose the treating doctor'); const r = startManualConsultation(patient?.id || '', mine || pickDoc, reason); open(r.encounter, r.how); setPatient(null); setReason(''); } catch (e) { setErr(errMsg(e)); } };
+  /** A draft left without any medicine is not kept. */
+  const close = () => {
+    const rx = encId ? prescriptionOfEncounter(db, encId) : undefined;
+    setModal(false); setEncId(''); setNote(''); setErr('');
+    if (rx?.status === 'Draft' && !(rx.items || []).some((m: Row) => m.medicine)) { try { discardDraft(rx.id); } catch { /* it stays in Drafts */ } }
+  };
+  const start = () => { setErr(''); setNote(''); try { if (!mine && !pickDoc) throw new DbError('Choose the treating doctor'); const r = startManualConsultation(patient?.id || '', mine || pickDoc, reason); if (prescriptionOfEncounter(getDb(), r.encounter.id)) newDraft(r.encounter.id); open(r.encounter, r.how); setPatient(null); setReason(''); } catch (e) { setErr(errMsg(e)); } };
 
   const needle = q.trim().toLowerCase();
   const hit = (patientId: string, ...extra: unknown[]) => { if (!needle) return true; const pt = patientOf(db, patientId); return [fullName(pt), pt?.uhid, pt?.phone, ...extra].some((v) => String(v || '').toLowerCase().includes(needle)); };

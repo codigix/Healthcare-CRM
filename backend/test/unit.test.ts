@@ -65,15 +65,24 @@ const hospital = {
 test('store access: each department reaches only its own modules', () => {
   const levels = (department: string) => ['hospital-admin', 'hr', 'inventory', 'finance', 'pharmacy'].map((m) => levelOf(as(department), m)?.[0] ?? '-').join('');
   assert.deepEqual(['Administration', 'Nursing', 'Pharmacy', 'Inventory', 'Finance', 'HR', 'CRM', ''].map(levels),
-    ['wwwww', 'w-rrr', 'w-w-w', 'r-w--', 'r--wr', 'ww---', 'r----', 'r----']);
+    ['wwwww', 'w-rrr', 'w-wrw', 'r-w--', 'r--wr', 'ww---', 'r----', 'r----']);
 });
 
 test('store access: patients and passwords stay on the server', () => {
   assert.deepEqual(visible(as('HR'), 'hospital-admin', hospital).patients, []);
   assert.equal(visible(as('Doctor'), 'hospital-admin', hospital).patients.length, 1);
   for (const who of ['Admin', 'Doctor', 'HR', 'CRM']) assert.doesNotMatch(JSON.stringify(visible(as(who), 'hospital-admin', hospital)), /"(salt|hash)"/);
-  assert.deepEqual(visible(as('Doctor'), 'finance', { bills: [{ id: 'b', status: 'Paid', net: 9, lines: [{ ref: 'ot:1', rate: 9 }] }], expenses: [{ id: 'e' }], settings: { a: 1 } }),
-    { bills: [{ id: 'b', status: 'Paid', lines: [{ ref: 'ot:1' }] }], expenses: [], settings: {} });
+  // the discharge page lists the charges of a bill; payments, insurer details and expenses stay hidden
+  const charge = { ref: 'ot:1', name: 'OT', qty: 1, amount: 9 };
+  const billed = { id: 'b', no: 'IPD/1', type: 'IPD', date: 'd', patientId: 'x', admissionId: 'a', payerType: 'General', status: 'Paid', net: 9, balance: 0 };
+  assert.deepEqual(visible(as('Reception'), 'finance', { bills: [{ ...billed, insurer: 'I', policyNo: 'P1', payments: [{}], lines: [{ ...charge, rate: 9 }] }], claims: [{ id: 'c', billId: 'b', status: 'Approved', toPatient: false, policyNo: 'P1' }], expenses: [{ id: 'e' }], settings: { a: 1 } }),
+    { bills: [{ ...billed, lines: [charge] }], claims: [{ id: 'c', billId: 'b', status: 'Approved', toPatient: false }], expenses: [], settings: {} });
+  // medicines of a stay are listed without their lines; counter sales stay hidden
+  assert.deepEqual(visible(as('Reception'), 'pharmacy', { bills: [{ id: 'c', status: 'Paid' }, { id: 'p', no: 'PHB/1', status: 'Posted to IPD Bill', patientId: 'x', admissionId: '', net: 5, postedAmount: 5, balance: 0, lines: [{ name: 'm' }] }], links: [], meta: {} }).bills,
+    [{ id: 'p', no: 'PHB/1', status: 'Posted to IPD Bill', patientId: 'x', admissionId: '', net: 5, postedAmount: 5, balance: 0 }]);
+  // the pharmacy sees only its own lines of a hospital bill, and no amounts
+  assert.deepEqual(visible(as('Pharmacy'), 'finance', { bills: [{ id: 'b', no: 'IPD/1', type: 'IPD', status: 'Paid', net: 9, patientId: 'x', lines: [{ ref: 'phb:1', rate: 9 }, { ref: 'bed:a' }] }, { id: 'c', lines: [{ ref: 'apt:1' }] }], expenses: [{ id: 'e' }] }),
+    { bills: [{ id: 'b', no: 'IPD/1', type: 'IPD', status: 'Paid', lines: [{ ref: 'phb:1' }] }], expenses: [] });
 });
 
 test('store access: only an administrator changes logins and masters', () => {

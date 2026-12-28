@@ -37,7 +37,7 @@ export default function RegisteredPatientSearch({ onClose, onSelect, onBook, inl
     for (const a of db.admissions) if (a.status === 'Admitted' && a.admissionType === 'Emergency') ids.add(String(a.patientId));
     return ids;
   }, [db.appointments, db.admissions]);
-  const flag = (p: Row): 'dead' | 'emergency' | 'admitted' | 'discharged' | '' => { const c = careStatus(db, p); return c.value === 'Deceased' ? 'dead' : (p.patientType === 'Emergency' || emergencyIds.has(p.id)) ? 'emergency' : c.value === 'Admitted' ? 'admitted' : c.value === 'Discharged' ? 'discharged' : ''; };
+  const flag = (p: Row): 'dead' | 'emergency' | 'admitted' | 'discharged' | '' => { const c = careStatus(db, p); return c.value === 'Deceased' ? 'dead' : c.value === 'Discharged' ? 'discharged' : (p.patientType === 'Emergency' || emergencyIds.has(p.id)) ? 'emergency' : c.value === 'Admitted' ? 'admitted' : ''; };
   const search = () => { setApplied({ ...f }); setPage(1); };
   const clear = () => { setF({ ...EMPTY }); setApplied({ ...EMPTY }); setPage(1); };
   const inp = (k: keyof typeof EMPTY, type = 'text') => <input type={type} value={f[k]} onChange={(e) => setF((x) => ({ ...x, [k]: e.target.value }))} onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); search(); } }} data-testid={`rps-${k}`} />;

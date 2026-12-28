@@ -20,6 +20,7 @@ import { savePR, poPending } from '../inventory/procurement';
 import { dispatchTransfer, receiveTransfer, saveAdjustment } from '../inventory/operations';
 import { type PRec, type PhDb, PhError, getPh, phCommit, phNo, phUid } from './store';
 import { phCan } from './roles';
+import { getFin } from '../finance/store';
 
 export type PhUser = { name: string; role: string; department?: string };
 /** The Medicine Master row a prescription line refers to (same matching as the existing dispensing rule). */
@@ -559,10 +560,25 @@ function recalc(b: PRec) {
 }
 const mustBill = (d: PhDb, id: string) => { const b = d.bills.find((x) => x.id === id); if (!b) throw new PhError('This bill no longer exists'); return b; };
 
+/** The OPD / IPD bill of the hospital that carries this pharmacy bill as a charge line. */
+const hospitalBillOf = (b: PRec) => getFin().bills.find((h) => h.status !== 'Cancelled' && (h.lines || []).some((l: PRec) => l.ref === `phb:${b.id}`));
+/**
+ * The pharmacy bill as it stands together with the hospital bill it is on: settled when that bill is paid, not collectable here before.
+ * Worked out each time and never saved, so there is no second payment or receipt, and a cancelled hospital bill opens it again.
+ */
+export function withHospitalBill(b: PRec): PRec {
+  const h = hospitalBillOf(b); const owed = b.status === 'Posted to IPD Bill' ? Number(b.postedAmount) : b.balance;
+  if (!h || !(owed > 0.004)) return b;
+  return h.status === 'Paid' ? { ...b, hospitalNo: h.no, hospitalPaid: owed, paid: round2(b.paid + owed), balance: 0, status: 'Paid' }
+    : { ...b, hospitalNo: h.no, postedAmount: owed, balance: 0, status: `Posted to ${h.type} Bill` };
+}
+const notOnHospitalBill = (b: PRec) => { const h = hospitalBillOf(b); if (h) throw new PhError(`${b.no} is on hospital bill ${h.no}; it is paid at the billing desk with that bill`); };
+
 export function collectPayment(billId: string, p: { mode: string; amount: string | number; ref: string }, user: PhUser) {
   return phCommit((d) => {
     const b = mustBill(d, billId);
     if (b.status === 'Posted to IPD Bill') throw new PhError('This bill was posted to the in-patient bill; collect it at the IPD billing desk');
+    notOnHospitalBill(b);
     if (!PAY_MODES.includes(p.mode)) throw new PhError('Choose the payment mode');
     const amt = round2(Number(p.amount));
     if (!(amt > 0)) throw new PhError('Amount must be more than 0');
@@ -578,6 +594,7 @@ export function collectPayment(billId: string, p: { mode: string; amount: string
 export function applyDiscount(billId: string, pct: string | number, reason: string, user: PhUser) {
   return phCommit((d) => {
     const b = mustBill(d, billId);
+    notOnHospitalBill(b);
     if (b.paid > 0 || b.status !== 'Unpaid') throw new PhError('A discount can only be given before any payment');
     const n = Number(pct);
     if (!(n >= 0 && n <= MAX_DISCOUNT)) throw new PhError(`Discount must be 0 to ${MAX_DISCOUNT}%`);
@@ -596,6 +613,7 @@ export function postToIpd(billId: string, user: PhUser) {
     const adm = admissionOf(db, b.patientId);
     if (!adm) throw new PhError('The patient is not admitted now, so the bill cannot go to an in-patient bill');
     if (b.status === 'Posted to IPD Bill') throw new PhError('Already posted to the in-patient bill');
+    notOnHospitalBill(b);
     if (b.balance <= 0) throw new PhError('Nothing is due on this bill');
     b.postedAmount = b.balance; b.admissionId = adm.id; b.admissionNo = adm.admissionNo || ''; b.patientType = 'IPD'; b.status = 'Posted to IPD Bill'; recalc(b);
     logTo(b, user, 'Posted to IPD bill', `${adm.admissionNo || adm.id} · Rs. ${b.postedAmount}`);

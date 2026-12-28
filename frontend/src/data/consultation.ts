@@ -182,15 +182,15 @@ export function saveDiagnosis(encId: string, list: Dx[]): Row {
 export const diagnosisText = (list: Dx[]) => [...list].sort((a, b) => (a.type === 'Primary' ? -1 : 1) - (b.type === 'Primary' ? -1 : 1)).map((d) => `${d.name}${d.icd10 ? ` (${d.icd10})` : ''}`).join('; ');
 
 // ---------------------------------------------------------------- step 4: prescription draft
-/** The draft the doctor reviews: filled from the consultation (patient, doctor, encounter, diagnosis, advice), never approved automatically. */
+/** The draft the doctor reviews: filled from the consultation (patient, doctor, encounter, diagnosis, advice), never approved automatically.
+ *  It may be started before the diagnosis, which is needed to approve it. */
 export function ensureDraft(encId: string): Row {
   const db = getDb(); const e = needEnc(db, encId);
   const have = prescriptionOfEncounter(db, e.id); if (have) return have;
-  if (!e.diagnosisSavedAt) throw new DbError('Save the diagnosis first');
   let out: Row | undefined;
   transaction((tx) => {
     out = tx.create('prescriptions', { patientId: e.patientId, doctorId: e.doctorId, encounterId: e.id, appointmentId: e.appointmentId, status: 'Draft', diagnosis: diagnosisText(e.diagnoses || []), items: [blankLine()], advice: '', investigationAdvice: '', followUpDate: '', rxNo: '' });
-    tx.update('encounters', e.id, { status: advance(e, 'PRESCRIPTION_DRAFT'), rxStatus: 'Draft' });
+    tx.update('encounters', e.id, { ...(e.diagnosisSavedAt ? { status: advance(e, 'PRESCRIPTION_DRAFT') } : {}), rxStatus: 'Draft' });
   });
   return out!;
 }
@@ -198,7 +198,6 @@ export function ensureDraft(encId: string): Row {
 /** Another prescription in the same consultation (for example a second set of medicines). Reuses an open draft instead of piling up blank ones. */
 export function newDraft(encId: string, copyFromId?: string): Row {
   const db = getDb(); const e = needEnc(db, encId);
-  if (!e.diagnosisSavedAt) throw new DbError('Save the diagnosis first. The prescription is prepared from it.');
   const open = db.prescriptions.find((r) => r.encounterId === e.id && r.status === 'Draft'); if (open) return open;
   const from = copyFromId ? db.prescriptions.find((r) => r.id === copyFromId) : undefined; // the new draft starts with the medicines of that prescription
   const copied: RxLine[] = from ? ((from.items || []) as RxLine[]).map((l) => ({ ...l })) : [];
@@ -233,7 +232,7 @@ export function saveDraft(rxId: string, x: DraftInput): Row {
 
 function validateForApproval(rx: Row, db: Db) {
   const e = encounterOf(db, rx.encounterId);
-  if (!e || !e.diagnosisSavedAt) throw new DbError('Save the diagnosis before approving the prescription');
+  if (!e || !e.diagnosisSavedAt || !(e.diagnoses || []).some((d: Row) => !blank(d?.name) || !blank(d?.icd10))) throw new DbError('Add the diagnosis before approving the prescription');
   const items: RxLine[] = rx.items || [];
   if (!items.length) throw new DbError('Add at least one medicine');
   const seen = new Set<string>();

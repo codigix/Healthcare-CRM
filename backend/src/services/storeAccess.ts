@@ -21,7 +21,7 @@ const GROUPS: Partial<Record<Group, string[]>> = {
 };
 const ACCESS: Record<Exclude<Group, 'admin'>, Record<string, Level>> = {
   clinical: { 'hospital-admin': 'write', inventory: 'read', pharmacy: 'read', finance: 'read' },
-  pharmacy: { 'hospital-admin': 'write', inventory: 'write', pharmacy: 'write' },
+  pharmacy: { 'hospital-admin': 'write', inventory: 'write', pharmacy: 'write', finance: 'read' },
   inventory: { 'hospital-admin': 'read', inventory: 'write' },
   finance: { 'hospital-admin': 'read', pharmacy: 'read', finance: 'write' },
   hr: { 'hospital-admin': 'write', hr: 'write' },
@@ -71,11 +71,20 @@ export function visible(user: AuthUser, module: string, data: Data): Data {
     if (!SEES_PATIENTS.includes(group)) for (const name of PATIENT_LISTS) if (name in result) result[name] = [];
     return result;
   }
-  if (group !== 'clinical' || module === 'inventory') return data;
   const empty = Object.fromEntries(Object.entries(data).map(([name, v]) => [name, Array.isArray(v) ? [] : {}]));
-  if (module === 'pharmacy') return { ...empty, links: data.links, meta: data.meta };
-  // Clinical pages only ask whether an operation or ICU charge is already billed.
-  return { ...empty, bills: (data.bills ?? []).map((b: Data) => ({ id: b.id, status: b.status, lines: (b.lines ?? []).map((l: Data) => ({ ref: l.ref ?? '' })) })) };
+  // The pharmacy only asks which of its own bills are on a hospital bill, and whether that bill is paid.
+  if (group === 'pharmacy' && module === 'finance') {
+    return { ...empty, bills: (data.bills ?? []).map((b: Data) => ({ id: b.id, no: b.no, type: b.type, status: b.status,
+      lines: (b.lines ?? []).filter((l: Data) => String(l.ref ?? '').startsWith('phb:')).map((l: Data) => ({ ref: l.ref })) })).filter((b: Data) => b.lines.length) };
+  }
+  if (group !== 'clinical' || module === 'inventory') return data;
+  // Medicines of a stay that still have to go on the hospital bill: the discharge page must not call that bill settled without them.
+  if (module === 'pharmacy') return { ...empty, links: data.links, meta: data.meta, bills: (data.bills ?? []).filter((b: Data) => b.status === 'Posted to IPD Bill' || b.admissionId)
+    .map((b: Data) => ({ id: b.id, no: b.no, status: b.status, patientId: b.patientId, admissionId: b.admissionId, net: b.net, postedAmount: b.postedAmount, balance: b.balance })) };
+  // Clinical pages ask whether an operation or ICU charge is already billed; the discharge page lists the OPD and IPD charges and whether they are paid.
+  return { ...empty, claims: (data.claims ?? []).map((c: Data) => ({ id: c.id, billId: c.billId, status: c.status, toPatient: c.toPatient })), bills: (data.bills ?? []).map((b: Data) => ({
+    id: b.id, no: b.no, type: b.type, date: b.date, patientId: b.patientId, admissionId: b.admissionId, payerType: b.payerType, status: b.status, net: b.net, balance: b.balance,
+    lines: (b.lines ?? []).map((l: Data) => ({ ref: l.ref ?? '', name: l.name, qty: l.qty, amount: l.amount })) })) };
 }
 
 export const present = (user: AuthUser, module: string, document: Document) => ({

@@ -383,8 +383,9 @@ function validate(c: CollectionName, data: Record<string, any>, all: Db, existin
     const clash = all[c].find((r) => r.id !== existingId && u.fields.every((f) => norm(r[f]) === norm(data[f])));
     if (clash) throw new DbError(u.message);
   }
+  const old = existingId ? all[c].find((r) => r.id === existingId) : undefined;
   for (const p of rule.parents || []) {
-    if (blank(data[p.field])) continue;
+    if (blank(data[p.field]) || old?.[p.field] === data[p.field]) continue; // an old record whose patient was deleted can still be corrected
     if (!all[p.col].some((r) => r.id === data[p.field])) throw new DbError(`${p.label} you selected no longer exists`);
   }
   rule.check?.(data, all, existingId);

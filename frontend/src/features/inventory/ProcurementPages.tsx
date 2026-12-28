@@ -75,7 +75,7 @@ export function PRPage() {
   const reqOpts = d.requests.filter((r) => ['Submitted', 'Partially Issued'].includes(r.status) || r.id === f.requestId);
   const b = f.department ? budgetOf(d, f.department, editId || undefined, f.date) : null; const est = prTotal(f.lines);
   return (
-    <InvPage title="Purchase Requisition" section="Procurement" testid="pr" tabs={[['list', `REQUISITIONS (${d.prs.length})`], ['form', editing ? `EDIT · ${editing.no}` : 'NEW PURCHASE REQUISITION']]} tab={tab} onTab={(k) => (k === 'list' ? setTab('list') : open())}
+    <InvPage title="Purchase Requisition" section="Procurement" backTo="/inventory/dashboard" testid="pr" tabs={[['list', `REQUISITIONS (${d.prs.length})`], ['form', editing ? `EDIT · ${editing.no}` : 'NEW PURCHASE REQUISITION']]} tab={tab} onTab={(k) => (k === 'list' ? setTab('list') : open())}
       info={<><Stat label="Pending approval" value={d.prs.filter((p) => p.status === 'Pending Approval').length} color="#d98a3a" /><Stat label="Sent back" value={d.prs.filter((p) => p.status === 'Sent Back').length} color="#c62828" /><Stat label="Approved, waiting RFQ / PO" value={freePRs(d).length} color="#1d7a43" /></>}>
       <Note msg={msg} testid="pr" />
       {tab === 'list' && <>
@@ -142,7 +142,7 @@ export function PRApprovalPage() {
   const b = cur ? budgetOf(d, cur.department, cur.id, cur.date) : null;
   const decide = (k: 'Approve' | 'Reject' | 'Send Back') => { try { decidePR(cur!.id, k, user, remarks); setMsg({ t: `PR ${cur!.no} ${k === 'Approve' ? 'approved' : k === 'Reject' ? 'rejected' : 'sent back'}.` }); setRemarks(''); setSel(''); } catch (x) { setMsg({ t: errText(x), bad: true }); } };
   return (
-    <InvPage title="PR Approval" section="Procurement" testid="pra" tabs={[['pending', `PENDING APPROVAL (${pending.length})`], ['done', `DECIDED (${decided.length})`]]} tab={tab} onTab={setTab}
+    <InvPage title="PR Approval" section="Procurement" backTo="/inventory/procurement/requisition" testid="pra" tabs={[['pending', `PENDING APPROVAL (${pending.length})`], ['done', `DECIDED (${decided.length})`]]} tab={tab} onTab={setTab}
       info={<><Stat label="Pending value" value={rs(pending.reduce((a, p) => a + p.estimate, 0))} color="#d98a3a" />{!can('pr.approve') && <span style={{ color: '#c62828', fontWeight: 600 }}>Your role cannot approve PRs</span>}</>}>
       <Note msg={msg} testid="pra" />
       {tab === 'pending' && <div className="grid" style={{ gridTemplateColumns: 'minmax(260px, 340px) 1fr' }}>
@@ -204,7 +204,7 @@ export function RFQPage() {
   };
   const rows = d.rfqs.filter((r) => match(q, r.no, ...r.prIds.map((x: string) => byId(d.prs, x)?.no), ...r.vendorIds.map((v: string) => venName(d, v)))).sort((a, b) => String(b.no).localeCompare(String(a.no)));
   return (
-    <InvPage title="RFQ Management" section="Procurement" testid="rfq" tabs={[['list', `RFQs (${d.rfqs.length})`], ['form', editing ? `EDIT · ${editing.no}` : 'CREATE RFQ']]} tab={tab} onTab={(k) => (k === 'list' ? setTab('list') : open())}
+    <InvPage title="RFQ Management" section="Procurement" backTo="/inventory/procurement/requisition" testid="rfq" tabs={[['list', `RFQs (${d.rfqs.length})`], ['form', editing ? `EDIT · ${editing.no}` : 'CREATE RFQ']]} tab={tab} onTab={(k) => (k === 'list' ? setTab('list') : open())}
       info={<><Stat label="Approved PRs waiting" value={freePRs(d).length} color="#d98a3a" /><Stat label="RFQs awaiting quotes" value={d.rfqs.filter((r) => r.status === 'Sent').length} color="#1e9bea" /><Stat label="Ready to compare" value={d.rfqs.filter((r) => r.status === 'Quotations Received').length} color="#1d7a43" /></>}>
       <Note msg={msg} testid="rfq" />
       {tab === 'list' && <>
@@ -284,7 +284,7 @@ export function QuotationsPage() {
   const t = f ? docTotals(f.lines, f.freight) : null;
   const rows = d.quotations.filter((x) => match(q, x.no, x.quoteRef, venName(d, x.vendorId), byId(d.rfqs, x.rfqId)?.no)).sort((a, b) => String(b.no).localeCompare(String(a.no)));
   return (
-    <InvPage title="Vendor Quotations" section="Procurement" testid="qt" tabs={[['form', 'ENTER QUOTATION'], ['list', `QUOTATIONS (${d.quotations.length})`]]} tab={tab} onTab={setTab}
+    <InvPage title="Vendor Quotations" section="Procurement" backTo="/inventory/procurement/requisition" testid="qt" tabs={[['form', 'ENTER QUOTATION'], ['list', `QUOTATIONS (${d.quotations.length})`]]} tab={tab} onTab={setTab}
       info={<><Stat label="RFQs open for quotes" value={rfqs.length} color="#1e9bea" /><Stat label="Quotations received" value={d.quotations.filter((x) => x.status === 'Received').length} color="#1d7a43" /></>}>
       <Note msg={msg} testid="qt" />
       {tab === 'form' && <Pad>
@@ -345,7 +345,7 @@ export function ComparisonPage() {
   const select = () => { try { const p = selectVendor(r!.id, chosen!.q.id, user, just, wh || mainWarehouse(d)?.id || ''); setPo(p); setMsg({ t: `${venName(d, p.vendorId)} selected. Purchase Order ${p.no} created as draft (${rs(p.total)}).` }); } catch (x) { setMsg({ t: errText(x), bad: true }); } };
   const minRate = (itemId: string) => Math.min(...cmp.map((c) => c.q.lines.find((l: Rec) => l.itemId === itemId)?.rate ?? Infinity));
   return (
-    <InvPage title="Quotation Comparison" section="Procurement" testid="cmp" info={<Stat label="RFQs ready to compare" value={d.rfqs.filter((x) => x.status === 'Quotations Received').length} color="#1d7a43" />}>
+    <InvPage title="Quotation Comparison" section="Procurement" backTo="/inventory/procurement/requisition" testid="cmp" info={<Stat label="RFQs ready to compare" value={d.rfqs.filter((x) => x.status === 'Quotations Received').length} color="#1d7a43" />}>
       <Note msg={msg} testid="cmp" />
       {po && <div className="evs-bar" style={{ background: '#f4fbf6' }}><span>Purchase Order <b>{po.no}</b> is ready for approval.</span><Link href="/inventory/procurement/orders" className="ecl-ibtn evs-save" style={{ height: 26, fontSize: 11.5 }}><span>Open Purchase Orders</span></Link></div>}
       <Pad>
@@ -425,7 +425,7 @@ export function PurchaseOrdersPage() {
   const rows = d.pos.filter((p) => match(q, p.no, venName(d, p.vendorId), ...p.prIds.map((x: string) => byId(d.prs, x)?.no)) && (fs === 'All' || (fs === 'Open' ? ['Draft', 'Approved', 'Sent to Vendor', 'Partially Received'].includes(p.status) : p.status === fs))).sort((a, b) => String(b.no).localeCompare(String(a.no)));
   const pct = (p: Rec) => { const o = p.lines.reduce((a: number, l: Rec) => a + l.qty, 0); const r = p.lines.reduce((a: number, _: Rec, i: number) => a + receivedFor(d, p.id, i), 0); return o ? Math.round((r / o) * 100) : 0; };
   return (
-    <InvPage title="Purchase Orders" section="Procurement" testid="po" tabs={[['list', `PURCHASE ORDERS (${d.pos.length})`], ['form', editing ? `${amend ? 'AMEND' : 'EDIT'} · ${editing.no}` : 'NEW DIRECT PO']]} tab={tab} onTab={(k) => (k === 'list' ? setTab('list') : open())}
+    <InvPage title="Purchase Orders" section="Procurement" backTo="/inventory/procurement/requisition" testid="po" tabs={[['list', `PURCHASE ORDERS (${d.pos.length})`], ['form', editing ? `${amend ? 'AMEND' : 'EDIT'} · ${editing.no}` : 'NEW DIRECT PO']]} tab={tab} onTab={(k) => (k === 'list' ? setTab('list') : open())}
       info={<><Stat label="Waiting approval" value={d.pos.filter((p) => p.status === 'Draft').length} color="#d98a3a" /><Stat label="Open with vendors" value={d.pos.filter((p) => PO_RECEIVABLE.includes(p.status)).length} color="#1e9bea" /><Stat label="Open value" value={rs(d.pos.filter((p) => ['Approved', ...PO_RECEIVABLE].includes(p.status)).reduce((a, p) => a + p.total, 0))} color="#1d7a43" /></>}>
       <Note msg={msg} testid="po" />
       {tab === 'list' && <>

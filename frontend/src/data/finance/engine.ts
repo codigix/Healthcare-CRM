@@ -17,6 +17,7 @@
  */
 import { getDb, type Db, type Row } from '../db';
 import { patientLabel } from '../consultation';
+import { isWalkIn } from '../receptionActions';
 import { bedStays, billEstimate, losDays } from '../ipd';
 import { getPh } from '../pharmacy/store';
 import { FinError, finCommit, finNo, finUid, getFin, nowIso, today, type FRec, type FinDb } from './store';
@@ -100,6 +101,30 @@ const testService = (db: Db, testName: string, category: string) => {
 };
 
 /**
+ * The entries billed as one visit, newest first: walk-ins of one patient with one doctor on one day. Writing a prescription after the
+ * visit was completed records a second walk-in, which is not a second consultation fee. Any other appointment stands alone.
+ */
+export function sameVisit(db: Db, a: Row): Row[] {
+  const counts = (x: Row) => isWalkIn(x) && !['Cancelled', 'No-show'].includes(x.status);
+  if (!counts(a)) return [a];
+  // A walk-in after a discharge starts a new round of care, also on the same day with the same doctor.
+  const stays = (x: Row) => db.admissions.filter((s) => s.patientId === x.patientId && s.status === 'Discharged' && s.dischargedAt && String(s.dischargedAt) <= String(x.checkedInAt || x.createdAt)).length;
+  return db.appointments.filter((x) => counts(x) && x.patientId === a.patientId && x.doctorId === a.doctorId && x.date === a.date && stays(x) === stays(a))
+    .sort((x, y) => String(y.checkedInAt || y.createdAt).localeCompare(String(x.checkedInAt || x.createdAt)));
+}
+
+/** The visits of a patient that can still be billed. A visit already on a bill is left out, unless a test was added to it afterwards. */
+export function visitsToBill(db: Db, patientId: string): Row[] {
+  const bills = getFin().bills.filter((b) => b.status !== 'Cancelled');
+  return db.appointments.filter((a) => {
+    if (a.patientId !== patientId) return false;
+    const group = sameVisit(db, a); if (group[0].id !== a.id) return false;
+    const billed = bills.some((b) => group.some((x) => b.appointmentId === x.id || (b.lines || []).some((l: FRec) => l.ref === `apt:${x.id}`)));
+    return !billed || chargeSuggestions(db, { patientId, type: 'OPD', appointmentId: a.id, payerType: 'General' }).some((l) => String(l.ref).startsWith('dx:'));
+  });
+}
+
+/**
  * Charges the hospital has already earned for this patient and has not billed yet: the consultation fee of the
  * visit, every completed laboratory and radiology order, the bed charges of the stay, and the pharmacy bills
  * posted to the in-patient bill. The billing user can add, change or remove any line before saving.
@@ -110,9 +135,10 @@ export function chargeSuggestions(db: Db, o: { patientId: string; type: 'OPD' | 
   const billedRefs = new Set(fin.bills.filter((b) => b.status !== 'Cancelled').flatMap((b) => b.lines.map((l: FRec) => String(l.ref || ''))).filter(Boolean));
   const push = (l: Omit<ChargeLine, 'key'>) => { if (l.ref && billedRefs.has(l.ref)) return; out.push({ ...l, key: chargeKey('sug') }); };
 
+  const apt = o.type === 'OPD' ? db.appointments.find((a) => a.id === o.appointmentId) : undefined;
+  const visit = apt ? sameVisit(db, apt).map((a) => String(a.id)) : [];
   if (o.type === 'OPD') {
-    const apt = db.appointments.find((a) => a.id === o.appointmentId);
-    if (apt) {
+    if (apt && !visit.some((id) => billedRefs.has(`apt:${id}`))) {
       const svc = consultationService(db, String(apt.departmentId));
       const doc = db.staff.find((s) => s.id === apt.doctorId);
       const rate = num(doc?.consultationFee) || num(apt.fee) || (svc ? tariffPrice(db, svc.id, o.payerType) : 0);
@@ -129,7 +155,7 @@ export function chargeSuggestions(db: Db, o: { patientId: string; type: 'OPD' | 
 
   const since = o.type === 'IPD' ? String(db.admissions.find((a) => a.id === o.admissionId)?.admittedAt || '') : '';
   const tests = db.diagnosticOrders.filter((t) => t.patientId === o.patientId && (!since || String(t.orderedAt || t.createdAt) >= since) && t.status !== 'Cancelled'
-    && (o.type === 'IPD' || !o.appointmentId || t.appointmentId === o.appointmentId));
+    && (o.type === 'IPD' || !o.appointmentId || visit.includes(String(t.appointmentId))));
   for (const t of tests) {
     const cat = t.category === 'Radiology' ? 'Radiology' : 'Laboratory';
     const svc = testService(db, String(t.testName), cat);
@@ -188,6 +214,29 @@ export function chargeSuggestions(db: Db, o: { patientId: string; type: 'OPD' | 
     }
   }
   return out;
+}
+/** What the billing desk has billed and received for a stay; undefined when there is no bill yet. Settled = all charges billed and paid. Owed = why the patient cannot be cleared yet (a company, or an insurer with an approved claim, pays later; a written-off shortfall is not the patient's). */
+export function stayBill(db: Db, a: Row): { nos: string; net: number; due: number; unbilled: string[]; settled: boolean; owed: string } | undefined {
+  const bills = getFin().bills.filter((b) => b.admissionId === a.id && b.status !== 'Cancelled');
+  if (!bills.length) return undefined;
+  const sum = (k: 'net' | 'balance') => money(bills.reduce((n, b) => n + num(b[k]), 0));
+  const due = sum('balance');
+  const unbilled = chargeSuggestions(db, { patientId: String(a.patientId), type: 'IPD', admissionId: a.id, payerType: 'General' }).map((l) => l.name);
+  const later = (b: FRec) => b.payerType === 'Corporate' || getFin().claims.some((c) => c.billId === b.id 
+    && (['Pre-Auth Approved', 'Submitted', 'Approved'].includes(c.status) || (c.status === 'Settled' && c.toPatient === false))); // the shortfall was written off
+  const open = bills.filter((b) => b.status === 'Draft' || (num(b.balance) > 0.004 && !later(b)));
+  const owed = open.map((b) => (b.status === 'Draft' ? `${b.no} is still a draft` : `Rs. ${money(b.balance)} is still due on ${b.no}`)).join(', ');
+  return { owed, nos: bills.map((b) => b.no).join(', '), net: sum('net'), due, unbilled, settled: due <= 0.004 && !unbilled.length && bills.every((b) => b.status !== 'Draft') };
+}
+/** Every charge to check at discharge: the IPD bill(s), OPD bills since the admission or still unpaid, and what is not billed yet. */
+export function stayCharges(db: Db, a: Row): { type: string; no: string; name: string; qty: number; amount: number; status: string }[] {
+  const bills = getFin().bills.filter((b) => b.status !== 'Cancelled' && (b.admissionId === a.id
+    || (b.type === 'OPD' && b.patientId === a.patientId && (b.date >= String(a.admittedAt).slice(0, 10) || num(b.balance) > 0.004))));
+  return [
+    ...bills.flatMap((b) => (b.lines || []).map((l: FRec) => ({ type: b.type, no: b.no, name: l.name, qty: num(l.qty), amount: money(l.amount), status: b.status }))),
+    ...chargeSuggestions(db, { patientId: String(a.patientId), type: 'IPD', admissionId: a.id, payerType: 'General' })
+      .map((l) => ({ type: 'IPD', no: '', name: l.name, qty: num(l.qty), amount: money(num(l.qty) * num(l.rate)), status: 'Not billed yet' })),
+  ].sort((x, y) => y.type.localeCompare(x.type)); // OPD first, as the patient was treated
 }
 export const bedLabel = (db: Db, bedId: string) => {
   const b = db.beds.find((x) => x.id === bedId); if (!b) return 'Bed';
@@ -262,11 +311,13 @@ export function saveBill(f: BillForm, user: FinUser, opts: { final?: boolean; id
     const existing = opts.id ? d.bills.find((b) => b.id === opts.id) : undefined;
     need(!opts.id || !!existing, 'This bill no longer exists.');
     need(!existing || existing.status === 'Draft', 'A final invoice cannot be changed. Cancel it and raise a new bill.');
-    // OT procedures and ICU service charges may be on one IPD bill only (another tab or bill may have taken them meanwhile).
+    // OT procedures, ICU service charges and pharmacy bills may be on one bill only (another tab or bill may have taken them meanwhile).
     for (const l of lines) {
-      const ref = String(l.ref || ''); if (!/^(ot|icu):/.test(ref)) continue;
+      const ref = String(l.ref || ''); if (!/^(ot|icu|phb):/.test(ref)) continue;
       const other = d.bills.find((b) => b.id !== existing?.id && b.status !== 'Cancelled' && (b.lines || []).some((x: FRec) => String(x.ref || '') === ref));
       need(!other, `"${l.name}" is already billed on ${other?.no}. Remove it from this bill.`);
+      const ph = getPh().bills.find((x: FRec) => `phb:${x.id}` === ref);
+      need(!ph || ph.status === 'Posted to IPD Bill' || Number(ph.balance) > 0.004, `"${l.name}" was already paid at the pharmacy. Remove it from this bill.`);
     }
     const paid = money(existing?.paid || 0);
     const bill: FRec = {

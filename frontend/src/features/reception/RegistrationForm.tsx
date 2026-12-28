@@ -9,7 +9,7 @@ import { SearchSelect } from './parts';
 import OutPatientVisitDialog from './OutPatientVisitDialog';
 import { buildOpdCardPdf, buildPatientInfoPdf } from '@/data/patientPdf';
 import { useDb } from '@/data/db';
-import { previewMrn, previewUhid, type NewDoc } from '@/data/receptionActions';
+import { careStatus, previewMrn, previewUhid, type NewDoc } from '@/data/receptionActions';
 import { todayStr } from '@/data/slots';
 import { fmtDate } from '@/data/actions';
 import { BLOOD_GROUPS, COUNTRIES, EDUCATION, GENDERS, ID_PROOFS, INSURERS, LANGUAGES, MARITAL_STATUS, NATIONALITIES, OCCUPATIONS, PAYERS, REGISTRATION_TYPES, RELATIONS, RELIGIONS, STATES, TITLES } from '@/data/lists';
@@ -91,6 +91,8 @@ export default function RegistrationForm({ initial, submitLabel, onSubmit, onVal
   const router = useRouter();
   const [visitOpen, setVisitOpen] = useState(false); const [photoOpen, setPhotoOpen] = useState(false); const [viewer, setViewer] = useState<null | 'card' | 'info'>(null); const [cam, setCam] = useState<MediaStream | null>(null); const [camErr, setCamErr] = useState(''); const videoRef = useRef<HTMLVideoElement>(null);
   const isNew = !initial?.uhid;
+  // An already registered patient picked from the name list: the same record is used, no second UHID is made.
+  const [picked, setPicked] = useState<any>(null); const known = picked || initial;
   useEffect(() => { onValues?.(v); }, [v]); // eslint-disable-line react-hooks/exhaustive-deps
   // next of kin follows the patient's address while "same address" is ticked
   useEffect(() => { if (v.kinSame === 'Yes') setV((x) => ({ ...x, kinAddress: x.address, kinSuburb: x.suburb, kinCity: x.city, kinCountry: x.country, kinCode: x.pincode })); }, [v.kinSame, v.address, v.suburb, v.city, v.country, v.pincode]);
@@ -98,7 +100,14 @@ export default function RegistrationForm({ initial, submitLabel, onSubmit, onVal
   // One "Full Name" box: the first word is the first name, the rest is the last name.
   const joinName = (x: Record<string, any>) => [x.firstName, x.lastName].filter(Boolean).join(' ');
   const [fullText, setFullText] = useState(joinName(start));
+  const pick = (p: any) => {
+    const blank = Object.fromEntries(Object.keys(emptyPatient()).map((k) => [k, '']));
+    setPicked(p); setV({ ...blank, ...p }); setFullText(joinName(p)); setErrs({}); setError(''); setPickOpen(false);
+    setAddVisit(careStatus(db, p).value !== 'Admitted'); // an admitted patient is in the ward, not in the OPD queue
+  };
+  const unpick = () => { setPicked(null); setV(start); setFullText(joinName(start)); setAddVisit(true); setErrs({}); setError(''); };
   const setFull = (t: string) => {
+    if (picked) { unpick(); setErrs({}); } // another name means another person: never typed over the picked patient
     setFullText(t);
     const w = t.trim().split(/\s+/).filter(Boolean);
     setV((x) => ({ ...x, firstName: w[0] || '', lastName: w.slice(1).join(' ') }));
@@ -135,23 +144,23 @@ export default function RegistrationForm({ initial, submitLabel, onSubmit, onVal
   };
   const run = (andNew: boolean | 'visit') => {
     setMenu(false);
-    const e: Errs = validatePatient(v); if (hasProof && v.fileRequired === 'Yes' && !proof && !initial?.hasIdProofFile) e.proofFile = 'Attach the ID proof file'; setErrs(e);
+    const e: Errs = validatePatient(v); if (hasProof && v.fileRequired === 'Yes' && !proof && !known?.hasIdProofFile) e.proofFile = 'Attach the ID proof file'; setErrs(e);
     if (Object.keys(e).length) { if (['middleName','email','pincode','idProofType','idProofNumber','proofFile','altPhone','kinCode','insuranceProvider','policyNumber'].some((k) => e[k])) setOther(true); setError('Please correct the highlighted fields.'); setTimeout(() => { const el = document.querySelector('[data-field-error]') as HTMLElement | null; const m = document.querySelector('main'); if (el && m) m.scrollTo({ top: m.scrollTop + el.getBoundingClientRect().top - m.getBoundingClientRect().top - 140, behavior: 'smooth' }); }, 50); return; }
     const values: Record<string, any> = { ...v, hasInsurance: insured || String(v.insuranceProvider || '').trim() ? 'Yes' : 'No' };
-    if (isNew) values.registeredBy = userName;
+    if (picked) values.__patientId = picked.id; else if (isNew) values.registeredBy = userName;
     if (isNew && addVisit) { if (!visit.doctor) { setError('Choose the doctor for the visit, or untick Add Patient Visit.'); return; } if (!visit.time) { setError('Enter the visit time.'); return; } values.__visit = visit; }
     const docs: NewDoc[] = hasProof && proof ? [{ docType: 'Identity Proof', title: `${v.idProofType}${v.idProofNumber ? ' - ' + v.idProofNumber : ''}`, fileName: proof.fileName, fileSize: proof.fileSize, fileData: proof.fileData }] : [];
     const msg = onSubmit(values, docs, andNew); setError(msg || '');
-    if (!msg && andNew === true) { setProof(null); setV({ ...emptyPatient(), branchId: db.branches[0]?.id || '', registrationType: start.registrationType }); setErrs({}); document.querySelector('main')?.scrollTo?.({ top: 0 }); }
+    if (!msg && andNew === true) { setPicked(null); setAddVisit(true); setProof(null); setV({ ...emptyPatient(), branchId: db.branches[0]?.id || '', registrationType: start.registrationType }); setErrs({}); document.querySelector('main')?.scrollTo?.({ top: 0 }); }
   };
   const stopCam = () => { setCam((s) => { s?.getTracks().forEach((t) => t.stop()); return null; }); };
   const closePhoto = () => { stopCam(); setCamErr(''); setPhotoOpen(false); };
   const startCam = async () => { setCamErr(''); try { const s = await navigator.mediaDevices.getUserMedia({ video: true }); setCam(s); setTimeout(() => { if (videoRef.current) { videoRef.current.srcObject = s; videoRef.current.play().catch(() => {}); } }, 50); } catch { setCamErr('The camera is not available. Choose a file instead.'); } };
   const snap = async () => { const el = videoRef.current; if (!el || !el.videoWidth) return; const cv = document.createElement('canvas'); cv.width = el.videoWidth; cv.height = el.videoHeight; cv.getContext('2d')?.drawImage(el, 0, 0); const url = await shrink(cv.toDataURL('image/jpeg', 0.9)); setV((x) => ({ ...x, photo: url })); stopCam(); };
-  const docValues = () => ({ ...v, uhid: initial?.uhid || previewUhid(db), mrn: initial?.mrn || previewMrn(db), registeredAt: initial?.registeredAt });
+  const docValues = () => ({ ...v, uhid: known?.uhid || previewUhid(db), mrn: known?.mrn || previewMrn(db), registeredAt: known?.registeredAt });
   const branchName = db.branches.find((b: any) => b.id === v.branchId)?.name || '';
   const openVisit = () => { setMenu(false); if (isNew) run('visit'); else setVisitOpen(true); };
-  const reset = () => { setMenu(false); setProof(null); setProofErr(''); setV(start); setErrs({}); setError(''); setPhotoErr(''); };
+  const reset = () => { setMenu(false); setPicked(null); setAddVisit(true); setProof(null); setProofErr(''); setV(start); setErrs({}); setError(''); setPhotoErr(''); };
 
   return (
     <form onSubmit={(e) => { e.preventDefault(); run(false); }} noValidate data-testid="patient-form" className="ecl">
@@ -168,8 +177,8 @@ export default function RegistrationForm({ initial, submitLabel, onSubmit, onVal
       <div className="ecl-body">
         {/* registration number, date, new born, photo */}
         <div className="ecl-grid" style={{ alignItems: 'start' }}>
-          <F label="Registration Number"><input readOnly value={initial?.uhid || previewUhid(db)} data-testid="reg-uhid" />{onSearchExisting && <button type="button" className="ecl-ibtn ecl-fixed" style={{ width: 40, height: 32 }} onClick={onSearchExisting} title="Search an existing patient" data-testid="reg-search"><Search size={16} /></button>}</F>
-          <F label="Reg. Date"><input readOnly value={initial?.registeredAt ? fmtDate(initial.registeredAt) : fmtDate(todayStr())} /></F>
+          <F label="Registration Number"><input readOnly value={known?.uhid || previewUhid(db)} data-testid="reg-uhid" />{onSearchExisting && <button type="button" className="ecl-ibtn ecl-fixed" style={{ width: 40, height: 32 }} onClick={onSearchExisting} title="Search an existing patient" data-testid="reg-search"><Search size={16} /></button>}</F>
+          <F label="Reg. Date"><input readOnly value={known?.registeredAt ? fmtDate(known.registeredAt) : fmtDate(todayStr())} /></F>
           <div className="ecl-f" style={{ justifyContent: 'space-between' }}>
             <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
             <label className="ecl-chk"><input type="checkbox" checked={v.newBorn === 'Yes'} onChange={flag('newBorn')} data-testid="newborn" /> New Born</label>
@@ -187,12 +196,15 @@ export default function RegistrationForm({ initial, submitLabel, onSubmit, onVal
           </div>
         </div>
 
+        {picked && (() => { const cs = careStatus(db, picked); return <p role="status" data-testid="picked-note" className="flex items-center justify-between" style={{ margin: '10px 0 0', padding: '7px 12px', fontSize: 12.5, color: '#14532d', background: '#eaf7ee', border: '1px solid #b7dfc3' }}>
+          <span>Already registered: <b>{picked.uhid}</b> · {cs.value}{cs.detail ? ` (${cs.detail})` : ''}. Save uses this same patient; no new UHID is made.</span>
+          <button type="button" onClick={unpick} style={{ color: '#0d59a0', textDecoration: 'underline' }} data-testid="picked-clear">Clear</button></p>; })()}
         <h2 className="ecl-sec">Patient Details</h2>
         <div className="ecl-grid">
           <F label="Full Name" wide req err={errs.firstName || errs.lastName}><select value={v.title ?? ''} onChange={set('title')} className="ecl-fixed" style={{ flex: '0 0 76px' }} aria-label="Title"><option value="">Title</option>{TITLES.map((t) => <option key={t}>{t}</option>)}</select><div style={{ position: 'relative', flex: 1, minWidth: 0 }}>
             <input value={fullText} onChange={(e) => { setFull(e.target.value); setPickOpen(true); }} onFocus={() => isNew && setPickOpen(true)} onBlur={() => setTimeout(() => setPickOpen(false), 150)} placeholder="Enter full name" autoComplete="off" data-testid="f-full" style={{ width: '100%' }} />
             {isNew && pickOpen && matches.length > 0 && <div role="listbox" data-testid="f-full-list" style={{ position: 'absolute', left: 0, right: 0, top: '100%', zIndex: 60, background: '#fff', border: '1px solid #9db7d5', maxHeight: 220, overflowY: 'auto', boxShadow: '0 4px 12px rgba(0,0,0,.18)' }}>
-              {matches.map((p: any) => <button type="button" key={p.id} role="option" onMouseDown={(e) => { e.preventDefault(); setFull([p.firstName, p.middleName, p.lastName].filter(Boolean).join(' ')); if (p.title) setV((x) => ({ ...x, title: p.title })); setPickOpen(false); }} style={{ display: 'block', width: '100%', textAlign: 'left', padding: '5px 8px', fontSize: 12.5, borderTop: '1px solid #eef2f7' }}>
+              {matches.map((p: any) => <button type="button" key={p.id} role="option" onMouseDown={(e) => { e.preventDefault(); pick(p); }} style={{ display: 'block', width: '100%', textAlign: 'left', padding: '5px 8px', fontSize: 12.5, borderTop: '1px solid #eef2f7' }}>
                 <b>{[p.title, p.firstName, p.middleName, p.lastName].filter(Boolean).join(' ')}</b> <span style={{ color: '#6b7480' }}>· {p.uhid} · {p.phone}</span></button>)}
             </div>}
           </div></F>
@@ -269,8 +281,8 @@ export default function RegistrationForm({ initial, submitLabel, onSubmit, onVal
           <F label="Registration Type">{sel('registrationType', REGISTRATION_TYPES, 'Select')}</F>
           <F label="Hospital Branch"><select value={v.branchId ?? ''} onChange={set('branchId')}><option value="">Select</option>{db.branches.map((b) => <option key={b.id} value={b.id}>{b.name}</option>)}</select></F>
           <F label="Status"><select value={v.status || 'Active'} onChange={set('status')}><option>Active</option><option>Inactive</option></select></F>
-          <F label="MRN"><input readOnly value={initial?.mrn || previewMrn(db)} /></F>
-          <F label="Registered By"><input readOnly value={initial?.registeredBy || userName} /></F>
+          <F label="MRN"><input readOnly value={known?.mrn || previewMrn(db)} /></F>
+          <F label="Registered By"><input readOnly value={known?.registeredBy || userName} /></F>
         </div>
         </div>}
 

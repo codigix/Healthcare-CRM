@@ -141,7 +141,9 @@ export function careStatus(db: Db, patient: Row): { value: string; detail: strin
   if (lastDis?.dischargeType === 'Death') return { value: 'Deceased', detail: `on ${lastDis.dischargeDate}` };
   if (adm) return { value: 'Admitted', detail: `${adm.wardName || ''} ${adm.bedNumber}`.trim() };
   const t = todayStr();
-  const mine = db.appointments.filter((a) => a.patientId === patient.id);
+  // A visit from before the discharge (often left open when the patient was admitted) no longer says where the patient is.
+  const left = lastDis ? new Date(`${lastDis.dischargeDate}T${lastDis.dischargeTime || '00:00'}`).getTime() : 0;
+  const mine = db.appointments.filter((a) => a.patientId === patient.id && (!left || a.status === 'Booked' || new Date(String(a.checkedInAt || a.createdAt)).getTime() > left));
   const todays = mine.filter((a) => a.date === t);
   const serving = todays.find((a) => a.status === 'In consultation');
   if (serving) return { value: 'In consultation', detail: tokenLabel(serving.tokenNo) };
@@ -149,7 +151,7 @@ export function careStatus(db: Db, patient: Row): { value: string; detail: strin
   if (waiting) return { value: 'Waiting in OPD', detail: tokenLabel(waiting.tokenNo) };
   const booked = mine.filter((a) => a.status === 'Booked' && a.date >= t).sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`))[0];
   if (booked) return { value: 'Appointment booked', detail: `${booked.date} ${booked.time}` };
-  if (lastDis && !mine.some((a) => a.status === 'Completed' && a.date >= lastDis.dischargeDate)) return { value: 'Discharged', detail: `on ${lastDis.dischargeDate}${lastDis.followUpDate ? `, follow-up ${lastDis.followUpDate}` : ''}` };
+  if (lastDis && !mine.some((a) => a.status === 'Completed')) return { value: 'Discharged', detail: `on ${lastDis.dischargeDate}${lastDis.followUpDate ? `, follow-up ${lastDis.followUpDate}` : ''}` };
   if (mine.some((a) => a.status === 'Completed')) return { value: 'Visit completed', detail: '' };
   return { value: 'Registered', detail: 'no visit yet' };
 }

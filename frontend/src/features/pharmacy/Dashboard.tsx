@@ -8,7 +8,8 @@ import { useDb } from '@/data/db';
 import { useInv, today } from '@/data/inventory/store';
 import { daysLeft, isExpired, itemOf } from '@/data/inventory/stock';
 import { usePh } from '@/data/pharmacy/store';
-import { orderAvailability, patientName, pharmacyStore, stockRows } from '@/data/pharmacy/engine';
+import { useFin } from '@/data/finance/store';
+import { orderAvailability, patientName, pharmacyStore, stockRows, withHospitalBill } from '@/data/pharmacy/engine';
 import { Kpi } from '@/features/inventory/ui';
 import { Loading, PhPage, PhPill, Section, Stat, Steps, dateTime, fmtDate, rs } from './ui';
 
@@ -28,7 +29,7 @@ export const PHARMACY_PAGES: [string, string, string, LucideIcon][] = [
 ];
 
 export default function PharmacyDashboard() {
-  const db = useDb(); const inv = useInv(); const ph = usePh(); const mounted = useMounted();
+  const db = useDb(); const inv = useInv(); const ph = usePh(); const mounted = useMounted(); useFin(); // follows payments of hospital bills
   const rows = useMemo(() => stockRows(db, inv, ph).filter((r) => r.med.status !== 'Inactive'), [db, inv, ph]);
   if (!mounted) return <Loading />;
   const wh = pharmacyStore(inv)?.id || ''; const t = today();
@@ -37,6 +38,7 @@ export default function PharmacyDashboard() {
   const items = new Set(Object.values(ph.links));
   const exp = inv.batches.filter((b) => b.warehouseId === wh && items.has(b.itemId) && b.qty > 0 && b.expiryDate && daysLeft(b) <= 90).sort((a, b) => String(a.expiryDate).localeCompare(String(b.expiryDate)));
   const prs = inv.prs.filter((p) => p.department === 'Pharmacy' && !['Closed', 'Rejected', 'Cancelled'].includes(p.status));
+  const bills = ph.bills.map(withHospitalBill);
   const billedToday = ph.bills.filter((b) => b.date === t).reduce((a, b) => a + b.net, 0);
   return (
     <PhPage title="Pharmacy Dashboard" section="Dashboard" testid="phd"
@@ -46,7 +48,7 @@ export default function PharmacyDashboard() {
         <Kpi label="Ready to dispense" value={open.filter((o) => orderAvailability(db, inv, ph, o) === 'All Available').length} color="#1d7a43" />
         <Kpi label="Dispensed today" value={ph.dispenses.filter((d) => d.date === t).length} color="#1d7a43" />
         <Kpi label="Billed today" value={rs(billedToday)} color="#5b4fc7" />
-        <Kpi label="Outstanding bills" value={rs(ph.bills.reduce((a, b) => a + (b.balance || 0), 0))} color="#c62828" />
+        <Kpi label="Outstanding bills" value={rs(bills.reduce((a, b) => a + (b.balance || 0), 0))} color="#c62828" />
         <Kpi label="Low / out of stock" value={low.length} color="#d98a3a" />
         <Kpi label="Expired batches" value={exp.filter((b) => isExpired(b)).length} color="#c62828" />
         <Kpi label="Open purchase requests" value={prs.length} color="#0d59a0" />
@@ -58,7 +60,7 @@ export default function PharmacyDashboard() {
           { k: 'Availability Check', done: true, note: `${open.filter((o) => orderAvailability(db, inv, ph, o) !== 'All Available').length} short` },
           { k: 'Batch & Expiry', done: !exp.some((b) => isExpired(b)), note: `${exp.filter((b) => isExpired(b)).length} expired blocked` },
           { k: 'Dispensing', done: true, note: `${ph.dispenses.length} total` },
-          { k: 'Billing', done: !ph.bills.some((b) => b.balance > 0), note: `${ph.bills.filter((b) => b.balance > 0).length} unpaid` },
+          { k: 'Billing', done: !bills.some((b) => b.balance > 0), note: `${bills.filter((b) => b.balance > 0).length} unpaid` },
           { k: 'Stock Deduction', done: true, note: 'Automatic' },
         ]} />
       </div>

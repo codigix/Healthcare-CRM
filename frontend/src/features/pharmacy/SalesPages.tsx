@@ -10,7 +10,8 @@ import { itemOf } from '@/data/inventory/stock';
 import { closePurchaseReturn, dispatchPurchaseReturn, savePurchaseReturn } from '@/data/inventory/receiving';
 import { usableVendors } from '@/data/inventory/masters';
 import { usePh, type PRec } from '@/data/pharmacy/store';
-import {
+import { useFin } from '@/data/finance/store';
+import { withHospitalBill,
   CONTROLLED, MAX_DISCOUNT, PAY_MODES, RETURN_CONDITIONS, RETURN_REASONS, applyDiscount, cdBook, collectPayment, createReturn, decideReturn, doctorName, isControlled, patientName,
   pharmacyStore, postToIpd, recordRefund, returnable, syncMirror, verifyControlled,
 } from '@/data/pharmacy/engine';
@@ -25,10 +26,11 @@ const admitted = (db: Db, patientId: string) => db.admissions.some((a) => a.pati
 
 // ================================================================ Pharmacy Billing
 export function PharmacyBillingPage() {
-  const db = useDb(); const ph = usePh(); const mounted = useMounted();
+  const db = useDb(); const ph0 = usePh(); const fin = useFin();
+  const ph = useMemo(() => ({ bills: ph0.bills.map(withHospitalBill) }), [ph0.bills, fin.bills]); const mounted = useMounted();
   const [q, setQ] = useState(''); const [st, setSt] = useState(''); const [type, setType] = useState(''); const [from, setFrom] = useState(''); const [to, setTo] = useState(''); const [msg, setMsg] = useState<Msg>(null);
   const urlBill = useSearchParams().get('bill') || ''; // read with Next's hook: window.location is not updated yet on an in-app click
-  const [view, setView] = useState<string>(urlBill);
+  const [view, setView] = useState<string>(urlBill); const [pay, setPay] = useState('');
   useEffect(() => { if (urlBill) setView(urlBill); }, [urlBill]);
   const list = useMemo(() => [...ph.bills].reverse().filter((b) => (!st || b.status === st) && (!type || b.patientType === type) && (!from || b.date >= from) && (!to || b.date <= to)
     && match(q, b.no, b.rxNo, b.dispenseNo, patientName(db, b.patientId), b.lines.map((l: PRec) => l.medicine).join(' '))), [ph.bills, st, type, from, to, q, db]);
@@ -36,25 +38,43 @@ export function PharmacyBillingPage() {
   if (!mounted) return <Loading />;
   const t = today();
   const collected = ph.bills.reduce((a, b) => a + b.payments.filter((p: PRec) => String(p.at).slice(0, 10) === t).reduce((s: number, p: PRec) => s + p.amount, 0), 0);
-  const bill = ph.bills.find((b) => b.id === view);
+  const bill = ph.bills.find((b) => b.id === view); const due = ph.bills.find((b) => b.id === pay);
   return (
     <PhPage title="Pharmacy Billing" section="Prescriptions" testid="pb"
-      info={<><Stat label="Billed today" value={rs(ph.bills.filter((b) => b.date === t).reduce((a, b) => a + b.net, 0))} color="#1e9bea" /><Stat label="Collected today" value={rs(collected)} color="#1d7a43" /><Stat label="Outstanding" value={rs(ph.bills.reduce((a, b) => a + (b.balance || 0), 0))} color="#c62828" /><Stat label="Posted to IPD" value={rs(ph.bills.filter((b) => b.status === 'Posted to IPD Bill').reduce((a, b) => a + (b.postedAmount || 0), 0))} color="#5b4fc7" /></>}>
+      info={<><Stat label="Billed today" value={rs(ph.bills.filter((b) => b.date === t).reduce((a, b) => a + b.net, 0))} color="#1e9bea" /><Stat label="Collected today" value={rs(collected)} color="#1d7a43" /><Stat label="Outstanding" value={rs(ph.bills.reduce((a, b) => a + (b.balance || 0), 0))} color="#c62828" /><Stat label="On hospital bills" value={rs(ph.bills.filter((b) => b.status.startsWith('Posted to')).reduce((a, b) => a + (b.postedAmount || 0), 0))} color="#5b4fc7" /></>}>
       <Note msg={msg} testid="pb" />
-      <Bar q={q} setQ={setQ} placeholder="Bill no., Rx no., patient, medicine" testid="pb" right={<Btn small onClick={() => downloadCsv('pharmacy-bills', ['Bill', 'Date', 'Patient', 'Type', 'Rx', 'Gross', 'Discount', 'Net', 'Returned', 'Paid', 'Balance', 'Status'], list.map((b) => [b.no, b.date, patientName(db, b.patientId), b.patientType, b.rxNo, b.gross, b.discount, b.net, b.returned || 0, b.paid, b.balance, b.status]))}><Download size={13} /><span>CSV</span></Btn>}>
-        <select value={st} onChange={(e) => setSt(e.target.value)} data-testid="pb-status"><option value="">All statuses</option>{['Unpaid', 'Partially Paid', 'Paid', 'Refund Due', 'Posted to IPD Bill'].map((x) => <option key={x}>{x}</option>)}</select>
+      <Bar q={q} setQ={setQ} placeholder="Bill no., Rx no., patient, medicine" testid="pb" right={<Btn small onClick={() => downloadCsv('pharmacy-bills', ['Bill', 'Date', 'Patient', 'Type', 'Rx', 'Gross', 'Discount', 'Net', 'Returned', 'Paid', 'Balance', 'Status', 'Payment Received In'], list.map((b) => [b.no, b.date, patientName(db, b.patientId), b.patientType, b.rxNo, b.gross, b.discount, b.net, b.returned || 0, b.paid, b.balance, b.status, receivedIn(b).join('; ')]))}><Download size={13} /><span>CSV</span></Btn>}>
+        <select value={st} onChange={(e) => setSt(e.target.value)} data-testid="pb-status"><option value="">All statuses</option>{['Unpaid', 'Partially Paid', 'Paid', 'Refund Due', 'Posted to IPD Bill', 'Posted to OPD Bill'].map((x) => <option key={x}>{x}</option>)}</select>
         <select value={type} onChange={(e) => setType(e.target.value)}><option value="">OPD + IPD</option><option>OPD</option><option>IPD</option></select>
         <input type="date" value={from} onChange={(e) => setFrom(e.target.value)} title="From" /><input type="date" value={to} onChange={(e) => setTo(e.target.value)} title="To" />
       </Bar>
-      <Table testid="pb-table" head={['SN', 'Bill No.', 'Date', 'Patient', 'Type', 'Rx No.', 'Items', 'Net', 'Paid', 'Balance', 'Status', 'Action']} empty={!list.length && (ph.bills.length ? 'No bill matches.' : 'No pharmacy bill yet. A bill is raised each time medicines are dispensed.')}>
+      <Table testid="pb-table" head={['SN', 'Bill No.', 'Date', 'Patient', 'Type', 'Rx No.', 'Items', 'Net', 'Paid', 'Balance', 'Status', 'Payment Received In', 'Action']} empty={!list.length && (ph.bills.length ? 'No bill matches.' : 'No pharmacy bill yet. A bill is raised each time medicines are dispensed.')}>
         {pg.rows.map((b, i) => <tr key={b.id}><td>{pg.offset + i + 1}</td><td><b>{b.no}</b><div className="evs-sub">{b.dispenseNo}</div></td><td>{fmtDate(b.date)}</td><td>{patientName(db, b.patientId)}</td><td><PhPill status={b.patientType} /></td><td>{b.rxNo}</td>
           <td>{b.lines.length}</td><td className="num">{rs(b.net)}</td><td className="num">{rs(b.paid)}</td><td className="num" style={{ color: b.balance > 0 ? '#c62828' : undefined, fontWeight: 700 }}>{rs(b.balance)}</td><td><PhPill status={b.status} /></td>
-          <td><span className="inline-flex gap-1.5"><IconBtn title="View / collect" color="#1b7fc7" onClick={() => setView(b.id)} testid={`pb-view-${i}`}><Eye size={15} /></IconBtn><IconBtn title="Print bill" color="#3d4a5c" onClick={() => printBill(db, b)}><Printer size={14} /></IconBtn></span></td></tr>)}
+          <td data-testid={`pb-recv-${i}`}>{receivedIn(b).map((x) => <div key={x}>{x}</div>)}</td>
+          <td><span className="inline-flex gap-1.5"><IconBtn title="View / collect" color="#1b7fc7" onClick={() => setView(b.id)} testid={`pb-view-${i}`}><Eye size={15} /></IconBtn><IconBtn title="Print bill" color="#3d4a5c" onClick={() => printBill(db, b)}><Printer size={14} /></IconBtn>
+            {canCollect(b) && <PPBtn perm="bill.collect" small color="#1d7a43" onClick={() => setPay(b.id)} title="Collect payment" testid={`pb-pay-${i}`}><IndianRupee size={12} /><span>Collect</span></PPBtn>}</span></td></tr>)}
       </Table>
       {pg.pager}
       {bill && <BillView b={bill} onClose={() => { setView(''); if (typeof window !== 'undefined') window.history.replaceState(null, '', '/pharmacy/billing'); }} onMsg={setMsg} />}
+      {due && <PayDialog b={due} onClose={() => setPay('')} onMsg={setMsg} />}
     </PhPage>
   );
+}
+
+/** Where the money of a bill came in: at the pharmacy counter, or in Accounts with the OPD / IPD bill. */
+const receivedIn = (b: PRec): string[] => {
+  const here = b.paid - (b.hospitalPaid || 0);
+  const out = [...(here > 0.004 ? [`Pharmacy ${rs(here)}`] : []), ...(b.hospitalPaid ? [`Accounts ${rs(b.hospitalPaid)} (${b.hospitalNo})`] : b.hospitalNo ? [`To be paid in Accounts (${b.hospitalNo})`] : [])];
+  return out.length ? out : ['-'];
+};
+const canCollect = (b: PRec) => b.balance > 0;
+/** Collect payment, opened from the bill and from the bill list. */
+function PayDialog({ b, onClose, onMsg }: { b: PRec; onClose: () => void; onMsg: (m: Msg) => void }) {
+  const user = usePhUser();
+  return <ActionDialog title={`Collect payment · ${b.no}`} confirm="Receive Payment" color="#1d7a43" onClose={onClose} testid="pay"
+    intro={<p>Balance due: <b>{rs(b.balance)}</b></p>} fields={[{ key: 'mode', label: 'Payment Mode', req: true, type: 'select', options: PAY_MODES, initial: 'Cash' }, { key: 'amount', label: 'Amount (Rs.)', req: true, type: 'number', initial: String(b.balance) }, { key: 'ref', label: 'Reference (card / UPI / claim)' }]}
+    onSubmit={(v) => { collectPayment(b.id, { mode: v.mode, amount: v.amount, ref: v.ref }, user); onClose(); onMsg({ t: `${rs(v.amount)} received on ${b.no}.` }); }} />;
 }
 
 function BillView({ b, onClose, onMsg }: { b: PRec; onClose: () => void; onMsg: (m: Msg) => void }) {
@@ -73,25 +93,24 @@ function BillView({ b, onClose, onMsg }: { b: PRec; onClose: () => void; onMsg: 
           <tr><td colSpan={8}>Net Amount</td><td className="num">{rs(b.net)}</td></tr>
           {b.returned > 0 && <tr><td colSpan={8}>Medicines returned</td><td className="num">- {rs(b.returned)}</td></tr>}
           <tr><td colSpan={8}>Paid</td><td className="num">{rs(b.paid)}</td></tr>
-          {b.status === 'Posted to IPD Bill' ? <tr><td colSpan={8}>Posted to in-patient bill</td><td className="num">{rs(b.postedAmount)}</td></tr> : <tr><td colSpan={8}>Balance Due</td><td className="num" style={{ color: b.balance > 0 ? '#c62828' : undefined }}>{rs(b.balance)}</td></tr>}
+          {b.status.startsWith('Posted to') ? <tr><td colSpan={8}>{b.status}{b.hospitalNo ? ` ${b.hospitalNo}` : ''}</td><td className="num">{rs(b.postedAmount)}</td></tr> : <tr><td colSpan={8}>Balance Due</td><td className="num" style={{ color: b.balance > 0 ? '#c62828' : undefined }}>{rs(b.balance)}</td></tr>}
           {b.refundDue > 0 && <tr><td colSpan={8}>Refund due to patient</td><td className="num" style={{ color: '#9a5a17' }}>{rs(b.refundDue)}</td></tr>}
         </tfoot></table>
       <Section title="Payments">
         <table className="evs-table"><thead><tr>{['When', 'Mode', 'Amount', 'Reference', 'By'].map((h) => <th key={h}>{h}</th>)}</tr></thead>
           <tbody>{b.payments.map((p: PRec, i: number) => <tr key={i}><td>{dateTime(p.at)}</td><td>{p.mode}</td><td className="num" style={{ color: p.amount < 0 ? '#c62828' : '#1d7a43' }}>{rs(p.amount)}</td><td>{p.ref || '-'}</td><td>{p.by}</td></tr>)}
-            {!b.payments.length && <tr><td colSpan={5} className="evs-none">No payment yet.</td></tr>}</tbody></table>
+            {b.hospitalPaid > 0 && <tr><td>-</td><td>With hospital bill</td><td className="num" style={{ color: '#1d7a43' }}>{rs(b.hospitalPaid)}</td><td>{b.hospitalNo}</td><td>Billing desk</td></tr>}
+            {!b.payments.length && !b.hospitalPaid && <tr><td colSpan={5} className="evs-none">No payment yet.</td></tr>}</tbody></table>
       </Section>
       <Footer left={<LogBtn onClick={() => setLog(true)} />}>
         <Btn color="#6b7480" onClick={onClose}><span>Close</span></Btn>
         <Btn color="#3d4a5c" onClick={() => printBill(db, b)}><Printer size={13} /><span>Print</span></Btn>
         {b.status === 'Unpaid' && <PPBtn perm="bill.discount" color="#5b4fc7" onClick={() => setAct('disc')} testid="pbv-disc"><BadgePercent size={13} /><span>Discount</span></PPBtn>}
-        {b.balance > 0 && ipd && b.status !== 'Posted to IPD Bill' && <PPBtn perm="bill.collect" color="#5b4fc7" onClick={() => setAct('ipd')} testid="pbv-ipd"><BedDouble size={13} /><span>Post to IPD Bill</span></PPBtn>}
+        {b.balance > 0 && ipd && <PPBtn perm="bill.collect" color="#5b4fc7" onClick={() => setAct('ipd')} testid="pbv-ipd"><BedDouble size={13} /><span>Post to IPD Bill</span></PPBtn>}
         {b.refundDue > 0 && <PPBtn perm="bill.collect" color="#d98a3a" onClick={() => setAct('refund')} testid="pbv-refund"><Undo2 size={13} /><span>Pay Refund</span></PPBtn>}
-        {b.balance > 0 && b.status !== 'Posted to IPD Bill' && <PPBtn perm="bill.collect" color="#1d7a43" onClick={() => setAct('pay')} testid="pbv-pay"><IndianRupee size={13} /><span>Collect Payment</span></PPBtn>}
+        {canCollect(b) && <PPBtn perm="bill.collect" color="#1d7a43" onClick={() => setAct('pay')} testid="pbv-pay"><IndianRupee size={13} /><span>Collect Payment</span></PPBtn>}
       </Footer>
-      {act === 'pay' && <ActionDialog title={`Collect payment · ${b.no}`} confirm="Receive Payment" color="#1d7a43" onClose={() => setAct('')} testid="pay"
-        intro={<p>Balance due: <b>{rs(b.balance)}</b></p>} fields={[{ key: 'mode', label: 'Payment Mode', req: true, type: 'select', options: PAY_MODES, initial: 'Cash' }, { key: 'amount', label: 'Amount (Rs.)', req: true, type: 'number', initial: String(b.balance) }, { key: 'ref', label: 'Reference (card / UPI / claim)' }]}
-        onSubmit={(v) => run(() => collectPayment(b.id, { mode: v.mode, amount: v.amount, ref: v.ref }, user), `${rs(v.amount)} received on ${b.no}.`)} />}
+      {act === 'pay' && <PayDialog b={b} onClose={() => setAct('')} onMsg={onMsg} />}
       {act === 'disc' && <ActionDialog title={`Discount · ${b.no}`} confirm="Apply Discount" color="#5b4fc7" onClose={() => setAct('')} testid="disc"
         intro={<p>Up to {MAX_DISCOUNT}% of {rs(b.gross)}, before any payment.</p>} fields={[{ key: 'pct', label: 'Discount %', req: true, type: 'number', initial: String(b.discountPct || '') }, { key: 'r', label: 'Reason', req: true, type: 'select', options: ['Senior citizen', 'Staff / dependant', 'Hospital scheme', 'Management approval'] }]}
         onSubmit={(v) => { if (!can('bill.discount')) throw new Error('Your role cannot give discounts'); run(() => applyDiscount(b.id, v.pct, v.r, user), `${v.pct}% discount applied to ${b.no}.`); }} />}

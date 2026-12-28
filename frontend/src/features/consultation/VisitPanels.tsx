@@ -29,12 +29,14 @@ const routeOf = (s: string) => { const t = s.toLowerCase(); if (/\biv\b|infusion
 const DUR = [['Day', 1], ['Week', 7], ['Month', 30]] as const;
 
 // ---------------------------------------------------------------- prescription medicine (eClinic form + grid)
-export function RxPanel({ enc, readOnly, notify, onOrder, adviceTextOnly }: P & { onOrder: () => void; adviceTextOnly?: boolean }) {
+/** `direct`: the medicine form opens before a diagnosis is saved. */
+export function RxPanel({ enc, readOnly, notify, onOrder, adviceTextOnly, direct }: P & { onOrder: () => void; adviceTextOnly?: boolean; direct?: boolean }) {
+  const ready = direct || !!enc.diagnosisSavedAt;
   const db = useDb(); const rx = prescriptionOfEncounter(db, enc.id);
   const asked = useRef(false);
-  useEffect(() => { if (rx) asked.current = false; if (!rx && !readOnly && enc.diagnosisSavedAt && !asked.current) { asked.current = true; try { ensureDraft(enc.id); } catch { /* shown below */ } } }, [rx, readOnly, enc.id, enc.diagnosisSavedAt]);
-  if (!enc.diagnosisSavedAt) return <p className="evs-hint">Save the diagnosis first. The prescription is prepared from it.</p>;
-  if (!rx) return <p className="evs-hint">Preparing the prescription...</p>;
+  useEffect(() => { if (rx) asked.current = false; if (!rx && !readOnly && ready && !asked.current) { asked.current = true; try { ensureDraft(enc.id); } catch { /* shown below */ } } }, [rx, readOnly, enc.id, ready]);
+  if (!ready) return <p className="evs-hint">Save the diagnosis first. The prescription is prepared from it.</p>;
+  if (!rx) return <p className="evs-hint">{readOnly ? 'No prescription was written in this visit.' : 'Preparing the prescription...'}</p>;
   // every prescription of this visit: the open draft on top, then the approved and cancelled ones, each with its own Edit and Cancel
   const mine = db.prescriptions.filter((r) => r.encounterId === enc.id).sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
   const draft = mine.find((r) => r.status === 'Draft'); const done = mine.filter((r) => r.status !== 'Draft').reverse(); const lastLive = done.find((r) => r.status !== 'Cancelled');

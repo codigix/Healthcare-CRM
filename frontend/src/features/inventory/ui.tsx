@@ -1,7 +1,8 @@
 "use client";
 
 import React, { useState } from 'react';
-import { History, Printer } from 'lucide-react';
+import { useRouter } from 'next/navigation';
+import { ArrowLeft, History, Printer } from 'lucide-react';
 import { useAuthStore } from '@/lib/store';
 import { InvError, type InvDb, type Rec, byId } from '@/data/inventory/store';
 import { INV_ROLES, type Perm, can, setActingRole, useActingRole, whoCan } from '@/data/inventory/roles';
@@ -27,9 +28,21 @@ export const itemName = (d: InvDb, id: string) => byId(d.items, id)?.name || '-'
 export const whName = (d: InvDb, id: string) => byId(d.warehouses, id)?.name || '-';
 export const venName = (d: InvDb, id: string) => byId(d.vendors, id)?.name || '-';
 
+/** Back to the previous page of this site, or to `fallback` when there is none (page opened in a new tab or from another site). */
+function BackBtn({ fallback }: { fallback: string }) {
+  const router = useRouter();
+  const back = () => {
+    // canGoBack knows only this site's pages; browsers without it get the plain history length
+    const nav = (window as unknown as { navigation?: { canGoBack: boolean } }).navigation;
+    if (nav ? nav.canGoBack : window.history.length > 1) router.back(); else router.push(fallback);
+  };
+  return <Btn small color="#0d59a0" onClick={back} title="Go back to the previous page" testid="inv-back"><ArrowLeft size={13} /><span>Back</span></Btn>;
+}
+
 /** Page frame in the eClinic style: blue info strip with the role selector, one-line tabs, then the body. */
-export function InvPage({ title, section, testid, info, tabs, tab, onTab, children }: {
-  title: string; section: string; testid: string; info?: React.ReactNode; tabs?: [string, string][]; tab?: string; onTab?: (k: string) => void; children: React.ReactNode;
+export function InvPage({ title, section, testid, info, tabs, tab, onTab, backTo, children }: {
+  /** Shows a Back button; this page opens when there is no previous page. */
+  backTo?: string; title: string; section: string; testid: string; info?: React.ReactNode; tabs?: [string, string][]; tab?: string; onTab?: (k: string) => void; children: React.ReactNode;
 }) {
   const role = useActingRole();
   return (
@@ -37,6 +50,7 @@ export function InvPage({ title, section, testid, info, tabs, tab, onTab, childr
       <InvStyles />
       <h1 className="evs-h1">{title}</h1>
       <div className="evs-info">
+        {backTo && <span style={{ marginRight: -14 }}><BackBtn fallback={backTo} /></span>}
         <span style={{ marginRight: 'auto', fontWeight: 700, fontSize: 13 }}>Inventory &amp; Procurement · {section} · {title}</span>
         {info}
         <label className="inline-flex items-center gap-1.5" title="The role you are working as. Buttons for actions this role may not do are switched off.">

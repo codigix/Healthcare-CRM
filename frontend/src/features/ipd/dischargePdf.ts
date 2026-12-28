@@ -28,9 +28,10 @@ export async function buildDischargeSummaryPdf(db: Db, admissionId: string): Pro
   para('Treatment given', reg?.treatmentSummary || a.dischargeDraft?.treatmentSummary); para('Summary', reg?.summaryNote || a.dischargeDraft?.summary);
   head('Advice on discharge');
   para('Instructions', reg?.instructions || a.dischargeDraft?.instructions); para('Follow-up', reg?.followUpDate ? fmt(reg.followUpDate) : a.dischargeDraft?.followUpDate ? fmt(a.dischargeDraft.followUpDate) : 'As advised');
-  head('Clearances and bill');
+  head('Bill');
   const cl = reg?.clearances || a.clearances || {};
-  para('Clearances', ['doctor', 'nursing', 'pharmacy', 'billing'].map((k) => `${k}: ${cl[k] ? `${cl[k].by}, ${fmt(cl[k].at)}` : 'pending'}`).join('\n'));
+  // Discharges made while approvals were still recorded keep showing them.
+  if (Object.keys(cl).length) para('Clearances', ['doctor', 'nursing', 'pharmacy', 'billing'].map((k) => `${k}: ${cl[k] ? `${cl[k].by}, ${fmt(cl[k].at)}` : 'pending'}`).join('\n'));
   para('Bill', reg ? `room charges Rs. ${reg.roomCharges ?? '-'} · final bill ${reg.finalBill === '' || reg.finalBill === undefined ? '-' : `Rs. ${reg.finalBill}`} · ${reg.billStatus}` : '-');
   y += 10; if (y > 270) { d.addPage(); y = 30; }
   d.setFontSize(9); d.text(`${staffName(db, a.doctorId)}`, W - 14, y, { align: 'right' }); d.setFont('helvetica', 'normal'); d.text('Treating doctor', W - 14, y + 4.5, { align: 'right' });

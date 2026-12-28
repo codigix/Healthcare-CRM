@@ -15,7 +15,7 @@ import { useDb, type Db, type Row } from '@/data/db';
 import { useFin, type FRec } from '@/data/finance/store';
 import {
   DISCOUNT_LIMIT, DISCOUNT_REASONS, GST_DEFAULT, GST_RATES, PAYER_TYPES, PAY_MODES, SERVICE_CATEGORIES,
-  advanceBalance, advancesOf, applyAdvance, applyDiscount, billEstimate, billSteps, billTotals, billableServices, cancelBill, chargeSuggestions, claimOf, collectPayment,
+  advanceBalance, advancesOf, applyAdvance, applyDiscount, billEstimate, billSteps, billTotals, billableServices, cancelBill, chargeSuggestions, stayBill, visitsToBill, claimOf, collectPayment,
   dueOf, emptyBill, emptyCharge, emptyPackage, finaliseBill, losDays, num, packageCharge, packageToForm, patientName, savePackage, saveBill, staffName, validateBill,
   type BillForm, type ChargeLine, type PackageForm,
 } from '@/data/finance/engine';
@@ -39,8 +39,9 @@ function BillFormPanel({ type, onDone, editId, preset }: { type: 'OPD' | 'IPD'; 
   const [err, setErr] = useState<Record<string, string>>({}); const [msg, setMsg] = useState<Msg>(null); const [loaded, setLoaded] = useState(!!edit);
 
   const set = (k: keyof BillForm, v: any) => setF((x) => ({ ...x, [k]: v }));
-  const visits = useMemo(() => db.appointments.filter((a) => a.patientId === f.patientId).sort((a, b) => `${b.date} ${b.time}`.localeCompare(`${a.date} ${a.time}`)), [db.appointments, f.patientId]);
-  const admissions = useMemo(() => db.admissions.filter((a) => a.patientId === f.patientId).sort((a, b) => String(b.admittedAt).localeCompare(String(a.admittedAt))), [db.admissions, f.patientId]);
+  const visits = useMemo(() => { const open = new Set(visitsToBill(db, f.patientId).map((a) => a.id)); return db.appointments.filter((a) => a.patientId === f.patientId && (a.id === f.appointmentId || open.has(a.id))).sort((a, b) => `${b.date} ${b.time}`.localeCompare(`${a.date} ${a.time}`)); }, [db, fin.bills, f.patientId, f.appointmentId]);
+  // A stay that is over, fully billed and paid needs no further bill.
+  const admissions = useMemo(() => db.admissions.filter((a) => a.patientId === f.patientId && (a.id === f.admissionId || a.status === 'Admitted' || !stayBill(db, a)?.settled)).sort((a, b) => String(b.admittedAt).localeCompare(String(a.admittedAt))), [db, fin.bills, f.patientId, f.admissionId]);
   const services = useMemo(() => billableServices(db, f.payerType), [db, f.payerType]);
   const t = billTotals(lines, f.discountPct);
 
@@ -107,13 +108,13 @@ function BillFormPanel({ type, onDone, editId, preset }: { type: 'OPD' | 'IPD'; 
           </>}
           {f.payerType === 'Corporate' && <Fld label="Company" req error={err.corporate}><input value={f.corporate} onChange={(e) => set('corporate', e.target.value)} data-testid="bf-corporate" /></Fld>}
           {f.payerType === 'Government Scheme' && <Fld label="Scheme"><input value={f.corporate} onChange={(e) => set('corporate', e.target.value)} placeholder="e.g. Ayushman Bharat" /></Fld>}
-          <Fld label="Package" hint="Adds the package price as one charge line.">
+          {(type === 'IPD' || edit?.packageId) && <Fld label="Package" hint="Adds the package price as one charge line.">
             <select value={f.packageId} onChange={(e) => {
               const id = e.target.value; set('packageId', id);
               const p = fin.packages.find((x) => x.id === id);
               setLines((l) => [...l.filter((x) => x.category !== 'Package'), ...(p ? [packageCharge(p)] : [])]);
             }} data-testid="bf-package"><option value="">No package</option>{fin.packages.filter((p) => p.status === 'Active').map((p) => <option key={p.id} value={p.id}>{p.code} · {p.name} · {rs(p.price)}</option>)}</select>
-          </Fld>
+          </Fld>}
           <Fld label="Remarks" wide><input value={f.notes} onChange={(e) => set('notes', e.target.value)} placeholder="Anything to print on the invoice" /></Fld>
         </div>
         {!!f.patientId && <div className="fin-banner">
@@ -192,6 +193,21 @@ const billToForm = (b: FRec): BillForm => ({
   discountPct: String(b.discountPct || ''), discountReason: b.discountReason || '', notes: b.notes || '', lines: b.lines,
 });
 
+// ================================================================ collect payment (bill view and bill list)
+function PayDialog({ b, onClose, onMsg }: { b: FRec; onClose: () => void; onMsg: (m: Msg) => void }) {
+  const db = useDb(); const fin = useFin(); const user = useFinUser();
+  return <ActionDialog title={`Collect payment · ${b.no}`} confirm="Receive Payment" color="#1d7a43" onClose={onClose} testid="bv-payd"
+    intro={<p>Balance due <b>{rs(b.balance)}</b> for {patientName(db, b.patientId)}.</p>}
+    fields={[{ key: 'mode', label: 'Payment Mode', req: true, type: 'select', options: PAY_MODES, initial: 'Cash' }, { key: 'amount', label: 'Amount (Rs.)', req: true, type: 'number', initial: String(b.balance) },
+      { key: 'accountId', label: 'Received into', type: 'select', options: fin.accounts.filter((a) => a.status === 'Active').map((a) => a.name) }, { key: 'ref', label: 'Reference (card / UPI / cheque)' }]}
+    onSubmit={(v) => {
+      try {
+        collectPayment(b.id, { mode: v.mode, amount: v.amount, ref: v.ref, accountId: fin.accounts.find((x) => x.name === v.accountId)?.id }, user);
+        onClose(); onMsg({ t: `${rs(v.amount)} received on ${b.no}. Receipt printed from the Payment Collection page.` });
+      } catch (e) { onMsg({ t: errText(e), bad: true }); }
+    }} />;
+}
+
 // ================================================================ the bill view
 export function BillView({ b, onClose, onMsg, onEdit }: { b: FRec; onClose: () => void; onMsg: (m: Msg) => void; onEdit?: (id: string) => void }) {
   const db = useDb(); const fin = useFin(); const user = useFinUser(); const can = useFinCan(); const router = useRouter();
@@ -243,11 +259,7 @@ export function BillView({ b, onClose, onMsg, onEdit }: { b: FRec; onClose: () =
         {b.balance > 0 && b.status !== 'Draft' && b.payerType === 'Insurance / TPA' && !claim && <FPBtn perm="claim.manage" color="#5b4fc7" onClick={() => router.push(`/finance/claims?bill=${b.id}`)} testid="bv-claim"><FileText size={13} /><span>Raise Claim</span></FPBtn>}
         {b.balance > 0 && b.status !== 'Draft' && <FPBtn perm="payment.collect" color="#1d7a43" onClick={() => setAct('pay')} testid="bv-pay"><IndianRupee size={13} /><span>Collect Payment</span></FPBtn>}
       </Footer>
-      {act === 'pay' && <ActionDialog title={`Collect payment · ${b.no}`} confirm="Receive Payment" color="#1d7a43" onClose={() => setAct('')} testid="bv-payd"
-        intro={<p>Balance due <b>{rs(b.balance)}</b> for {patientName(db, b.patientId)}.</p>}
-        fields={[{ key: 'mode', label: 'Payment Mode', req: true, type: 'select', options: PAY_MODES, initial: 'Cash' }, { key: 'amount', label: 'Amount (Rs.)', req: true, type: 'number', initial: String(b.balance) },
-          { key: 'accountId', label: 'Received into', type: 'select', options: fin.accounts.filter((a) => a.status === 'Active').map((a) => a.name) }, { key: 'ref', label: 'Reference (card / UPI / cheque)' }]}
-        onSubmit={(v) => run(() => { const a = fin.accounts.find((x) => x.name === v.accountId); collectPayment(b.id, { mode: v.mode, amount: v.amount, ref: v.ref, accountId: a?.id }, user); }, `${rs(v.amount)} received on ${b.no}. Receipt printed from the Payment Collection page.`)} />}
+      {act === 'pay' && <PayDialog b={b} onClose={() => setAct('')} onMsg={onMsg} />}
       {act === 'adv' && <ActionDialog title={`Use advance · ${b.no}`} confirm="Adjust Advance" color="#0d59a0" onClose={() => setAct('')} testid="bv-advd"
         intro={<p>{rs(advanceBalance(fin, b.patientId))} is available on advance for this patient. Balance due {rs(b.balance)}.</p>}
         fields={[{ key: 'advanceId', label: 'Advance', req: true, type: 'select', options: advances.map((a) => `${a.no} · ${rs(a.balance)}`) }, { key: 'amount', label: 'Amount to adjust (Rs.)', req: true, type: 'number', initial: String(Math.min(b.balance, advanceBalance(fin, b.patientId))) }]}
@@ -271,12 +283,12 @@ export function BillView({ b, onClose, onMsg, onEdit }: { b: FRec; onClose: () =
 function BillList({ type, testid, openId }: { type: 'OPD' | 'IPD'; testid: string; openId?: string }) {
   const db = useDb(); const fin = useFin();
   const [q, setQ] = useState(''); const [st, setSt] = useState(''); const [payer, setPayer] = useState(''); const [from, setFrom] = useState(''); const [to, setTo] = useState('');
-  const [view, setView] = useState(openId || ''); const [msg, setMsg] = useState<Msg>(null); const [edit, setEdit] = useState('');
+  const [view, setView] = useState(openId || ''); const [pay, setPay] = useState(''); const [msg, setMsg] = useState<Msg>(null); const [edit, setEdit] = useState('');
   useEffect(() => { if (openId) setView(openId); }, [openId]);
   const list = useMemo(() => sortedBills(fin, type).filter((b) => (!st || b.status === st) && (!payer || b.payerType === payer) && (!from || b.date >= from) && (!to || b.date <= to)
     && match(q, b.no, b.invoiceNo, patientName(db, b.patientId), b.insurer, b.corporate, b.lines.map((l: FRec) => l.name).join(' '))), [fin, type, st, payer, from, to, q, db]);
   const pg = usePager(list);
-  const b = fin.bills.find((x) => x.id === view);
+  const b = fin.bills.find((x) => x.id === view); const due = fin.bills.find((x) => x.id === pay);
   if (edit) return <BillFormPanel type={type} editId={edit} onDone={(t) => { setEdit(''); setMsg({ t }); }} />;
   return (
     <>
@@ -295,10 +307,12 @@ function BillList({ type, testid, openId }: { type: 'OPD' | 'IPD'; testid: strin
           <td className="num">{rs(x.net)}</td><td className="num">{rs(x.paid)}</td><td className="num" style={{ color: x.balance > 0 ? '#c62828' : undefined, fontWeight: 700 }}>{rs(x.balance)}</td>
           <td><FinPill status={x.status} /></td>
           <td><span className="inline-flex gap-1.5"><IconBtn title="Open bill" color="#1b7fc7" onClick={() => setView(x.id)} testid={`${testid}-view-${i}`}><Eye size={15} /></IconBtn>
-            <IconBtn title="Print" color="#3d4a5c" onClick={() => printInvoice(db, x)}><Printer size={14} /></IconBtn></span></td></tr>)}
+            <IconBtn title="Print" color="#3d4a5c" onClick={() => printInvoice(db, x)}><Printer size={14} /></IconBtn>
+            {x.balance > 0 && x.status !== 'Draft' && <FPBtn perm="payment.collect" small color="#1d7a43" onClick={() => setPay(x.id)} title="Collect payment" testid={`${testid}-pay-${i}`}><IndianRupee size={12} /><span>Collect</span></FPBtn>}</span></td></tr>)}
       </Table>
       {pg.pager}
       {b && <BillView b={b} onClose={() => setView('')} onMsg={setMsg} onEdit={(id) => setEdit(id)} />}
+      {due && <PayDialog b={due} onClose={() => setPay('')} onMsg={setMsg} />}
     </>
   );
 }
