@@ -1,5 +1,5 @@
 /** Business actions of Module B (Reception). Several of them change more than one record; those run as one all-or-nothing save. */
-import { create, update, getDb, transaction, DbError, type Db, type Row } from './db';
+import { create, update, getDb, lastNumber, transaction, DbError, type Db, type Row } from './db';
 import { addDays, nextTokenNo, nowTime, todayStr, FREED } from './slots';
 
 const pad = (n: number, w: number) => String(n).padStart(w, '0');
@@ -28,7 +28,7 @@ export const settingsOf = (db: Db): ReceptionSettings => {
   const s = db.receptionSettings[0];
   return { uhidPrefix: s?.uhidPrefix || 'UHID', uhidDigits: Number(s?.uhidDigits) || 6, mrnPrefix: s?.mrnPrefix || 'MRN', mrnDigits: Number(s?.mrnDigits) || 6, registrationFee: Number(s?.registrationFee) || 0 };
 };
-const nextSeq = (rows: Row[], field: string) => rows.reduce((m, r) => { const x = String(r[field] ?? '').match(/(\d+)\s*$/); return x ? Math.max(m, Number(x[1])) : m; }, 0) + 1;
+const nextSeq = (rows: Row[], field: string) => rows.reduce((m, r) => { const x = String(r[field] ?? '').match(/(\d+)\s*$/); return x ? Math.max(m, Number(x[1])) : m; }, lastNumber(field)) + 1;
 export const previewUhid = (db: Db) => { const s = settingsOf(db); return `${s.uhidPrefix.toUpperCase()}-${pad(nextSeq(db.patients, 'uhid'), s.uhidDigits)}`; };
 export const previewMrn = (db: Db) => { const s = settingsOf(db); return `${s.mrnPrefix.toUpperCase()}-${pad(nextSeq(db.patients, 'mrn'), s.mrnDigits)}`; };
 

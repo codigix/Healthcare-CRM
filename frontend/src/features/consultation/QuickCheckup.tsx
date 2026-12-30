@@ -250,7 +250,7 @@ export function OrderTestDialog({ enc, onClose, notify }: { enc: Row; onClose: (
     try { orderTest({ patientId: enc.patientId, doctorId: enc.doctorId, appointmentId: enc.appointmentId, category, testName: test.trim(), priority, notes }); notify(`${category} test ordered: ${test.trim()}`); onClose(); } catch (e) { setErr(errText(e)); }
   };
   return (
-    <Dialog title="Order Lab / Radiology Test" onClose={onClose} testid="order-dialog" width={720} center>
+    <Dialog title="Order Lab / Radiology Test" onClose={onClose} testid="order-dialog" width={720}>
       {err && <p className="evs-note bad" role="alert">{err}</p>}
       <Line label="Category" required><select value={category} onChange={(e) => { setCategory(e.target.value); setTest(''); }} data-testid="order-category" style={{ width: '100%' }}><option>Laboratory</option><option>Radiology</option></select></Line>
       <Line label="Priority"><select value={priority} onChange={(e) => setPriority(e.target.value)} style={{ width: '100%' }}><option>Routine</option><option>Urgent</option><option>Emergency</option></select></Line>

@@ -1,6 +1,6 @@
 import { Router } from 'express';
 import * as store from '../controllers/store.controller';
-import { authenticate } from '../middleware/auth';
+import { authenticate, denyDoctors } from '../middleware/auth';
 import { clinicalRoutes } from './clinical.routes';
 import { hospitalRoutes } from './hospital.routes';
 import { authRoutes } from './auth.routes';
@@ -22,4 +22,8 @@ const PROTECTED = ['doctors', 'patients', 'appointments', 'prescriptions', 'pres
   'room-allotment', 'bed-status', 'transfers', 'departments', 'hospital', 'specializations', 'ambulances', 'emergency-calls', 'blood-bank',
   'medicines', 'inventory', 'suppliers', 'pharmacy', 'invoices', 'insurance-claims', 'staff', 'attendance', 'notifications', 'dashboard'];
 apiRoutes.use(PROTECTED.map((path) => `/${path}`), authenticate);
+// These older lists hold patients of all doctors and do not say whose they are.
+const ALL_PATIENTS = ['records', 'consents', 'patient-documents', 'room-allotment/allotments', 'bed-status', 'transfers', 'invoices', 'insurance-claims',
+  'pharmacy/refills', 'blood-bank/blood-issues', 'emergency-calls', 'dashboard/reception', 'patients/registration-meta'];
+apiRoutes.use(ALL_PATIENTS.map((path) => `/${path}`), denyDoctors('Access denied: doctors see only their own patients'));
 apiRoutes.use(clinicalRoutes, hospitalRoutes, pharmacyRoutes, officeRoutes);

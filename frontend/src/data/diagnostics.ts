@@ -1,7 +1,7 @@
 // Laboratory and radiology requests: the doctor raises the request, the department receives it, collects the sample or does the scan,
 // enters the result and uploads the report, and the doctor sees it. One request can hold several tests; each test is one saved order
 // (diagnosticOrders row) sharing the same request number. Frontend-only: saved in the browser JSON.
-import { update, transaction, getDb, DbError, type Db, type Row } from './db';
+import { update, transaction, getDb, lastNumber, DbError, type Db, type Row } from './db';
 import { ageOf, deptName } from './receptionActions';
 import { todayStr } from './slots';
 
@@ -26,7 +26,7 @@ const PREFIX: Record<Category, string> = { Laboratory: 'LAB', Radiology: 'RAD' }
 
 /** Next request number such as LAB-2026-0007. */
 export function nextRequestNo(db: Db, category: Category): string {
-  const y = new Date().getFullYear(); let max = 0; const re = new RegExp(`^${PREFIX[category]}-${y}-(\\d+)$`);
+  const y = new Date().getFullYear(); let max = lastNumber(`${PREFIX[category]}-${y}`); const re = new RegExp(`^${PREFIX[category]}-${y}-(\\d+)$`);
   for (const o of db.diagnosticOrders) { const m = String(o.requestNo || '').match(re); if (m) max = Math.max(max, Number(m[1])); }
   return `${PREFIX[category]}-${y}-${String(max + 1).padStart(4, '0')}`;
 }

@@ -3,7 +3,7 @@
  * One record per doctor visit, saved against the existing admission id (`admissions`), in the `ipdRounds` collection.
  * The visit is recorded under a doctor from Staff Master (by default the one Reception assigned, admission.doctorId), only while the patient is admitted.
  */
-import { create, getDb, transaction, DbError, type Db, type Row } from './db';
+import { create, getDb, lastNumber, transaction, DbError, type Db, type Row } from './db';
 import { admissionNoOf } from './receptionActions';
 
 export const ROUND_CONDITIONS = ['Stable', 'Improving', 'Critical', 'Deteriorating'] as const;
@@ -55,7 +55,7 @@ const used = (l: IpdRxLine) => [l.medicine, l.dosage, l.frequency, l.duration, l
 const whole = (v: string) => /^\d+$/.test(String(v).trim());
 
 function nextRxNo(rows: Row[]) {
-  const y = new Date().getFullYear(); const re = new RegExp(`^RX-${y}-(\\d+)$`); let max = 0;
+  const y = new Date().getFullYear(); const re = new RegExp(`^RX-${y}-(\\d+)$`); let max = lastNumber(`RX-${y}`);
   for (const r of rows) { const m = String(r.rxNo || '').match(re); if (m) max = Math.max(max, Number(m[1])); }
   return `RX-${y}-${String(max + 1).padStart(4, '0')}`;
 }

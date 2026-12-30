@@ -20,11 +20,14 @@ export const requireActiveStaff: RequestHandler = async (req, _res, next) => {
   }
 };
 
+/** A doctor's patients are known from the hospital data, also for the bills in other modules. */
+const hospitalFor = async (req: Request, module: string) => (access.isOneDoctor(req.user!) && module !== 'hospital-admin' ? (await store.read('hospital-admin')).data : null);
+
 export const versions = respond(async (req) => Object.fromEntries(Object.entries(await store.versions()).filter(([module]) => access.levelOf(req.user!, module))));
 export const read = respond(async (req) => {
   const { module } = req.params;
   access.requireLevel(req.user!, module, 'read');
-  return access.present(req.user!, module, await store.read(module));
+  return access.present(req.user!, module, await store.read(module), await hospitalFor(req, module));
 });
 
 /** On a conflict the browser needs the current document, together with status 409. */
@@ -33,8 +36,9 @@ const orConflict = (work: (req: Request) => ReturnType<typeof store.patch>): Req
   try {
     access.requireLevel(req.user!, module, 'write');
     const result = await work(req);
-    if ('conflict' in result) res.status(409).json(access.present(req.user!, module, result.conflict));
-    else res.json(result.data ? { ...result, data: access.visible(req.user!, module, result.data) } : result);
+    const hospital = await hospitalFor(req, module);
+    if ('conflict' in result) res.status(409).json(access.present(req.user!, module, result.conflict, hospital));
+    else res.json(result.data ? { ...result, data: access.visible(req.user!, module, result.data, hospital) } : result);
   } catch (error) {
     if (!(error instanceof HttpError)) console.error(`Could not save "${req.params.module}"`);
     next(error);

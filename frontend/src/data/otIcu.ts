@@ -13,7 +13,7 @@
  *      procedures and removed charges are never billed.
  * Every step is written to the IPD activity log (ipdEvents) of the admission, so the history is date-wise and complete.
  */
-import { getDb, transaction, DbError, type Db, type Row } from './db';
+import { getDb, lastNumber, transaction, DbError, type Db, type Row } from './db';
 import { admissionNoOf, doctorsOf, staffName } from './receptionActions';
 import { allBeds, bedInfo, bedStays, bedText, bedTransfer, billingCategories, can as ipdCan, occupantOf, type IpdUser } from './ipd';
 import { getFin } from './finance/store';
@@ -78,7 +78,7 @@ const log = (tx: Tx, a: Row, type: string, text: string, user: IpdUser, reason =
 const openAdmission = (db: Db, id: string) => { const a = db.admissions.find((x) => x.id === id); need(a, 'This admission no longer exists'); need(a!.status === 'Admitted', `${admissionNoOf(a)} is not admitted any more`); return a!; };
 const doctorOk = (db: Db, id: string) => db.staff.some((s) => s.id === id && s.staffType === 'Doctor');
 const nextNo = (rows: Row[], field: string, prefix: string) => {
-  const y = new Date().getFullYear(); const re = new RegExp(`^${prefix}-${y}-(\\d+)$`); let m = 0;
+  const y = new Date().getFullYear(); const re = new RegExp(`^${prefix}-${y}-(\\d+)$`); let m = lastNumber(`${prefix}-${y}`);
   for (const r of rows) { const x = String(r[field] || '').match(re); if (x) m = Math.max(m, Number(x[1])); }
   return `${prefix}-${y}-${String(m + 1).padStart(4, '0')}`;
 };

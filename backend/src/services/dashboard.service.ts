@@ -1,5 +1,6 @@
 import { one, pool, rows } from '../config/database';
 import { startOfDay } from '../utils/dates';
+import { isDoctor } from '../middleware/auth';
 import type { AuthUser } from '../utils/http';
 import { Where } from '../utils/where';
 import { OWN_PATIENTS, ownPatientParams } from './patient.service';
@@ -7,7 +8,7 @@ import { OWN_PATIENTS, ownPatientParams } from './patient.service';
 /** Doctors get the figures of their own patients and appointments; everybody else gets the hospital's. */
 function scope(user?: AuthUser) {
   const [patients, appointments, invoices] = [new Where(), new Where(), new Where()];
-  if (user?.role === 'doctor') {
+  if (user && isDoctor(user)) {
     patients.add(OWN_PATIENTS, ...ownPatientParams(user));
     appointments.add('a.doctorId = ?', user.doctorId ?? null);
     invoices.add('i.patientId IN (SELECT patientId FROM appointments WHERE doctorId = ?)', user.doctorId ?? null);

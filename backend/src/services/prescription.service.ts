@@ -1,7 +1,9 @@
 import { randomUUID } from 'crypto';
 import { insert, one, rows, run } from '../config/database';
+import { isDoctor } from '../middleware/auth';
 import { badRequest, forbidden, notFound, paging, type AuthUser, type Query } from '../utils/http';
 import { Where } from '../utils/where';
+import { get as getPatient } from './patient.service';
 
 const SELECT = `SELECT pr.*, p.name patientName, p.gender patientGender, p.dob patientDob, d.name doctorName
   FROM prescriptions pr LEFT JOIN patients p ON p.id = pr.patientId LEFT JOIN doctors d ON d.id = pr.doctorId`;
@@ -16,14 +18,14 @@ const asText = (medications: unknown) => (typeof medications === 'object' ? JSON
 async function find(id: string, user: AuthUser | undefined, denied: string) {
   const prescription = await one(`${SELECT} WHERE pr.id = ?`, [id]);
   if (!prescription) throw notFound('Prescription not found');
-  if (user?.role === 'doctor' && prescription.doctorId !== user.doctorId) throw forbidden(denied);
+  if (isDoctor(user) && prescription.doctorId !== user!.doctorId) throw forbidden(denied);
   return prescription;
 }
 
 export async function list(query: Query, user?: AuthUser) {
   const { page, limit, offset } = paging(query);
   const where = new Where().equals('pr.patientId', query.patientId).search(['pr.medications', 'pr.diagnosis', 'pr.status'], query.search);
-  if (user?.role === 'doctor') where.add('pr.doctorId = ?', user.doctorId ?? null);
+  if (isDoctor(user)) where.add('pr.doctorId = ?', user!.doctorId ?? null);
   const [prescriptions, count] = await Promise.all([
     rows(`${SELECT} ${where} ORDER BY pr.createdAt DESC LIMIT ? OFFSET ?`, [...where.params, limit, offset]),
     one(`SELECT COUNT(*) total FROM prescriptions pr ${where}`, where.params),
@@ -35,10 +37,11 @@ export const get = async (id: string, user?: AuthUser) =>
   shape(await find(id, user, 'Access denied: You are not authorized to view this prescription.'));
 
 export async function create(body: any = {}, user?: AuthUser) {
+  if (isDoctor(user)) await getPatient(String(body.patientId ?? ''), user); // refuses another doctor's patient
   const id = randomUUID();
   const now = new Date();
   await insert('prescriptions', {
-    id, patientId: body.patientId ?? null, doctorId: (user?.role === 'doctor' ? user.doctorId : body.doctorId) ?? null,
+    id, patientId: body.patientId ?? null, doctorId: (isDoctor(user) ? user!.doctorId : body.doctorId) ?? null,
     prescriptionType: body.prescriptionType || 'Standard', diagnosis: body.diagnosis ?? null, medications: asText(body.medications) ?? null,
     notesForPharmacist: body.notesForPharmacist ?? null, prescriptionDate: now, status: 'Active', createdAt: now, updatedAt: now,
   });

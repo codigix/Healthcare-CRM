@@ -99,6 +99,12 @@ const clean = (data: Record<string, any>) => {
 const blank = (v: any) => v === undefined || v === null || String(v).trim() === '';
 const norm = (v: any) => String(v ?? '').trim().toLowerCase();
 
+/**
+ * The highest number given out in a series such as 'RX-2026'. A doctor sees only the own records, so the server also sends
+ * the last numbers of all records (backend/src/services/doctorAccess.ts); 0 for logins that see everything.
+ */
+export const lastNumber = (series: string): number => (load() as any).lastNumbers?.[series] ?? 0;
+
 /** Next code such as EMP-0007 for a collection field. */
 export function nextCode(c: CollectionName, field: string, prefix: string, width = 3): string {
   let max = 0;

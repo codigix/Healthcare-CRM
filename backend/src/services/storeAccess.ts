@@ -1,6 +1,7 @@
-import { isAdmin } from '../middleware/auth';
+import { isAdmin, isDoctor } from '../middleware/auth';
 import { forbidden, HttpError, type AuthUser } from '../utils/http';
 import { STAFF_PREFIX } from './auth.service';
+import { checkDoctorOps, lastNumbers, ownRecords } from './doctorAccess';
 import type { Document, Op } from './store.service';
 
 /**
@@ -54,6 +55,9 @@ export function requireLevel(user: AuthUser, module: string, wanted: Level) {
   if (!level || (wanted === 'write' && level === 'read')) throw forbidden(`Your login may not ${wanted === 'read' ? 'see' : 'change'} this data`);
 }
 
+/** One particular doctor, who sees only the own patients. The shared department logins and administrators are not. */
+export const isOneDoctor = (user: AuthUser) => isDoctor(user) && !isAdmin(user);
+
 export const isStaffLogin = (user: AuthUser) => user.id.startsWith(STAFF_PREFIX);
 
 /** A staff login works only while the administrator leaves it switched on, also when the token is still valid. */
@@ -63,8 +67,26 @@ export function requireActiveStaff(user: AuthUser, hospital: Data | null) {
   if (!staff?.passwordHash || staff.loginEnabled !== 'Yes' || staff.status === 'Inactive') throw new HttpError(401, 'This login has been switched off');
 }
 
-/** The part of a module's data this user may see. Hidden lists are empty, not missing: the browser fills missing ones with samples. */
-export function visible(user: AuthUser, module: string, data: Data): Data {
+/**
+ * The part of a module's data this user may see. Hidden lists are empty, not missing: the browser fills missing ones with samples.
+ * `hospital` is the hospital-admin data: it says which patients belong to a doctor.
+ */
+export function visible(user: AuthUser, module: string, data: Data, hospital: Data | null = null): Data {
+  const result = visibleToGroup(user, module, data);
+  if (!isOneDoctor(user)) return result;
+  if (module === 'hospital-admin') {
+    const own = ownRecords(data, user.doctorId);
+    for (const name of PATIENT_LISTS) if (name in result) result[name] = (result[name] ?? []).filter((row: Data) => own(name, row));
+    return { ...result, lastNumbers: lastNumbers(data) };
+  }
+  if (module !== 'finance' && module !== 'pharmacy') return result;
+  const own = ownRecords(hospital ?? {}, user.doctorId);
+  const bills = (result.bills ?? []).filter((bill: Data) => bill.patientId && own('bills', bill));
+  const ids = new Set(bills.map((bill: Data) => bill.id));
+  return { ...result, bills, ...(module === 'finance' ? { claims: (result.claims ?? []).filter((c: Data) => ids.has(c.billId)) } : {}) };
+}
+
+function visibleToGroup(user: AuthUser, module: string, data: Data): Data {
   const group = groupOf(user);
   if (module === 'hospital-admin') {
     const result: Data = { ...data, staff: (data.staff ?? []).map((s: Data) => (s.passwordHash ? { ...s, passwordHash: HIDDEN, passwordSalt: HIDDEN } : s)) };
@@ -87,13 +109,14 @@ export function visible(user: AuthUser, module: string, data: Data): Data {
     lines: (b.lines ?? []).map((l: Data) => ({ ref: l.ref ?? '', name: l.name, qty: l.qty, amount: l.amount })) })) };
 }
 
-export const present = (user: AuthUser, module: string, document: Document) => ({
-  ...document, data: document.data && visible(user, module, document.data), ...(levelOf(user, module) === 'read' ? { access: 'read' } : {}),
+export const present = (user: AuthUser, module: string, document: Document, hospital: Data | null = null) => ({
+  ...document, data: document.data && visible(user, module, document.data, hospital), ...(levelOf(user, module) === 'read' ? { access: 'read' } : {}),
 });
 
 /** Checks a patch against the user's rights and puts back the passwords the browser never received. */
 export function allowedOps(user: AuthUser, module: string, ops: Op[], now: Data): Op[] {
   if (module !== 'hospital-admin') return ops;
+  if (isOneDoctor(user)) checkDoctorOps(user.doctorId, ops, now, PATIENT_LISTS);
   const group = groupOf(user);
   const stored = new Map<string, Data>((now.staff ?? []).map((s: Data) => [String(s.id), s]));
   const keepLogin = (row: Data): Data => {

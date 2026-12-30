@@ -3,7 +3,7 @@
 // Collection History) and the Investigation Workflow desk work on these same records and on the same diagnosticOrders.
 // The desk's existing steps are unchanged: when they collect / dispatch / start processing, labFlow.applyStep calls the
 // record functions here so the sample record follows along.
-import { create, update, remove, getDb, DbError, type Db, type Row } from './db';
+import { create, update, remove, getDb, lastNumber, DbError, type Db, type Row } from './db';
 import { SPECIMEN } from './diagnostics';
 
 /** Order of the statuses in Sample Tracking (Collection Pending is the state before a sample exists). */
@@ -28,7 +28,7 @@ export function containerFor(specimen: string): string {
 
 /** Next sample number such as SMP-2026-00012: after every number already used by a sample record or an order. */
 export function nextSampleNo(db: Db, skip = 0): string {
-  const y = new Date().getFullYear(); const re = new RegExp(`^SMP-${y}-(\\d+)$`); let max = 0;
+  const y = new Date().getFullYear(); const re = new RegExp(`^SMP-${y}-(\\d+)$`); let max = lastNumber(`SMP-${y}`);
   for (const s of db.samples) { const m = String(s.sampleNo || '').match(re); if (m) max = Math.max(max, Number(m[1])); }
   for (const o of db.diagnosticOrders) { const m = String(o.sampleId || '').match(re); if (m) max = Math.max(max, Number(m[1])); }
   return `SMP-${y}-${String(max + 1 + skip).padStart(5, '0')}`;
@@ -138,7 +138,7 @@ export const recollectedAs = (db: Db, sampleNo: string) => db.samples.find((s) =
 // ------------------------------------------------------------------ Home Collection
 export const HOME_STATUSES = ['Requested', 'Assigned', 'On the Way', 'Collected', 'Cancelled'];
 export interface HomeInput { patientId: string; orderIds: string[]; address: string; phone: string; scheduledAt: string; collectorId: string; notes: string }
-function nextHomeNo(db: Db) { const y = new Date().getFullYear(); const re = new RegExp(`^HC-${y}-(\\d+)$`); let m = 0; for (const h of db.homeCollections) { const x = String(h.homeNo || '').match(re); if (x) m = Math.max(m, Number(x[1])); } return `HC-${y}-${String(m + 1).padStart(4, '0')}`; }
+function nextHomeNo(db: Db) { const y = new Date().getFullYear(); const re = new RegExp(`^HC-${y}-(\\d+)$`); let m = lastNumber(`HC-${y}`); for (const h of db.homeCollections) { const x = String(h.homeNo || '').match(re); if (x) m = Math.max(m, Number(x[1])); } return `HC-${y}-${String(m + 1).padStart(4, '0')}`; }
 function checkHome(db: Db, x: HomeInput, selfId = '') {
   if (!db.patients.some((p) => p.id === x.patientId)) throw new DbError('Choose the patient');
   if (!x.orderIds.length) throw new DbError('Tick at least one pending lab test to collect');

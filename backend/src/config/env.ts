@@ -15,6 +15,8 @@ export const config = {
   jwtSecret: env.JWT_SECRET!,
   /** Shown to the login page for the quick department logins; only on a developer's PC. */
   demoPassword: env.NODE_ENV === 'production' ? undefined : env.DEMO_PASSWORD,
+  /** Shown to EVERY visitor of the login page, also on the live website. Leave it out to hide the password. */
+  publicDemoPassword: env.DEMO_PASSWORD_PUBLIC,
   /** Name of the MySQL server this setup is meant for, e.g. the live one. Another server is refused. */
   expectedServer: env.DB_EXPECT_HOST,
   db: {

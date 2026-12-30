@@ -43,10 +43,10 @@ export const Section = ({ title, children, right }: { title: string; children: R
 
 export function Dialog({ title, onClose, testid, width = 820, center = false, children }: { title: string; onClose: () => void; testid: string; width?: number; center?: boolean; children: React.ReactNode }) {
   return (
-    <div className={`fixed inset-0 z-[95] flex ${center ? 'items-center' : 'items-start pt-10'} justify-center bg-black/40 p-4 overflow-auto`} onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
-      <div role="dialog" aria-label={title} className="ecl ecl-opv" style={{ width, maxWidth: '100%' }} data-testid={testid}>
+    <div className={`fixed inset-0 z-[95] flex items-start ${center ? '' : 'pt-10'} justify-center bg-black/40 p-4 overflow-auto`} onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
+      <div role="dialog" aria-label={title} className={`ecl ecl-opv ${center ? 'my-auto max-h-full flex flex-col' : ''}`} style={{ width, maxWidth: '100%' }} data-testid={testid}>
         <div className="ecl-rps-head"><h2 style={{ fontSize: 14 }}>{title}</h2><button type="button" onClick={onClose} className="ecl-rps-close" aria-label="Close" data-testid={`${testid}-close`}><X size={14} strokeWidth={3} /></button></div>
-        <div className="evs evs-panel" style={{ margin: 0, minHeight: 0, padding: '12px 16px 16px', border: 0 }}>{children}</div>
+        <div className="evs evs-panel" style={{ margin: 0, minHeight: 0, padding: '12px 16px 16px', border: 0, overflowY: center ? 'auto' : undefined }}>{children}</div>
       </div>
     </div>
   );

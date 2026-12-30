@@ -1,6 +1,6 @@
 // The connected doctor consultation: one Encounter ID ties together examination, diagnosis, prescription, PDF, pharmacy and the patient record.
 // Frontend-only: every step is saved in the browser JSON. Nothing here approves or prescribes on the doctor's behalf.
-import { create, update, remove, transaction, getDb, DbError, type Db, type Row } from './db';
+import { create, update, remove, transaction, getDb, lastNumber, DbError, type Db, type Row } from './db';
 import { bookAppointment, callPatient, checkIn, completeVisit, fullName } from './receptionActions';
 import { todayStr } from './slots';
 
@@ -40,7 +40,7 @@ export const latestVitals = (db: Db, patientId: string, appointmentId?: string) 
 };
 
 function nextNo(prefix: string, rows: Row[], field: string, pad = 4): string {
-  const y = year(); let max = 0;
+  const y = year(); let max = lastNumber(`${prefix}-${y}`);
   for (const r of rows) { const m = String(r[field] ?? '').match(new RegExp(`^${prefix}-${y}-(\\d+)$`)); if (m) max = Math.max(max, Number(m[1])); }
   return `${prefix}-${y}-${String(max + 1).padStart(pad, '0')}`;
 }
@@ -50,7 +50,7 @@ export function reserveEncounterNo(appointmentId: string): string {
   const db = getDb(); const a = db.appointments.find((x) => x.id === appointmentId);
   if (!a) return '';
   if (a.plannedEncNo) return String(a.plannedEncNo);
-  const y = year(); let max = 0;
+  const y = year(); let max = lastNumber(`ENC-${y}`);
   const seen = (v: any) => { const m = String(v ?? '').match(new RegExp(`^ENC-${y}-(\\d+)$`)); if (m) max = Math.max(max, Number(m[1])); };
   db.encounters.forEach((e) => seen(e.encounterNo)); db.appointments.forEach((x) => seen(x.plannedEncNo));
   const no = `ENC-${y}-${String(max + 1).padStart(4, '0')}`;

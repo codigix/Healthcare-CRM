@@ -1,5 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { config } from '../src/config/env';
+import { shownPassword } from '../src/controllers/auth.controller';
 import { isAdmin, isDoctor } from '../src/middleware/auth';
 import { applyPatch, isValidPatch, type Op } from '../src/services/store.service';
 import { allowedOps, levelOf, requireActiveStaff, visible } from '../src/services/storeAccess';
@@ -70,7 +72,7 @@ test('store access: each department reaches only its own modules', () => {
 
 test('store access: patients and passwords stay on the server', () => {
   assert.deepEqual(visible(as('HR'), 'hospital-admin', hospital).patients, []);
-  assert.equal(visible(as('Doctor'), 'hospital-admin', hospital).patients.length, 1);
+  assert.equal(visible(as('Clinical Services'), 'hospital-admin', hospital).patients.length, 1); // the shared department login
   for (const who of ['Admin', 'Doctor', 'HR', 'CRM']) assert.doesNotMatch(JSON.stringify(visible(as(who), 'hospital-admin', hospital)), /"(salt|hash)"/);
   // the discharge page lists the charges of a bill; payments, insurer details and expenses stay hidden
   const charge = { ref: 'ot:1', name: 'OT', qty: 1, amount: 9 };
@@ -110,4 +112,74 @@ test('delete: refused while other records belong to the row', async () => {
   await assert.rejects(lockUnused('doctors', '1', 'Doctor', links, 'Keep it.', fake({ id: '1' }, 2)), { status: 409, message: 'This doctor has 2 appointment(s). Keep it.' });
   await assert.rejects(lockUnused('doctors', '1', 'Doctor', links, 'Keep it.', fake(undefined, 0)), { status: 404 });
   assert.deepEqual(await lockUnused('doctors', '1', 'Doctor', links, 'Keep it.', fake({ id: '1' }, 0)), { id: '1' });
+});
+
+test('login page: the demo password leaves this PC only when it is made public', () => {
+  const from = (remoteAddress: string, headers = {}) => shownPassword({ headers, socket: { remoteAddress } } as any);
+  Object.assign(config, { demoPassword: 'demo', publicDemoPassword: undefined });
+  assert.equal(from('127.0.0.1'), 'demo');
+  assert.equal(from('10.0.0.5'), undefined);
+  assert.equal(from('127.0.0.1', { 'x-forwarded-for': '1.2.3.4' }), undefined);
+  config.publicDemoPassword = 'public';
+  assert.equal(from('127.0.0.1', { 'x-forwarded-for': '1.2.3.4' }), 'public');
+});
+
+// ---------------------------------------------------------------- one doctor's patients
+const DR_A = { id: 'local-staff:A', email: 'a@x', role: 'doctor', department: 'Clinical Services', doctorId: 'A' };
+const DR_B = { ...DR_A, id: 'local-staff:B', doctorId: 'B' };
+/** P1 is a patient of A, P2 of B, P3 of both (admitted under B), P4 of nobody, P5 only has a cancelled appointment with A. */
+const HOSPITAL = {
+  staff: [{ id: 'A', name: 'Dr A' }], beds: [{ id: 'b1' }],
+  patients: ['P1', 'P2', 'P3', 'P4', 'P5'].map((id) => (id === 'P2' ? { id, uhid: 'UHID-000007', firstName: 'Bo', lastName: 'Li', dob: '2000-01-01', phone: '1' } : { id })),
+  appointments: [{ id: 'a1', patientId: 'P1', doctorId: 'A', plannedEncNo: 'ENC-2026-0001' }, { id: 'a2', patientId: 'P2', doctorId: 'B' }, { id: 'a3', patientId: 'P3', doctorId: 'A' },
+    { id: 'a5', patientId: 'P5', doctorId: 'A', status: 'Cancelled' }],
+  encounters: [{ id: 'e1', patientId: 'P1', doctorId: 'A' }, { id: 'e2', patientId: 'P2', doctorId: 'B', encounterNo: 'ENC-2026-0009' }, { id: 'e3', patientId: 'P3', doctorId: 'B' }],
+  admissions: [{ id: 'd3', patientId: 'P3', doctorId: 'B' }],
+  prescriptions: [{ id: 'r1', patientId: 'P1', doctorId: 'A', rxNo: 'RX-2026-0003' }, { id: 'r3', patientId: 'P3', doctorId: 'B', rxNo: 'RX-2026-0012' }],
+  patientDocuments: [{ id: 'f1', patientId: 'P1' }, { id: 'f3', patientId: 'P3', prescriptionId: 'r3' }], vitals: [{ id: 'v2', patientId: 'P2' }, { id: 'v3', patientId: 'P3' }],
+  ipdEvents: [{ id: 'i3', patientId: 'P3', admissionId: 'd3' }], enquiries: [{ id: 'q1' }],
+};
+const idsOf = (rows: any[]) => rows.map((r) => r.id);
+
+test('a doctor sees only the own patients and records', () => {
+  const a = visible(DR_A, 'hospital-admin', HOSPITAL); const b = visible(DR_B, 'hospital-admin', HOSPITAL);
+  assert.deepEqual(['patients', 'appointments', 'encounters', 'admissions', 'prescriptions', 'patientDocuments', 'vitals', 'ipdEvents', 'enquiries', 'beds'].map((name) => idsOf(a[name])),
+    [['P1', 'P3'], ['a1', 'a3'], ['e1'], [], ['r1'], ['f1'], ['v3'], [], [], ['b1']]);
+  assert.deepEqual([idsOf(b.patients), idsOf(b.encounters), idsOf(b.admissions), idsOf(b.prescriptions)], [['P2', 'P3'], ['e2', 'e3'], ['d3'], ['r3']]);
+  assert.deepEqual(a.lastNumbers, { 'ENC-2026': 9, 'RX-2026': 12, uhid: 7, mrn: 0 }); // hidden records keep their numbers
+  assert.equal(HOSPITAL.patients.length, 5);
+  assert.deepEqual(visible({ ...DR_A, doctorId: null }, 'hospital-admin', HOSPITAL).patients, []);
+  for (const user of [{ ...DR_A, role: 'nurse', doctorId: null }, { ...DR_A, role: 'superadmin', department: 'Administration' }]) {
+    assert.equal(visible(user, 'hospital-admin', HOSPITAL).patients.length, 5);
+    assert.equal('lastNumbers' in visible(user, 'hospital-admin', HOSPITAL), false);
+  }
+  const bills = [{ id: 'x1', patientId: 'P1' }, { id: 'x2', patientId: 'P2' }]; const claims = [{ id: 'c1', billId: 'x1' }, { id: 'c2', billId: 'x2' }];
+  const finance = visible(DR_A, 'finance', { bills, claims }, HOSPITAL);
+  assert.deepEqual([idsOf(finance.bills), idsOf(finance.claims)], [['x1'], ['c1']]);
+  assert.deepEqual(visible(DR_A, 'finance', { bills, claims }).bills, []);
+});
+
+test('a doctor cannot change, take over or delete records of another doctor', () => {
+  const save = (k: string, up: any[], del: string[] = []) => () => allowedOps(DR_A, 'hospital-admin', [{ t: 'rows', k, up, del }], HOSPITAL);
+  const refused: [string, any[], string[]?][] = [
+    ['encounters', [{ id: 'e2', patientId: 'P2', doctorId: 'B', notes: 'x' }]], ['encounters', [{ id: 'e2', patientId: 'P2', doctorId: 'A' }]], ['encounters', [], ['e2']],
+    ['patients', [{ id: 'P2', firstName: 'x' }]], ['patients', [{ id: 'new' }]], ['prescriptions', [{ id: 'new', patientId: 'P2', doctorId: 'A' }]],
+    ['prescriptions', [{ id: 'new', patientId: 'P1', doctorId: 'B' }]], ['prescriptions', [{ id: 'r1', patientId: 'P2', doctorId: 'A' }]],
+    ['appointments', [{ id: 'new', patientId: 'P4', doctorId: 'A' }]], ['ipdRounds', [{ id: 'new', patientId: 'P3', doctorId: 'A', admissionId: 'd3' }]],
+    ['admissions', [{ id: 'new', patientId: 'P1', doctorId: 'A' }]],
+  ];
+  for (const [k, up, del] of refused) assert.throws(save(k, up, del), { status: 403 }, `${k} ${JSON.stringify(up)}`);
+  assert.throws(() => allowedOps(DR_A, 'hospital-admin', [{ t: 'set', k: 'patients', v: [] }], HOSPITAL), { status: 403 });
+  save('encounters', [{ id: 'e1', patientId: 'P1', doctorId: 'A', notes: 'x' }])();
+  save('patients', [{ id: 'P1', allergies: 'x' }])();
+  // a doctor may register a new patient for an admission request, but not a copy of a hidden one
+  const fresh = { id: 'P9', uhid: 'UHID-000008', firstName: 'Al', lastName: 'Li', dob: '2000-01-01', phone: '1', registeredBy: 'Dr A' };
+  save('patients', [fresh])();
+  assert.throws(save('patients', [{ ...fresh, firstName: 'bo ' }]), { status: 400 });
+  assert.throws(save('patients', [{ ...fresh, uhid: 'UHID-000007' }]), { status: 400 });
+  const registered = { ...HOSPITAL, patients: [...HOSPITAL.patients, fresh] };
+  assert.deepEqual([DR_A, DR_B].map((user) => idsOf(visible(user, 'hospital-admin', registered).patients).includes('P9')), [true, false]);
+  const order = { id: 'new-order', patientId: 'P1', doctorId: 'A', prescriptionId: 'new-rx' };
+  allowedOps(DR_A, 'hospital-admin', [{ t: 'rows', k: 'prescriptions', up: [{ id: 'new-rx', patientId: 'P1', doctorId: 'A' }], del: [] }, { t: 'rows', k: 'pharmacyOrders', up: [order], del: [] }], HOSPITAL);
+  allowedOps(DR_B, 'hospital-admin', [{ t: 'rows', k: 'ipdRounds', up: [{ id: 'new', patientId: 'P3', doctorId: 'A', admissionId: 'd3' }], del: [] }], HOSPITAL); // a covering doctor
 });
