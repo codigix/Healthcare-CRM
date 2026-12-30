@@ -6,6 +6,8 @@ export type Db = Pool | PoolConnection;
 
 const options = {
   ...config.db,
+  // MySQL asks for its login key again after a restart. Safe only on this machine or through the SSH tunnel.
+  allowPublicKeyRetrieval: ['localhost', '127.0.0.1', '::1'].includes(config.db.host ?? ''),
   // Date-times are stored in UTC, also when the API runs on a PC in another time zone.
   timezone: 'Z',
   // Idle sockets are dropped by firewalls without notice, which breaks the next query.
