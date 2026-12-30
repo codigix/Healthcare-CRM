@@ -1,5 +1,5 @@
 import { isAdmin, isDoctor } from '../middleware/auth';
-import { forbidden, HttpError, type AuthUser } from '../utils/http';
+import { badRequest, forbidden, HttpError, type AuthUser } from '../utils/http';
 import { STAFF_PREFIX } from './auth.service';
 import { checkDoctorOps, lastNumbers, ownRecords } from './doctorAccess';
 import type { Document, Op } from './store.service';
@@ -113,9 +113,22 @@ export const present = (user: AuthUser, module: string, document: Document, hosp
   ...document, data: document.data && visible(user, module, document.data, hospital), ...(levelOf(user, module) === 'read' ? { access: 'read' } : {}),
 });
 
+/** A lab report needs a collected sample, and a test is collected once. Checked here too: another browser may show an older state. */
+function checkLabOps(ops: Op[], now: Data) {
+  const stored = new Map<string, Data>((now.diagnosticOrders ?? []).map((o: Data) => [String(o.id), o]));
+  for (const row of ops.flatMap((op) => (op.k === 'diagnosticOrders' && op.t === 'rows' ? op.up : []))) {
+    const old = stored.get(String(row.id));
+    if (old?.category !== 'Laboratory') continue;
+    if (old.status === 'Ordered' && ['In process', 'Completed'].includes(row.status) && !row.sampleId) throw badRequest('Collect the sample first, then upload the report');
+    const rejected = (row.sampleRejections?.length ?? 0) > (old.sampleRejections?.length ?? 0);
+    if (old.sampleId && row.sampleId && row.sampleId !== old.sampleId && !rejected) throw badRequest(`This sample was already collected as ${old.sampleId}`);
+  }
+}
+
 /** Checks a patch against the user's rights and puts back the passwords the browser never received. */
 export function allowedOps(user: AuthUser, module: string, ops: Op[], now: Data): Op[] {
   if (module !== 'hospital-admin') return ops;
+  checkLabOps(ops, now);
   if (isOneDoctor(user)) checkDoctorOps(user.doctorId, ops, now, PATIENT_LISTS);
   const group = groupOf(user);
   const stored = new Map<string, Data>((now.staff ?? []).map((s: Data) => [String(s.id), s]));

@@ -4,10 +4,12 @@ import { useState, useEffect } from "react";
 
 import { authAPI } from "@/lib/api";
 import { useAuthStore } from "@/lib/store";
-import { Save } from "lucide-react";
+import { Eye, EyeOff, Save } from "lucide-react";
 
 export default function SettingsPage() {
     const { user, setUser } = useAuthStore();
+    // Doctors and nurses with their own login: name and password are kept on the Staff page.
+    const staffLogin = Boolean(user?.id.startsWith("local-staff:"));
     const [formData, setFormData] = useState({ name: "", email: "" });
     const [passwordData, setPasswordData] = useState({
         oldPassword: "",
@@ -24,6 +26,17 @@ export default function SettingsPage() {
             setFormData({ name: user.name, email: user.email });
         }
     }, [user]);
+
+    // Department logins: the same password the login page fills in. Where that page does not show it, this stays empty.
+    const email = user?.email;
+    const [showCurrent, setShowCurrent] = useState(false);
+    useEffect(() => {
+        if (!email) return;
+        authAPI.getDummyLogins().then(({ data }) => {
+            const password = data.find((login: any) => login.email === email)?.password;
+            if (password) setPasswordData((prev) => ({ ...prev, oldPassword: prev.oldPassword || password }));
+        }).catch(() => { /* the user can still type it */ });
+    }, [email]);
 
     const handleProfileChange = (e: React.ChangeEvent<HTMLInputElement>) => {
         const { name, value } = e.target;
@@ -42,7 +55,7 @@ export default function SettingsPage() {
         setError("");
 
         try {
-            const response = await authAPI.updateProfile(formData);
+            const response = await authAPI.updateProfile({ name: formData.name, avatar: user?.avatar });
             setUser(response.data);
             setMessage("Profile updated successfully!");
         } catch (err: any) {
@@ -81,6 +94,25 @@ export default function SettingsPage() {
             setLoading(false);
         }
     };
+
+    const currentPassword = (locked: boolean) => (
+        <div className="relative">
+            <input
+                type={showCurrent ? "text" : "password"}
+                name="oldPassword"
+                value={passwordData.oldPassword}
+                onChange={handlePasswordChange}
+                disabled={locked}
+                className="input-field w-full disabled:opacity-50"
+                placeholder="••••••••"
+                autoComplete="current-password"
+                required
+            />
+            <button type="button" onClick={() => setShowCurrent(!showCurrent)} aria-label={showCurrent ? "Hide password" : "Show password"} className="absolute right-3 top-1/2 -translate-y-1/2 text-gray-400">
+                {showCurrent ? <EyeOff size={16} /> : <Eye size={16} />}
+            </button>
+        </div>
+    );
 
     return (
         <>
@@ -132,7 +164,8 @@ export default function SettingsPage() {
                                     name="name"
                                     value={formData.name}
                                     onChange={handleProfileChange}
-                                    className="input-field w-full"
+                                    disabled={staffLogin}
+                                    className="input-field w-full disabled:opacity-50"
                                 />
                             </div>
 
@@ -144,8 +177,8 @@ export default function SettingsPage() {
                                     type="email"
                                     name="email"
                                     value={formData.email}
-                                    onChange={handleProfileChange}
-                                    className="input-field w-full"
+                                    disabled
+                                    className="input-field w-full opacity-50"
                                 />
                             </div>
 
@@ -161,6 +194,15 @@ export default function SettingsPage() {
                                 />
                             </div>
 
+                            {passwordData.oldPassword && (
+                                <div>
+                                    <label className="block text-mdfont-medium text-gray-300 mb-2">
+                                        Current Password
+                                    </label>
+                                    {currentPassword(true)}
+                                </div>
+                            )}
+
                             {message && (
                                 <div className="p-3 bg-green-500 bg-opacity-20 border border-green-500 rounded text-green-300 text-sm">
                                     {message}
@@ -173,18 +215,19 @@ export default function SettingsPage() {
                                 </div>
                             )}
 
-                            <button
+                            {staffLogin ? <p className="text-sm text-gray-400">To change your name, ask the administrator (Staff page).</p> : <button
                                 type="submit"
                                 disabled={loading}
                                 className="btn-primary flex items-center gap-2 w-full"
                             >
                                 <Save size={20} />
                                 {loading ? "Saving..." : "Save Changes"}
-                            </button>
+                            </button>}
                         </form>
                     )}
 
-                    {activeTab === "security" && (
+                    {activeTab === "security" && staffLogin && <p className="text-sm text-gray-400">To change your password, ask the administrator (Staff page).</p>}
+                    {activeTab === "security" && !staffLogin && (
                         <form
                             onSubmit={handleChangePassword}
                             className="space-y-4 max-w-md"
@@ -193,15 +236,7 @@ export default function SettingsPage() {
                                 <label className="block text-mdfont-medium text-gray-300 mb-2">
                                     Current Password
                                 </label>
-                                <input
-                                    type="password"
-                                    name="oldPassword"
-                                    value={passwordData.oldPassword}
-                                    onChange={handlePasswordChange}
-                                    className="input-field w-full"
-                                    placeholder="••••••••"
-                                    required
-                                />
+                                {currentPassword(false)}
                             </div>
 
                             <div>
@@ -211,6 +246,7 @@ export default function SettingsPage() {
                                 <input
                                     type="password"
                                     name="newPassword"
+                                    autoComplete="new-password"
                                     value={passwordData.newPassword}
                                     onChange={handlePasswordChange}
                                     className="input-field w-full"
@@ -226,6 +262,7 @@ export default function SettingsPage() {
                                 <input
                                     type="password"
                                     name="confirmPassword"
+                                    autoComplete="new-password"
                                     value={passwordData.confirmPassword}
                                     onChange={handlePasswordChange}
                                     className="input-field w-full"
@@ -266,14 +303,6 @@ export default function SettingsPage() {
                                     </p>
                                 </div>
                                 <input type="checkbox" defaultChecked className="w-5 h-5" />
-                            </div>
-
-                            <div className="flex items-center justify-between p-4 bg-dark-tertiary rounded">
-                                <div>
-                                    <p className="font-medium">Dark Mode</p>
-                                    <p className="text-mdtext-gray-400">Always enabled</p>
-                                </div>
-                                <input type="checkbox" checked disabled className="w-5 h-5" />
                             </div>
 
                             <div className="flex items-center justify-between p-4 bg-dark-tertiary rounded">

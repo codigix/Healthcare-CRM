@@ -87,6 +87,18 @@ test('store access: patients and passwords stay on the server', () => {
     { bills: [{ id: 'b', no: 'IPD/1', type: 'IPD', status: 'Paid', lines: [{ ref: 'phb:1' }] }], expenses: [] });
 });
 
+test('store: a lab report needs a collected sample, and a test is collected once', () => {
+  const now = { ...hospital, diagnosticOrders: [{ id: 'l', category: 'Laboratory', status: 'Ordered' }, { id: 'c', category: 'Laboratory', status: 'Sample collected', sampleId: 'S1' }, { id: 'r', category: 'Radiology', status: 'Ordered' }] };
+  const save = (row: object) => () => allowedOps(as('Admin'), 'hospital-admin', [{ t: 'rows', k: 'diagnosticOrders', up: [row as any], del: [] }], now);
+  const lab = { category: 'Laboratory' };
+  assert.throws(save({ ...lab, id: 'l', status: 'In process' }), { status: 400 });
+  assert.throws(save({ ...lab, id: 'c', status: 'Sample collected', sampleId: 'S2' }), { status: 400 });
+  save({ ...lab, id: 'l', status: 'Sample collected', sampleId: 'S2' })();
+  save({ ...lab, id: 'c', status: 'In process', sampleId: 'S1' })();
+  save({ ...lab, id: 'c', status: 'Sample collected', sampleId: 'S2', sampleRejections: [{ sampleNo: 'S1' }] })(); // collected again after a rejection
+  save({ category: 'Radiology', id: 'r', status: 'In process' })();
+});
+
 test('store access: only an administrator changes logins and masters', () => {
   const staff = (row: object): Op[] => [{ t: 'rows', k: 'staff', up: [row as any], del: [] }];
   const saved = (who: string, row: object) => (allowedOps(as(who), 'hospital-admin', staff(row), hospital)[0] as any).up[0];

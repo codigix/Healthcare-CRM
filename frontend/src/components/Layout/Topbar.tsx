@@ -1,14 +1,15 @@
 "use client";
 
-import { useState, useEffect, useRef } from "react";
+import { useState, useEffect } from "react";
 import { useAuthStore, useUIStore } from "@/lib/store";
 import {
-  Bell, User, Settings, Moon, Sun,
+  Bell, User, Settings,
   Info, CheckCircle, AlertTriangle, AlertCircle,
   Trash2, X, CheckCheck, BellOff, LogOut, Menu
 } from "lucide-react";
 import { notificationAPI } from "@/lib/api";
 import ComprehensiveSystemTour from "@/components/ComprehensiveSystemTour";
+import MedixProAI from "@/components/MedixProAI";
 import Link from "next/link";
 import { useDb } from "@/data/db";
 import { fullName } from "@/data/receptionActions";
@@ -17,7 +18,7 @@ import { pendingTasks } from "@/features/common/pendingTasks";
 
 export default function Topbar() {
   const { user, logout } = useAuthStore();
-  const { theme, setTheme, sidebarRail, setSidebarRail } = useUIStore();
+  const { sidebarRail, setSidebarRail } = useUIStore();
   const handleLogout = () => { localStorage.removeItem("token"); logout(); window.location.href = "/login"; };
 
   // Notification States
@@ -90,33 +91,6 @@ export default function Topbar() {
     } catch (error) {
       console.error("Failed to delete notification:", error);
     }
-  };
-
-  useEffect(() => {
-    const savedTheme =
-      (localStorage.getItem("theme") as "light" | "dark") || "light";
-    setTheme(savedTheme);
-    if (savedTheme === "light") {
-      document.body.classList.add("light");
-    } else {
-      document.body.classList.remove("light");
-    }
-  }, [setTheme]);
-
-  // Skip the first run: it still holds the store default ("light") and would overwrite the saved choice before it is loaded.
-  const themeLoaded = useRef(false);
-  useEffect(() => {
-    if (!themeLoaded.current) { themeLoaded.current = true; return; }
-    if (theme === "light") {
-      document.body.classList.add("light");
-    } else {
-      document.body.classList.remove("light");
-    }
-    localStorage.setItem("theme", theme);
-  }, [theme]);
-
-  const toggleTheme = () => {
-    setTheme(theme === "dark" ? "light" : "dark");
   };
 
   // Helper to render type icons & colors dynamically
@@ -302,17 +276,11 @@ export default function Topbar() {
 
         <ComprehensiveSystemTour />
 
-        <button
-          onClick={toggleTheme}
-          suppressHydrationWarning
-          className="p-2 hover:bg-dark-tertiary rounded transition-colors text-gray-400 hover:text-white"
-        >
-          {theme === "dark" ? <Sun size={20} /> : <Moon size={20} />}
-        </button>
+        <MedixProAI />
 
-        <button suppressHydrationWarning className="p-2 hover:bg-dark-tertiary rounded transition-colors text-gray-400 hover:text-white">
+        <Link href="/settings" title="Settings" aria-label="Settings" className="p-2 hover:bg-dark-tertiary rounded transition-colors text-gray-400 hover:text-white" data-testid="topbar-settings">
           <Settings size={20} />
-        </button>
+        </Link>
 
         <div className="flex items-center gap-2 pl-4 border-l border-dark-tertiary" data-testid="user-cluster">
           <div className="text-right leading-tight">

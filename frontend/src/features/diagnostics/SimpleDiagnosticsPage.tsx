@@ -1,8 +1,9 @@
 "use client";
 
 /**
- * Simplified Diagnostics Workflow — 3 steps only:
+ * Simplified Diagnostics Workflow:
  *   1. Set collection / scan date  (doctor's request arrives → schedule)
+ *      Laboratory only: the sample is then collected on the Sample Collection page; the report can be uploaded after that.
  *   2. Upload report file           (PDF or image)
  *   3. Send to doctor               (dispatch → visible in doctor's Test Results)
  */
@@ -26,6 +27,7 @@ type SimpleStage = ReturnType<typeof simpleStageOf>;
 const STAGE_COLOR: Record<SimpleStage, string> = {
   Pending: '#d98a3a',
   Scheduled: '#1e9bea',
+  'Sample Collected': '#119c9c',
   'Report Ready': '#7b52c7',
   'Sent to Doctor': '#1d7a43',
   Cancelled: '#9aa3ad',
@@ -33,6 +35,7 @@ const STAGE_COLOR: Record<SimpleStage, string> = {
 const TABS: [SimpleStage | 'All', string][] = [
   ['Pending', 'PENDING'],
   ['Scheduled', 'SCHEDULED'],
+  ['Sample Collected', 'SAMPLE COLLECTED'],
   ['Report Ready', 'REPORT READY'],
   ['Sent to Doctor', 'SENT TO DOCTOR'],
   ['All', 'ALL'],
@@ -266,7 +269,9 @@ function UploadDialog({ order, by: initBy, rad, onClose, onDone }: { order: Row;
           <div className="evs-note" style={{ marginBottom: 10 }}>
             <b>{fullName(p)}</b> · {p?.uhid}<br />
             <b>Test:</b> {order.testName}
-            {order.scheduledAt && <><br /><b>{rad ? 'Scan' : 'Collection'} date:</b> {String(order.scheduledAt).slice(0, 10)}</>}
+            {!rad && <><br /><b>LAB No.:</b> {order.requestNo}{order.sampleId && <> · <b>Sample ID:</b> {order.sampleId}</>}</>}
+            {!rad && order.collectedAt && <><br /><b>Collected:</b> {dateTimeOf(order.collectedAt)}{order.collectedBy ? ` by ${order.collectedBy}` : ''}</>}
+            {(rad || !order.collectedAt) && order.scheduledAt && <><br /><b>{rad ? 'Scan' : 'Collection'} date:</b> {String(order.scheduledAt).slice(0, 10)}</>}
           </div>
           {err && <p className="evs-note bad" role="alert">{err}</p>}
 
@@ -351,6 +356,7 @@ export default function SimpleDiagnosticsPage({ category, initialQ = '' }: { cat
         <span style={{ marginRight: 'auto' }}>{category} · Simplified Workflow</span>
         <span style={{ borderLeft: '4px solid #d98a3a', paddingLeft: 8 }}>Pending: <b>{count('Pending')}</b></span>
         <span style={{ borderLeft: '4px solid #1e9bea', paddingLeft: 8 }}>Scheduled: <b>{count('Scheduled')}</b></span>
+        {!rad && <span style={{ borderLeft: '4px solid #119c9c', paddingLeft: 8 }}>Sample Collected: <b>{count('Sample Collected')}</b></span>}
         <span style={{ borderLeft: '4px solid #7b52c7', paddingLeft: 8 }}>Report Ready: <b>{count('Report Ready')}</b></span>
         <span style={{ borderLeft: '4px solid #1d7a43', paddingLeft: 8 }}>Sent to Doctor: <b>{count('Sent to Doctor')}</b></span>
       </div>
@@ -358,25 +364,26 @@ export default function SimpleDiagnosticsPage({ category, initialQ = '' }: { cat
       {/* workflow steps banner */}
       <div style={{ display: 'flex', gap: 0, background: '#f0f4f8', borderBottom: '1px solid #cfd8e3', padding: '8px 14px', fontSize: 11.5, alignItems: 'center' }}>
         {[
-          { n: 1, label: 'Doctor sends request', sub: 'appears as Pending' },
-          { n: 2, label: `Set ${rad ? 'scan' : 'collection'} date`, sub: 'becomes Scheduled' },
-          { n: 3, label: 'Upload report', sub: 'becomes Report Ready' },
-          { n: 4, label: 'Send to doctor', sub: 'appears in Test Results' },
-        ].map((s, i) => (
-          <React.Fragment key={s.n}>
+          { label: 'Doctor sends request', sub: 'appears as Pending' },
+          { label: `Set ${rad ? 'scan' : 'collection'} date`, sub: 'becomes Scheduled' },
+          ...(rad ? [] : [{ label: 'Collect sample', sub: 'on the Sample Collection page' }]),
+          { label: 'Upload report', sub: 'becomes Report Ready' },
+          { label: 'Send to doctor', sub: 'appears in Test Results' },
+        ].map((s, i, all) => (
+          <React.Fragment key={s.label}>
             <div style={{ textAlign: 'center', padding: '0 10px' }}>
-              <div style={{ width: 24, height: 24, borderRadius: 12, background: '#0d3b6e', color: '#fff', fontWeight: 700, fontSize: 12, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', marginBottom: 2 }}>{s.n}</div>
+              <div style={{ width: 24, height: 24, borderRadius: 12, background: '#0d3b6e', color: '#fff', fontWeight: 700, fontSize: 12, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', marginBottom: 2 }}>{i + 1}</div>
               <div style={{ fontWeight: 600 }}>{s.label}</div>
               <div style={{ color: '#7a8592' }}>{s.sub}</div>
             </div>
-            {i < 3 && <div style={{ flex: 1, height: 2, background: '#cfd8e3', minWidth: 20 }} />}
+            {i < all.length - 1 && <div style={{ flex: 1, height: 2, background: '#cfd8e3', minWidth: 20 }} />}
           </React.Fragment>
         ))}
       </div>
 
       {/* tabs */}
       <div style={{ display: 'flex', borderBottom: '2px solid #cfd8e3', background: '#f8fafc' }}>
-        {TABS.map(([k, l]) => (
+        {TABS.filter(([k]) => !rad || k !== 'Sample Collected').map(([k, l]) => (
           <button key={k} type="button" onClick={() => setTab(k)}
             style={{ padding: '8px 16px', fontSize: 12, fontWeight: tab === k ? 700 : 400, color: tab === k ? '#0d3b6e' : '#7a8592', borderBottom: tab === k ? '3px solid #0d3b6e' : '3px solid transparent', background: 'none', marginBottom: -2 }}>
             {l} ({count(k)})
@@ -424,6 +431,7 @@ export default function SimpleDiagnosticsPage({ category, initialQ = '' }: { cat
                   <td style={{ whiteSpace: 'nowrap', fontSize: 11 }}>{dateTimeOf(o.orderedAt || o.createdAt)}</td>
                   <td style={{ whiteSpace: 'nowrap' }}>
                     {o.scheduledAt ? <b>{String(o.scheduledAt).slice(0, 10)}{String(o.scheduledAt).length > 10 && String(o.scheduledAt).slice(11, 16) ? <span style={{ color: '#5a6473', fontWeight: 400 }}> {String(o.scheduledAt).slice(11, 16)}</span> : ''}</b> : <span className="evs-sub">Not set</span>}
+                    {!rad && o.sampleId && <div className="evs-sub" data-testid={`diag-sample-${o.id}`}>{o.sampleId}<br />collected {dateTimeOf(o.collectedAt)}</div>}
                   </td>
                   <td><b style={{ color: STAGE_COLOR[stage] }}>{stage}</b></td>
                   <td style={{ whiteSpace: 'nowrap' }}>
@@ -434,14 +442,14 @@ export default function SimpleDiagnosticsPage({ category, initialQ = '' }: { cat
                         </button>
                       )}
                       {stage === 'Scheduled' && (
-                        <>
                           <button type="button" className="inv-act" style={{ height: 26, fontSize: 11.5 }} onClick={() => { setFlash(null); setSchedule(o); }}>
                             <CalendarCheck size={12} style={{ display: 'inline', marginRight: 3 }} />Edit date
                           </button>
+                      )}
+                      {stage === (rad ? 'Scheduled' : 'Sample Collected') && (
                           <button type="button" className="inv-top" style={{ height: 26, fontSize: 11.5, background: '#7b52c7', borderColor: '#7b52c7' }} onClick={() => { setFlash(null); setUpload(o); }} data-testid={`diag-upload-${o.id}`}>
                             <Upload size={12} style={{ display: 'inline', marginRight: 3 }} />Upload report
                           </button>
-                        </>
                       )}
                       {stage === 'Report Ready' && (
                         <>

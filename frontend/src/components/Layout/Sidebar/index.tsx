@@ -167,7 +167,7 @@ export default function Sidebar() {
       </button>
 
       <aside
-        className={`sidebar ecl-sidebar ${rail ? "ecl-rail lg:w-[60px]" : "lg:w-64"} fixed left-0 top-14 z-40 flex h-[calc(100vh-3.5rem)] w-64 flex-col transition-transform duration-300 lg:static lg:h-full lg:translate-x-0 ${
+        className={`sidebar ecl-sidebar ${rail ? "ecl-rail lg:w-[60px]" : "lg:w-64"} fixed left-0 top-14 z-40 flex h-[calc(100vh-3.5rem)] w-64 flex-col transition-transform duration-300 lg:static lg:h-full lg:transform-none ${
           isOpen ? "translate-x-0" : "-translate-x-full"
         }`}
         data-tour="sidebar"

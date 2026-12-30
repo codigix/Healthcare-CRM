@@ -4,7 +4,7 @@
 // The desk's existing steps are unchanged: when they collect / dispatch / start processing, labFlow.applyStep calls the
 // record functions here so the sample record follows along.
 import { create, update, remove, getDb, lastNumber, DbError, type Db, type Row } from './db';
-import { SPECIMEN } from './diagnostics';
+import { requestNoOf, SPECIMEN } from './diagnostics';
 
 /** Order of the statuses in Sample Tracking (Collection Pending is the state before a sample exists). */
 export const TRACK_STEPS = ['Collection Pending', 'Collected', 'Barcode Generated', 'Dispatched', 'Received', 'Accepted', 'Processing'] as const;
@@ -68,7 +68,7 @@ export function recordCollection(plan: ReturnType<typeof reserveSamples>, x: Col
     const first = p.orders[0]; const rejected = p.orders.map((o) => ((o.sampleRejections as Row[]) || []).slice(-1)[0]).find(Boolean);
     for (const o of p.orders) update('diagnosticOrders', o.id, { sampleId: p.sampleNo, specimen: p.specimen, container: p.container, recollectionDue: false });
     return create('samples', {
-      sampleNo: p.sampleNo, barcode: p.sampleNo, patientId: first.patientId, requestNo: first.requestNo, doctorId: first.doctorId, orderIds: p.orders.map((o) => o.id), testNames: p.orders.map((o) => o.testName).join(', '),
+      sampleNo: p.sampleNo, barcode: p.sampleNo, patientId: first.patientId, requestNo: requestNoOf(first), doctorId: first.doctorId, orderIds: p.orders.map((o) => o.id), testNames: p.orders.map((o) => o.testName).join(', '),
       specimen: p.specimen, container: p.container, priority: p.orders.some((o) => o.priority === 'STAT') ? 'STAT' : p.orders.some((o) => o.priority === 'Urgent') ? 'Urgent' : 'Routine',
       collectedBy: x.by, collectedAt: at, fasting: x.fasting || '', remarks: x.remarks || '', source: x.source || 'Investigation desk', homeCollectionId: x.homeCollectionId || '',
       recollectionOf: rejected ? String(rejected.sampleNo) : '', prints: [], status: 'Collected', location: home ? 'With home collector' : 'Sample collection room', lastBy: x.by, lastAt: at,

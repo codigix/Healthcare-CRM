@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { memo, useState } from "react";
+import { memo, useState, type CSSProperties, type SyntheticEvent } from "react";
 import { ChevronDown, Loader2 } from "lucide-react";
 import type { NavItem } from "@/config/navigation";
 
@@ -39,6 +39,14 @@ function SidebarNavItem({
   const [openGroups, setOpenGroups] = useState<string[]>([]);
   const toggleGroup = (k: string) => setOpenGroups((p) => (p.includes(k) ? p.filter((x) => x !== k) : [...p, k]));
 
+  // The rail scrolls, so anything that sticks out of it is cut off: the flyout is placed on the screen itself, beside its icon.
+  const [flyout, setFlyout] = useState<CSSProperties | null>(null);
+  const openFlyout = (e: SyntheticEvent<HTMLElement>) => {
+    const { top, bottom, right } = e.currentTarget.getBoundingClientRect();
+    setFlyout({ position: "fixed", left: right, overflowY: "auto",
+      ...(top < window.innerHeight / 2 ? { top, maxHeight: window.innerHeight - top - 8 } : { top: "auto", bottom: window.innerHeight - bottom, maxHeight: bottom - 8 }) });
+  };
+
   const isActive = hasSubItems
     ? currentPath.startsWith(item.href)
     : currentPath.split("?")[0] === item.href;
@@ -66,13 +74,16 @@ function SidebarNavItem({
   );
 
   if (rail) {
-    const target = item.href || item.subItems?.[0]?.href || "/";
+    const leaves = (list: NavItem["subItems"]) => (list ?? []).flatMap((s) => (s.subItems?.length ? s.subItems : [s]));
+    // The href of a group is often only a path prefix without a page: its icon opens the first page of the group.
+    const pages = leaves(item.subItems);
+    const target = pages.length && !pages.some((p) => p.href === item.href) ? pages[0].href : item.href || "/";
     return (
-      <div className="group relative" data-rail-item={item.label}>
+      <div data-rail-item={item.label} onMouseEnter={openFlyout} onMouseLeave={() => setFlyout(null)} onFocus={openFlyout}
+        onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setFlyout(null); }}>
         <Link
           href={target}
           aria-current={isActive ? "page" : undefined}
-          title={item.label}
           aria-label={item.label}
           className={`ecl-rail-link ${isActive ? "ecl-rail-active" : ""}`}
           data-tour={item.tourId}
@@ -80,12 +91,12 @@ function SidebarNavItem({
         >
           <Icon size={22} />
         </Link>
-        <div className="ecl-flyout hidden group-hover:block">
+        {flyout && <div className="ecl-flyout" style={flyout}>
           <p className="ecl-flyout-title">{item.label}</p>
-          {hasSubItems && (subItems ?? item.subItems)!.flatMap((s) => s.subItems?.length ? s.subItems : [s]).map((sub) => (
-            <Link key={`${sub.href}-${sub.label}`} href={sub.href} aria-current={currentPath === sub.href ? "page" : undefined} className={`ecl-flyout-link ${currentPath === sub.href ? "ecl-flyout-active" : ""}`} onClick={() => onNavigate(sub.href)}>{sub.label}</Link>
+          {hasSubItems && leaves(subItems ?? item.subItems).map((sub) => (
+            <Link key={`${sub.href}-${sub.label}`} href={sub.href} aria-current={currentPath === sub.href ? "page" : undefined} className={`ecl-flyout-link ${currentPath === sub.href ? "ecl-flyout-active" : ""}`} onClick={() => { setFlyout(null); onNavigate(sub.href); }}>{sub.label}</Link>
           ))}
-        </div>
+        </div>}
       </div>
     );
   }

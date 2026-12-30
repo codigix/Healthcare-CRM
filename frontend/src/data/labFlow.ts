@@ -230,18 +230,24 @@ export function uploadReportSimple(id: string, fileData: string, fileName: strin
   if (o.status === 'Completed' && o.reportDispatchedAt) throw new DbError('Report already sent to the doctor');
   if (!fileData || !fileData.startsWith('data:')) throw new DbError('Upload a PDF or image file for the report');
   if (!String(by).trim()) throw new DbError('Enter your name');
+  const lab = o.category === 'Laboratory';
+  if (lab && o.status === 'Ordered') throw new DbError('Collect the sample first (Sample Collection page), then upload the report');
   const now = nowIso();
-  return update('diagnosticOrders', id, {
-    acknowledgedAt: o.acknowledgedAt || now,
-    acknowledgedBy: o.acknowledgedBy || by.trim(),
-    processingAt: now, processedBy: by.trim(),
-    resultEnteredAt: now, resultEnteredBy: by.trim(),
-    verifiedAt: now, verifiedBy: by.trim(),
-    finalizedAt: now, finalizedBy: by.trim(),
-    finalFileData: fileData, finalFileName: fileName, finalFileSize: 0,
-    status: 'In process',
-    reportSimple: true,
+  transaction(() => {
+    if (lab) recordProcessing([id], by.trim(), now, ''); // the sample record follows, as at the desk
+    update('diagnosticOrders', id, {
+      acknowledgedAt: o.acknowledgedAt || now,
+      acknowledgedBy: o.acknowledgedBy || by.trim(),
+      processingAt: now, processedBy: by.trim(),
+      resultEnteredAt: now, resultEnteredBy: by.trim(),
+      verifiedAt: now, verifiedBy: by.trim(),
+      finalizedAt: now, finalizedBy: by.trim(),
+      finalFileData: fileData, finalFileName: fileName, finalFileSize: 0,
+      status: 'In process',
+      reportSimple: true,
+    });
   });
+  return orderOf(id);
 }
 
 /** Simplified step 3: dispatch the uploaded report to the doctor's Test Results.
@@ -252,10 +258,11 @@ export function dispatchSimpleReport(id: string, by: string): Row {
 
 
 /** Simplified stage label for the diagnostics desk. */
-export function simpleStageOf(o: Row): 'Pending' | 'Scheduled' | 'Report Ready' | 'Sent to Doctor' | 'Cancelled' {
+export function simpleStageOf(o: Row): 'Pending' | 'Scheduled' | 'Sample Collected' | 'Report Ready' | 'Sent to Doctor' | 'Cancelled' {
   if (o.status === 'Cancelled') return 'Cancelled';
   if (o.reportDispatchedAt || (o.status === 'Completed' && o.reportDispatchedAt)) return 'Sent to Doctor';
   if (o.finalizedAt || (o.status === 'Completed')) return 'Report Ready';
+  if (o.category === 'Laboratory' && ['Sample collected', 'In process'].includes(String(o.status))) return 'Sample Collected';
   if (o.acknowledgedAt) return 'Scheduled';
   return 'Pending';
 }

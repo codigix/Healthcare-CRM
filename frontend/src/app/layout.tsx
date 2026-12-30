@@ -2,7 +2,6 @@ import type { Metadata } from "next";
 import localFont from "next/font/local";
 import "./globals.css";
 import ClientLayout from "@/components/Layout/ClientLayout";
-import MedixProAI from "@/components/MedixProAI";
 import { ThemeProvider } from "@/components/ThemeProvider";
 
 // Public Sans is kept in the project: downloading it from Google during a build made a deployment fail.
@@ -37,8 +36,6 @@ export default function RootLayout({
   return (
     <html lang="en" className={`${publicSans.variable} ${publicSansExt.variable}`} suppressHydrationWarning>
       <body className="bg-background text-foreground light" suppressHydrationWarning>
-        {/* Light is the default, so the very first paint is already light. This runs before anything is drawn and only switches to dark when the user saved dark. */}
-        <script dangerouslySetInnerHTML={{ __html: "try{if(localStorage.getItem('theme')==='dark')document.body.classList.remove('light')}catch(e){}" }} />
         <ThemeProvider
           attribute="class"
           defaultTheme="light"
@@ -48,7 +45,6 @@ export default function RootLayout({
           <ClientLayout>
             {children}
           </ClientLayout>
-          <MedixProAI />
         </ThemeProvider>
       </body>
     </html>

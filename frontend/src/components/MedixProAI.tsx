@@ -1,6 +1,8 @@
 'use client';
 
 import { useState, useRef, useEffect } from 'react';
+import { createPortal } from 'react-dom';
+import { useMounted } from '@/features/admin/ui';
 import { medixproAI, WorkflowResult, DoctorSchedule } from '@/lib/medixproAI';
 
 interface ChatMessage {
@@ -14,6 +16,7 @@ interface ChatMessage {
 
 export default function MedixProAI() {
     const [isOpen, setIsOpen] = useState(false);
+    const mounted = useMounted();
     const [isLoading, setIsLoading] = useState(false);
     const [messages, setMessages] = useState<ChatMessage[]>([
         {
@@ -199,30 +202,24 @@ export default function MedixProAI() {
 
     return (
         <>
-            {/* Floating Button */}
             <button
+                type="button"
                 onClick={() => setIsOpen(!isOpen)}
                 suppressHydrationWarning
-                className="fixed bottom-6 right-6 z-40 group"
-                aria-label="MedixPro AI Assistant"
+                className="wn-tab-on flex items-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg"
+                style={{ background: '#0b5aa2', color: '#fff' }}
+                title="MedixPro AI Assistant"
+                data-testid="topbar-ai"
             >
-                <div className="relative">
-                    <div className="absolute inset-0 bg-gradient-to-r from-blue-500 to-cyan-500 rounded-full blur-lg opacity-50 group-hover:opacity-75 transition-opacity duration-300"></div>
-
-                    <div className="relative w-14 h-14 bg-gradient-to-br from-blue-600 to-blue-800 rounded-full flex items-center justify-center shadow-lg hover:shadow-2xl transition-all duration-300 hover:scale-110 cursor-pointer border border-blue-400">
-                        <svg className="w-7 h-7 text-white" fill="currentColor" viewBox="0 0 20 20">
-                            <path d="M2.003 5.884L10 9.882l7.997-3.998A2 2 0 0016 4H4a2 2 0 00-1.997 1.884z"></path>
-                            <path d="M18 8.118l-8 4-8-4V14a2 2 0 002 2h12a2 2 0 002-2V8.118z"></path>
-                        </svg>
-                    </div>
-
-                    <div className="absolute inset-0 w-14 h-14 rounded-full border-2 border-blue-400 animate-pulse"></div>
-                </div>
+                <span className="w-4 h-4 rounded-full flex items-center justify-center text-[10px]" style={{ background: 'rgba(255,255,255,.25)' }} aria-hidden="true">A</span>
+                MedixPro AI
             </button>
 
+            {/* Drawn on the page itself, over the top bar and the menu */}
+            {mounted && createPortal(<>
             {/* Sidebar */}
             <div
-                className={`fixed top-0 right-0 h-screen w-full sm:w-96 bg-gradient-to-b from-slate-900 to-slate-950 border-l border-border shadow-2xl transform transition-transform duration-300 z-50 flex flex-col ${isOpen ? 'translate-x-0' : 'translate-x-full'
+                className={`fixed top-0 right-0 h-screen w-full sm:w-96 bg-white border-l border-border shadow-2xl transform transition-transform duration-300 z-50 flex flex-col ${isOpen ? 'translate-x-0' : 'translate-x-full'
                     }`}
                 ref={sidebarRef}
             >
@@ -230,14 +227,16 @@ export default function MedixProAI() {
                 <div className="bg-gradient-to-r from-blue-600 to-blue-800 px-6 py-4 flex items-center justify-between flex-shrink-0">
                     <div className="flex items-center gap-2">
                         <div className="w-8 h-8 bg-card/20 rounded-full flex items-center justify-center">
-                            <span className="text-white  text-sm">A</span>
+                            <span className="text-sm" style={{ color: '#fff' }}>A</span>
                         </div>
-                        <h2 className="text-white  text-lg">MedixPro AI</h2>
+                        <h2 className="text-lg" style={{ color: '#fff' }}>MedixPro AI</h2>
                     </div>
                     <button
                         onClick={() => setIsOpen(false)}
                         suppressHydrationWarning
-                        className="text-white hover:bg-card/10 p-1 rounded transition-colors"
+                        aria-label="Close MedixPro AI"
+                        style={{ color: '#fff' }}
+                        className="hover:bg-card/10 p-1 rounded transition-colors"
                     >
                         <svg className="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                             <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
@@ -258,7 +257,7 @@ export default function MedixProAI() {
                                     : 'bg-muted text-gray-100 rounded-bl-none border border-border max-w-2xl'
                                     }`}
                             >
-                                <p className="text-sm whitespace-pre-wrap break-words">{message.content}</p>
+                                <p className="text-sm whitespace-pre-wrap break-words" style={message.type === 'user' ? { color: '#fff' } : undefined}>{message.content}</p>
 
                                 {message.result?.roomAllocationDetails && (
                                     <div className="mt-4 space-y-3">
@@ -487,6 +486,7 @@ export default function MedixProAI() {
                     onClick={() => setIsOpen(false)}
                 />
             )}
+            </>, document.body)}
         </>
     );
 }

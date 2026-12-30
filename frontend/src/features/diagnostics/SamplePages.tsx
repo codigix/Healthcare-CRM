@@ -10,7 +10,7 @@ import { useAuthStore } from '@/lib/store';
 import { useDb, getDb, remove, DbError, type Db, type Row } from '@/data/db';
 import { ageOf, dateTimeOf, doctorsOf, fullName, patientOf, registerPatient, staffName } from '@/data/receptionActions';
 import { applyStep, createManualLabOrder, stageLabel } from '@/data/labFlow';
-import { SPECIMEN } from '@/data/diagnostics';
+import { requestNoOf, SPECIMEN } from '@/data/diagnostics';
 import { LAB_TESTS } from '@/data/clinical';
 import {
   CONTAINERS, HOME_STATUSES, REJECT_REASONS, TRACK_STEPS, acceptSample, activeSampleOf, createHomeCollection, deleteHomeCollection, ensureSampleRecords, planSamples,
@@ -147,7 +147,7 @@ export function CollectForm({ orders, by, source, homeCollectionId, onClose, onD
       <table className="evs-table" style={{ marginBottom: 8 }} data-testid="collect-plan"><thead><tr>{['#', 'Specimen', 'Container', 'Tests', 'LAB No.'].map((h) => <th key={h}>{h}</th>)}</tr></thead>
         <tbody>{plan.map((p, i) => <tr key={p.key}><td>{i + 1}</td><td>{p.specimen}</td>
           <td><select className={cls} value={cont[p.specimen]} onChange={(e) => setCont((c) => ({ ...c, [p.specimen]: e.target.value }))} data-testid={`collect-container-${i}`}>{CONTAINERS.map((c) => <option key={c}>{c}</option>)}</select></td>
-          <td>{p.orders.map((o) => o.testName).join(', ')}{p.orders.some((o) => o.recollectionDue) && <b style={{ color: '#c62828' }}> · recollection</b>}</td><td>{p.orders[0].requestNo}</td></tr>)}</tbody></table>
+          <td>{p.orders.map((o) => o.testName).join(', ')}{p.orders.some((o) => o.recollectionDue) && <b style={{ color: '#c62828' }}> · recollection</b>}</td><td>{requestNoOf(p.orders[0])}</td></tr>)}</tbody></table>
       <div className="evs-grid3" style={{ gridTemplateColumns: 'repeat(2,minmax(0,1fr))', gap: '4px 18px' }}>
         <Field l="Collected by"><input className={cls} value={f.by} onChange={(e) => setF({ ...f, by: e.target.value })} data-testid="collect-by" /></Field>
         <Field l="Date and time"><input className={cls} type="datetime-local" value={f.at} max={nowLocal()} onChange={(e) => setF({ ...f, at: e.target.value })} data-testid="collect-at" /></Field>
@@ -172,9 +172,9 @@ export function SampleCollectionPage() {
   const waiting = db.diagnosticOrders.filter((o) => o.category === 'Laboratory' && o.status === 'Ordered' && !activeSampleOf(db, o.id));
   const pending = waiting.filter((o) => !!o.acknowledgedAt); // only acknowledged tests can be collected
   const unacked = waiting.filter((o) => !o.acknowledgedAt);
-  const shown = [...pending, ...(view === 'today' ? [] : unacked)].filter((o) => (view !== 'recollect' || o.recollectionDue) && (!pri || o.priority === pri) && (patientMatch(db, o.patientId, needle) || String(o.requestNo).toLowerCase().includes(needle)))
+  const shown = [...pending, ...(view === 'today' ? [] : unacked)].filter((o) => (view !== 'recollect' || o.recollectionDue) && (!pri || o.priority === pri) && (patientMatch(db, o.patientId, needle) || requestNoOf(o).toLowerCase().includes(needle)))
     .sort((a, b) => Number(!a.acknowledgedAt) - Number(!b.acknowledgedAt) || ['STAT', 'Urgent', 'Routine'].indexOf(String(a.priority)) - ['STAT', 'Urgent', 'Routine'].indexOf(String(b.priority)) || String(a.orderedAt).localeCompare(String(b.orderedAt)));
-  const todays = db.samples.filter((s) => String(s.collectedAt || '').slice(0, 10) === today()).sort((a, b) => String(b.collectedAt).localeCompare(String(a.collectedAt)));
+  const todays = db.samples.filter((s) => new Date(s.collectedAt).toDateString() === new Date().toDateString()).sort((a, b) => String(b.collectedAt).localeCompare(String(a.collectedAt)));
   const picked = shown.filter((o) => sel[o.id]);
   const start = (list: Row[]) => { if (!allowed) return setFlash({ k: 'bad', t: 'Only laboratory staff can collect samples.' }); if (!list.length) return setFlash({ k: 'bad', t: 'Tick the tests to collect first.' }); setCollect(list); };
   return (
@@ -202,11 +202,11 @@ export function SampleCollectionPage() {
             <tbody>{shown.map((o) => { const p = patientOf(db, o.patientId); const rej = ((o.sampleRejections as Row[]) || []).slice(-1)[0]; const sp = specimenOf(o);
               return (<tr key={o.id} data-order={o.id} style={!o.acknowledgedAt ? { background: '#f3f3f3', color: '#8a8a8a' } : o.priority === 'STAT' ? { background: '#fff1ea' } : undefined}>
                 <td><input type="checkbox" disabled={!o.acknowledgedAt} checked={!!sel[o.id] && !!o.acknowledgedAt} onChange={(e) => setSel((s) => ({ ...s, [o.id]: e.target.checked }))} data-testid={`sc-pick-${o.id}`} /></td>
-                <td>{fullName(p)}<div className="evs-sub">{p ? `${ageOf(p.dob)} / ${String(p.gender || '')}` : ''}</div></td><td>{p?.uhid}</td><td><b>{o.requestNo}</b></td><td>{staffName(db, o.doctorId)}</td><td>{o.testName}</td>
+                <td>{fullName(p)}<div className="evs-sub">{p ? `${ageOf(p.dob)} / ${String(p.gender || '')}` : ''}</div></td><td>{p?.uhid}</td><td><b>{requestNoOf(o)}</b></td><td>{staffName(db, o.doctorId)}</td><td>{o.testName}</td>
                 <td>{sp}{o.fasting === 'Yes' ? <div className="evs-sub">fasting</div> : null}</td><td>{planSamples([o])[0].container}</td>
                 <td>{o.priority === 'Routine' ? 'Routine' : <b style={{ color: '#d84315' }}>{o.priority}</b>}</td><td>{stageLabel(o)}</td>
                 <td>{rej ? <span style={{ color: '#c62828' }}>Recollect: {rej.sampleNo} rejected ({rej.reason})</span> : o.orderSource === 'Manual' ? 'Manual order' : ''}</td>
-                <td>{o.acknowledgedAt ? <button type="button" className="inv-act" onClick={() => start(shown.filter((x) => x.requestNo === o.requestNo && !!x.acknowledgedAt))} data-testid={`sc-collect-${o.requestNo}`}>Collect request</button> : <Link href={`/diagnostics/investigation/laboratory?stage=acknowledge&q=${encodeURIComponent(String(o.requestNo))}`} className="evs-link" data-testid={`sc-ackfirst-${o.id}`}>Acknowledge first</Link>}</td></tr>); })}
+                <td>{o.acknowledgedAt ? <button type="button" className="inv-act" onClick={() => start(shown.filter((x) => requestNoOf(x) === requestNoOf(o) && x.patientId === o.patientId && !!x.acknowledgedAt))} data-testid={`sc-collect-${requestNoOf(o)}`}>Collect request</button> : <Link href={`/diagnostics/investigation/laboratory?stage=acknowledge&q=${encodeURIComponent(requestNoOf(o))}`} className="evs-link" data-testid={`sc-ackfirst-${o.id}`}>Acknowledge first</Link>}</td></tr>); })}
               {!shown.length && <tr><td colSpan={12} className="evs-none">No test is waiting for a sample{q || pri ? ' for these filters' : ''}.</td></tr>}</tbody></table>}
       </div>
       {!allowed && <p className="evs-sub" style={{ marginTop: 6 }}>You can view this page. Collecting samples is for laboratory staff.</p>}
