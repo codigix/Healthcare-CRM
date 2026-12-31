@@ -138,7 +138,7 @@ export default function OrdersBoard({ view, initialQ = '', initialDept = '', bar
       <td>{dateTimeOf(o.orderedAt || o.createdAt)}</td>
       <td data-testid={`ob-stage-${o.id}`}><b style={{ color: STAGE_COLOR[stage] }}>{stage}</b>
         {stage === 'Scheduled' && o.scheduledAt && <div className="evs-sub">{dateTimeOf(o.scheduledAt).replace(/, 00:00$/, '')}{o.collectionMode === 'Home' ? ' · Home' : ''}</div>}
-        {s && <div className="evs-sub" style={{ whiteSpace: 'nowrap' }}><button type="button" className="evs-link" title="Sample details and tracking" onClick={() => setSample(s)} data-testid={`ob-sample-${o.id}`}>{s.sampleNo}</button>{stage === 'Sample Collected' && !((s.prints as Row[]) || []).length && <> · <button type="button" className="evs-link" onClick={() => setLabel(s)} data-testid={`ob-barcode-${o.id}`}>Print barcode</button></>}</div>}</td>
+        {s && <div className="evs-sub"><button type="button" className="evs-link whitespace-nowrap" title="Sample details and tracking" onClick={() => setSample(s)} data-testid={`ob-sample-${o.id}`}>{s.sampleNo}</button>{stage === 'Sample Collected' && !((s.prints as Row[]) || []).length && <> · <button type="button" className="evs-link whitespace-nowrap" onClick={() => setLabel(s)} data-testid={`ob-barcode-${o.id}`}>Print barcode</button></>}</div>}</td>
       <td data-testid={`ob-next-${o.id}`}>{waitingFor(o)}</td>
       <td style={late ? { color: '#c62828', fontWeight: 700 } : undefined}>{fmtWait(waitMin(o))}{late ? ' · overdue' : ''}</td>
       <td><span className="inline-flex flex-wrap items-center gap-1.5">{actions(o)}</span></td></tr>);

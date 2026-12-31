@@ -6,7 +6,6 @@ import { useAuthStore } from "@/lib/store";
 import {
     ShieldAlert,
     Shield,
-    ConciergeBell,
     Stethoscope,
     HeartPulse,
     FlaskConical,
@@ -24,13 +23,21 @@ import {
     LogIn,
     ArrowRight,
     CheckCircle2,
-    AlertCircle
+    AlertCircle,
+    createLucideIcon
 } from "lucide-react";
+
+/** Hospital building with a medical cross: lucide's own "hospital" icon, which the installed version does not have yet. */
+const Hospital = createLucideIcon("Hospital", [
+    "M12 6v4", "M14 14h-4", "M14 18h-4", "M14 8h-4",
+    "M18 12h2a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-9a2 2 0 0 1 2-2h2",
+    "M18 22V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v18",
+].map((d) => ["path", { d, key: d }]));
 
 const DEPARTMENTS = [
     { id: 'Super Admin', label: 'Super Admin', icon: ShieldAlert, desc: 'Root access & controls', role: 'superadmin', color: 'border-red-500/30 hover:border-red-500 text-red-400 bg-red-500/5 hover:bg-red-500/10' },
     { id: 'Administration', label: 'Administration', icon: Shield, desc: 'Central system controls', role: 'admin', color: 'border-blue-500/30 hover:border-blue-500 text-blue-400 bg-blue-500/5 hover:bg-blue-500/10' },
-    { id: 'Reception', label: 'Reception & Front Office', icon: ConciergeBell, desc: 'Front desk & bookings', role: 'receptionist', color: 'border-pink-500/30 hover:border-pink-500 text-pink-400 bg-pink-500/5 hover:bg-pink-500/10' },
+    { id: 'Reception', label: 'Reception & Front Office', icon: Hospital, desc: 'Front desk & bookings', role: 'receptionist', color: 'border-pink-500/30 hover:border-pink-500 text-pink-400 bg-pink-500/5 hover:bg-pink-500/10' },
     { id: 'Clinical', label: 'Doctor', icon: Stethoscope, desc: 'Consultations & clinical care', role: 'doctor', color: 'border-emerald-500/30 hover:border-emerald-500 text-emerald-400 bg-emerald-500/5 hover:bg-emerald-500/10' },
     { id: 'Nursing', label: 'Nursing & Patient Care', icon: HeartPulse, desc: 'Ward & patient management', role: 'nurse', color: 'border-rose-500/30 hover:border-rose-500 text-rose-400 bg-rose-500/5 hover:bg-rose-500/10' },
     { id: 'Diagnostics', label: 'Diagnostics', icon: FlaskConical, desc: 'Testing & laboratory', role: 'laboratory', color: 'border-purple-500/30 hover:border-purple-500 text-purple-400 bg-purple-500/5 hover:bg-purple-500/10' },

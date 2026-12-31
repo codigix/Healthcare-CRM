@@ -884,8 +884,8 @@ body.light [class*="bg-red-7"], body.light [class*="bg-red-8"], body.light [clas
 body.light .pill.text-emerald-500.bg-emerald-500\/10 { background-color: #e0faf8; }
 
 /* Compact type for page content and dialogs (menus and the top bar keep their size). Everything inside shrinks together: text, inputs, buttons, spacing. */
-main { zoom: 0.88; }
-[role="dialog"] { zoom: 0.88; }
+main, [role="dialog"] { zoom: 0.968; }
+main [role="dialog"], [role="dialog"] [role="dialog"] { zoom: 0.88; } /* on top of the 0.968 around it */
 
 /* Anything with the system navy background always has white text, in both themes. */
 [class*="bg-[#1f3a5f]"], [class*="bg-[#1f3a5f]"] * { color: #fff !important; }
