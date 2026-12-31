@@ -8,15 +8,14 @@ export const ipdMenuItem: NavItem = {
   label: "In-Patient Management",
   href: "/ipd/patients",
   subItems: [
+    { label: "Admission Requests", href: "/ipd/admission-requests" },
     { label: "Admitted / Discharged Patient List", href: "/ipd/patients" },
     { label: "Bed Transfer", href: "/ipd/bed-transfer" },
     { label: "ICU Requests / ICU Patients", href: "/ot/icu/icu-patients" },
     { label: "OT Management", href: "/ipd/ot-management" },
-    { label: "Bed Status", href: "/ipd/bed-status" },
+    { label: "Discharge Requests", href: "/ipd/discharge-requests" },
     { label: "Discharge", href: "/ipd/discharge" },
     { label: "Discharge Cancellation", href: "/ipd/discharge-cancellation" },
-    { label: "Admission Requests", href: "/ipd/admission-requests" },
-    { label: "Discharge Requests", href: "/ipd/discharge-requests" },
     { label: "Reports", href: "/ipd/reports" },
   ],
 };

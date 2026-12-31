@@ -8,15 +8,21 @@ import { useDb } from '@/data/db';
 import { fullName, patientOf } from '@/data/receptionActions';
 import { admissionNoOf, bedInfo, bedTransfer, billingCategories, nowParts } from '@/data/ipd';
 import { useMounted } from '@/features/admin/ui';
+import BedStatusPage from './BedStatusPage';
 import { AdmissionCard, AdmissionPicker, BedPicker, Btn, F, IpdPage, Note, Section, Stat, errText, useIpdUser } from './parts';
+
+const TABS: [string, string][] = [['move', 'BED TRANSFER'], ['beds', 'BED STATUS']];
 
 export default function BedTransferPage() {
   const db = useDb(); const mounted = useMounted(); const user = useIpdUser(); const sp = useSearchParams();
+  const [tab, setTab] = useState('move');
   const [admId, setAdmId] = useState(sp.get('adm') || '');
   const [f, setF] = useState(() => ({ ...nowParts(), toBedId: '', billingCategory: '', reason: '' }));
   const [msg, setMsg] = useState<{ t: string; bad?: boolean } | null>(null);
   const [k, setK] = useState(0); // remounts the bed picker after a transfer
   if (!mounted) return <div className="evs"><p className="evs-hint">Loading...</p></div>;
+  const choose = (id: string) => { setAdmId(id); setMsg(null); setF((x) => ({ ...x, toBedId: '', billingCategory: '' })); setK((n) => n + 1); };
+  if (tab === 'beds') return <BedStatusPage tabs={TABS} onTab={setTab} onTransfer={(id) => { choose(id); setTab('move'); }} />;
   const a = db.admissions.find((x) => x.id === admId && x.status === 'Admitted');
   const set = (key: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF((x) => ({ ...x, [key]: e.target.value }));
   const save = () => {
@@ -30,9 +36,9 @@ export default function BedTransferPage() {
   const hist = db.transfers.filter((t) => t.transferType === 'Bed transfer' && (!a || t.admissionId === a.id)).sort((x, y) => String(y.at || y.createdAt).localeCompare(String(x.at || x.createdAt))).slice(0, a ? 100 : 15);
   const dest = bedInfo(db, f.toBedId);
   return (
-    <IpdPage title="Bed Transfer" testid="ipd-transfer" info={<><Stat label="Admitted" value={db.admissions.filter((x) => x.status === 'Admitted').length} color="#d98a3a" /><Stat label="Free beds" value={db.beds.filter((b) => b.status === 'Available').length} color="#1d7a43" /><Stat label="Transfers today" value={db.transfers.filter((t) => t.transferType === 'Bed transfer' && t.transferDate === nowParts().date).length} color="#1e9bea" /></>}>
+    <IpdPage title="Bed Transfer" testid="ipd-transfer" tabs={TABS} tab={tab} onTab={setTab} info={<><Stat label="Admitted" value={db.admissions.filter((x) => x.status === 'Admitted').length} color="#d98a3a" /><Stat label="Free beds" value={db.beds.filter((b) => b.status === 'Available').length} color="#1d7a43" /><Stat label="Transfers today" value={db.transfers.filter((t) => t.transferType === 'Bed transfer' && t.transferDate === nowParts().date).length} color="#1e9bea" /></>}>
       <div className="evs-bar" style={{ gap: 8 }}>
-        <span className="flex items-center gap-2"><b>Admission No. <span style={{ color: '#c62828' }}>*</span></b><AdmissionPicker db={db} value={admId} onChange={(v) => { setAdmId(v); setMsg(null); setF((x) => ({ ...x, toBedId: '', billingCategory: '' })); setK((n) => n + 1); }} status="Admitted" testid="tr-adm" /></span>
+        <span className="flex items-center gap-2"><b>Admission No. <span style={{ color: '#c62828' }}>*</span></b><AdmissionPicker db={db} value={admId} onChange={choose} status="Admitted" testid="tr-adm" /></span>
         <Link href="/ipd/patients" className="evs-link">Admitted list</Link>
       </div>
       <Note msg={msg} testid="tr" />

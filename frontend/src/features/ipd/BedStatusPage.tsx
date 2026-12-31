@@ -15,7 +15,7 @@ export const BED_COLORS: Record<string, { bg: string; fg: string; head: string }
 };
 const stateOf = (db: ReturnType<typeof useDb>, i: BedInfo) => (occupantOf(db, i.bed.id) ? 'Occupied' : String(i.bed.status || 'Available'));
 
-function BedDialog({ bedId, onClose, onMsg, onAdmitHere }: { bedId: string; onClose: () => void; onMsg: (m: { t: string; bad?: boolean }) => void; onAdmitHere?: (bedId: string) => void }) {
+function BedDialog({ bedId, onClose, onMsg, onAdmitHere, onTransfer }: { bedId: string; onClose: () => void; onMsg: (m: { t: string; bad?: boolean }) => void; onAdmitHere?: (bedId: string) => void; onTransfer?: (admissionId: string) => void }) {
   const db = useDb(); const user = useIpdUser(); const i = bedInfo(db, bedId)!; const occ = occupantOf(db, bedId); const st = stateOf(db, i);
   const [note, setNote] = useState(''); const [err, setErr] = useState('');
   const go = (s: string) => { setErr(''); try { setBedStatus(bedId, s, note, user); onMsg({ t: `Bed ${i.bed.bedNumber} is now ${s}.` }); onClose(); } catch (e) { setErr(errText(e)); } };
@@ -26,7 +26,7 @@ function BedDialog({ bedId, onClose, onMsg, onAdmitHere }: { bedId: string; onCl
       <p style={{ fontSize: 12.5, marginBottom: 8 }}>{i.building?.name} · {i.floor?.name} · {i.ward?.name} · room {i.room?.roomNumber} · {i.category} · Rs. {i.price}/day</p>
       {occ ? <>
         <div className="evs-note" data-testid="bed-dialog-occupant"><b>{fullName(p)}</b> ({p?.uhid}) · {admissionNoOf(occ)} · admitted {dateTimeOf(occ.admittedAt)} ({losDays(occ)} day(s)) · {staffName(db, occ.doctorId)}</div>
-        <div className="flex gap-3" style={{ marginTop: 10 }}><Link className="evs-link" href={`/ipd/patients?open=${occ.id}`}>View admission</Link><Link className="evs-link" href={`/ipd/bed-transfer?adm=${occ.id}`}>Bed transfer</Link><Link className="evs-link" style={{ color: '#c62828' }} href={`/ipd/discharge?adm=${occ.id}`}>Discharge</Link></div>
+        <div className="flex gap-3" style={{ marginTop: 10 }}><Link className="evs-link" href={`/ipd/patients?open=${occ.id}`}>View admission</Link>{onTransfer ? <button type="button" className="evs-link" onClick={() => onTransfer(occ.id)} data-testid="bed-dialog-transfer">Bed transfer</button> : <Link className="evs-link" href={`/ipd/bed-transfer?adm=${occ.id}`}>Bed transfer</Link>}<Link className="evs-link" style={{ color: '#c62828' }} href={`/ipd/discharge?adm=${occ.id}`}>Discharge</Link></div>
         <p className="evs-sub" style={{ marginTop: 8 }}>An occupied bed changes only through transfer or discharge.</p>
       </> : <>
         {i.bed.statusNote && <p className="evs-sub">Last note: {i.bed.statusNote}{i.bed.statusAt ? ` (${dateTimeOf(i.bed.statusAt)})` : ''}</p>}
@@ -42,7 +42,8 @@ function BedDialog({ bedId, onClose, onMsg, onAdmitHere }: { bedId: string; onCl
   );
 }
 
-export default function BedStatusPage({ onAdmitHere }: { onAdmitHere?: (bedId: string) => void } = {}) {
+/** Its own page, the bed map of the admission form (onAdmitHere), and the Bed Status tab of Bed Transfer (tabs, onTab, onTransfer). */
+export default function BedStatusPage({ onAdmitHere, tabs, onTab, onTransfer }: { onAdmitHere?: (bedId: string) => void; tabs?: [string, string][]; onTab?: (k: string) => void; onTransfer?: (admissionId: string) => void } = {}) {
   const db = useDb(); const mounted = useMounted();
   const [on, setOn] = useState<'Ward' | 'Floor'>('Ward'); const [pick, setPick] = useState(''); const [st, setSt] = useState('');
   const [open, setOpen] = useState(''); const [msg, setMsg] = useState<{ t: string; bad?: boolean } | null>(null);
@@ -57,7 +58,7 @@ export default function BedStatusPage({ onAdmitHere }: { onAdmitHere?: (bedId: s
   const ordered = [...groups.entries()].sort((a, b) => a[0].localeCompare(b[0], undefined, { numeric: true })).map(([, g]) => ({ ...g, beds: g.beds.sort((x, y) => String(x.bed.bedNumber).localeCompare(String(y.bed.bedNumber), undefined, { numeric: true })) }));
   const occ = counts.Occupied; const pct = beds.length ? Math.round((occ / beds.length) * 100) : 0;
   return (
-    <IpdPage title="Bed Status" testid="ipd-beds" info={<>{BED_STATES.map((s) => <button key={s} type="button" onClick={() => setSt(st === s ? '' : s)} style={{ borderLeft: `4px solid ${BED_COLORS[s].head}`, paddingLeft: 8, fontWeight: st === s ? 700 : 400 }} data-testid={`beds-count-${s}`}>{s}: <b>{counts[s]}</b></button>)}<span style={{ borderLeft: '4px solid #0d3b6e', paddingLeft: 8 }}>Occupancy: <b>{pct}%</b></span></>}>
+    <IpdPage title="Bed Status" testid="ipd-beds" tabs={tabs} tab="beds" onTab={onTab} info={<>{BED_STATES.map((s) => <button key={s} type="button" onClick={() => setSt(st === s ? '' : s)} style={{ borderLeft: `4px solid ${BED_COLORS[s].head}`, paddingLeft: 8, fontWeight: st === s ? 700 : 400 }} data-testid={`beds-count-${s}`}>{s}: <b>{counts[s]}</b></button>)}<span style={{ borderLeft: '4px solid #0d3b6e', paddingLeft: 8 }}>Occupancy: <b>{pct}%</b></span></>}>
       <div className="evs-bar" style={{ gap: 8, flexWrap: 'wrap' }}>
         <span className="flex items-center gap-2"><b>Search On <span style={{ color: '#c62828' }}>*</span></b>
           <select value={on} onChange={(e) => { setOn(e.target.value as 'Ward' | 'Floor'); setPick(''); }} data-testid="beds-on"><option>Ward</option><option>Floor</option></select>
@@ -85,7 +86,7 @@ export default function BedStatusPage({ onAdmitHere }: { onAdmitHere?: (bedId: s
         ))}
         {!ordered.length && <p className="evs-hint">{beds.length ? 'No bed matches.' : 'No beds are set up. Add wards, rooms and beds in Hospital Administration.'}</p>}
       </div>
-      {open && <BedDialog bedId={open} onClose={() => setOpen('')} onMsg={setMsg} onAdmitHere={onAdmitHere} />}
+      {open && <BedDialog bedId={open} onClose={() => setOpen('')} onMsg={setMsg} onAdmitHere={onAdmitHere} onTransfer={onTransfer} />}
     </IpdPage>
   );
 }
