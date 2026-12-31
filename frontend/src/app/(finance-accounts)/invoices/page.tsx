@@ -1,5 +1,6 @@
 'use client';
 
+import { WaitWhile } from "@/components/Waiting";
 import { toast } from "@/lib/toast";
 import { useState, useEffect } from 'react';
 
@@ -8,7 +9,6 @@ import { Plus, Edit2, Trash2, Download, Search } from 'lucide-react';
 import Modal from '@/components/UI/Modal';
 import InvoiceForm from '@/components/Forms/InvoiceForm';
 import DataTable, { Column } from "@/components/UI/DataTable";
-import { TableSkeleton } from "@/components/UI/Skeleton";
 
 interface Invoice {
    id: string;
@@ -185,13 +185,11 @@ export default function InvoicesPage() {
                   </select>
                </div>
 
-               {loading ? (
-                  <TableSkeleton rows={6} cols={5} />
-               ) : (
+               <WaitWhile when={loading}>
                   <div className="overflow-x-auto">
                      <DataTable columns={columns_0} data={invoices} enableLocalSearch enableLocalPagination isLoading={loading} />
                   </div>
-               )}
+               </WaitWhile>
 
                <div className="flex justify-between items-center my-3 my-3 mt-4">
                   <p className="text-gray-400 text-sm">Showing 1 to {invoices.length} of {total}</p>

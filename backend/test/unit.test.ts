@@ -3,6 +3,7 @@ import test from 'node:test';
 import { config } from '../src/config/env';
 import { shownPassword } from '../src/controllers/auth.controller';
 import { isAdmin, isDoctor } from '../src/middleware/auth';
+import { oneBedOnePatient } from '../src/services/bedGuard';
 import { applyPatch, isValidPatch, type Op } from '../src/services/store.service';
 import { allowedOps, levelOf, requireActiveStaff, visible } from '../src/services/storeAccess';
 import { ageOn } from '../src/utils/dates';
@@ -25,6 +26,25 @@ test('store: counters never go down, other keys take the new value', () => {
     { t: 'keys', k: 'settings', up: { a: 4 }, del: ['b'] },
   ]);
   assert.deepEqual(after, { counters: { bill: 9, grn: 2 }, settings: { a: 4 } });
+});
+
+test('beds: a bed is never given to a second patient, and stays occupied while someone is in it', () => {
+  const inBed = (id: string, bedId: string, more = {}) => ({ id, bedId, bedNumber: bedId, status: 'Admitted', ...more });
+  const beds = [{ id: 'B1', status: 'Occupied' }, { id: 'B2', status: 'Occupied' }, { id: 'B3', status: 'Available' }];
+  const statusOf = (data: any, id: string) => data.beds.find((b: any) => b.id === id).status;
+  const now = { admissions: [inBed('a', 'B1'), inBed('b', 'B2')], beds };
+  const save = (from: any, admission: any, bed = {}) => oneBedOnePatient(from, applyPatch(from, [{ t: 'rows', k: 'admissions', up: [admission], del: [] }, { t: 'rows', k: 'beds', up: [bed].filter((b: any) => b.id), del: [] }]));
+
+  assert.throws(() => save(now, inBed('c', 'B1')), /Bed B1 was just given to another patient/); // admission
+  assert.throws(() => save(now, inBed('b', 'B1')), /just given/); // bed transfer
+  assert.throws(() => save({ ...now, admissions: [inBed('a', 'B1'), inBed('b', 'B1', { status: 'Discharged' })] }, inBed('b', 'B1')), /just given/); // cancelled discharge
+  assert.equal(save(now, inBed('c', 'B3'), { id: 'B3', status: 'Occupied' }).admissions.length, 3);
+  assert.equal(statusOf(save(now, inBed('a', 'B3'), { id: 'B1', status: 'Cleaning' }), 'B1'), 'Cleaning');
+
+  const shared = { admissions: [inBed('a', 'B1'), inBed('b', 'B1')], beds }; // from before this check
+  assert.equal(save(shared, inBed('a', 'B1', { notes: 'x' })).admissions[0].notes, 'x');
+  assert.equal(statusOf(save(shared, inBed('a', 'B3'), { id: 'B1', status: 'Cleaning' }), 'B1'), 'Occupied');
+  assert.equal(statusOf(save(shared, inBed('a', 'B1', { status: 'Discharged' }), { id: 'B1', status: 'Cleaning' }), 'B1'), 'Occupied');
 });
 
 test('store: unsafe or malformed patches are refused', () => {

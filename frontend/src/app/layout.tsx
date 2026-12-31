@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import { cookies } from "next/headers";
 import localFont from "next/font/local";
 import "./globals.css";
 import ClientLayout from "@/components/Layout/ClientLayout";
@@ -28,6 +29,16 @@ export const metadata: Metadata = {
 
 export const dynamic = "force-dynamic";
 
+/** Written by src/lib/store.ts at sign-in. Anything else in it is ignored. */
+function rememberedUser() {
+  try {
+    const u = JSON.parse(cookies().get("medixpro_user")?.value ?? "");
+    return [u.id, u.name, u.email, u.role].every((v) => typeof v === "string") ? u : null;
+  } catch {
+    return null;
+  }
+}
+
 export default function RootLayout({
  children,
 }: {
@@ -42,7 +53,7 @@ export default function RootLayout({
           enableSystem={false}
           disableTransitionOnChange
         >
-          <ClientLayout>
+          <ClientLayout firstUser={rememberedUser()}>
             {children}
           </ClientLayout>
         </ThemeProvider>

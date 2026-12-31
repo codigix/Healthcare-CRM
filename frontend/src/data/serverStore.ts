@@ -4,7 +4,8 @@
  * The data of every module (hospital admin, HR, inventory, finance, pharmacy) is kept in MySQL by the backend,
  * so every user on every computer sees the same data, as far as their login allows (backend/src/services/storeAccess.ts).
  *
- * - On start, <DataServerGate> calls hydrateAll(): each module is loaded from the server before any page shows.
+ * - On start, <DataServerGate> calls hydrateAll(): the modules are loaded from the server at the same time. Pages show at once and
+ *   get each module's data as it arrives. Until all are here nothing can be saved (see markChanged).
  *   A module that is missing in MySQL is an error; it is never filled from the browser or from sample data.
  * - The stores keep working in memory exactly as before (synchronous reads and commits). After a commit the store
  *   calls markChanged(); a moment later only the records that changed are sent to the server.
@@ -37,6 +38,7 @@ const API = '/api/store';
 const PUSH_DELAY_MS = 200;
 const POLL_MS = 3000;
 const POLL_HIDDEN_MS = 15000;
+const LOAD_LIMIT_MS = 30000;
 
 const entries = new Map<ModuleKey, Entry>();
 const clone = <T,>(v: T): T => JSON.parse(JSON.stringify(v));
@@ -100,7 +102,8 @@ export function applyOps(data: Record<string, any>, ops: Op[]) {
 }
 
 // ---------------------------------------------------------------- status shown to the user
-export type SyncStatus = { phase: 'idle' | 'loading' | 'ready' | 'failed'; error: string; unsaved: boolean; offline: boolean };
+/** 'server' is the page as the server sends it, before the browser has taken over. */
+export type SyncStatus = { phase: 'server' | 'idle' | 'loading' | 'ready' | 'failed'; error: string; unsaved: boolean; offline: boolean };
 let status: SyncStatus = { phase: 'idle', error: '', unsaved: false, offline: false };
 const statusListeners = new Set<() => void>();
 function setStatus(patch: Partial<SyncStatus>) {
@@ -117,11 +120,17 @@ function refreshUnsaved() {
   }
   setStatus({ unsaved, offline, error });
 }
-const STATUS_SERVER: SyncStatus = { phase: 'loading', error: '', unsaved: false, offline: false };
+const STATUS_SERVER: SyncStatus = { phase: 'server', error: '', unsaved: false, offline: false };
 export const useSyncStatus = () => useSyncExternalStore(
   (l) => { statusListeners.add(l); return () => { statusListeners.delete(l); }; },
   () => status,
   () => STATUS_SERVER,
+);
+/** True until the shared data is here: an empty list does not mean "no records" yet. */
+export const useDataLoading = () => useSyncExternalStore(
+  (l) => { statusListeners.add(l); return () => { statusListeners.delete(l); }; },
+  () => status.phase !== 'ready',
+  () => true,
 );
 
 // ---------------------------------------------------------------- server calls
@@ -130,19 +139,25 @@ class NotSignedIn extends Error {}
 class Refused extends Error {}
 function signOut() { localStorage.removeItem('token'); window.location.href = '/login'; }
 async function call(method: 'GET' | 'POST', url: string, body?: any): Promise<{ status: number; json: any }> {
-  let res: Response;
+  let res: Response; let json: any;
+  // Only loading has a limit. A save that is cut off may still have been stored, so it is waited for.
+  const signal = method === 'GET' ? AbortSignal.timeout(LOAD_LIMIT_MS) : undefined;
   try {
-    res = await fetch(url, { method, cache: 'no-store', headers: { Authorization: `Bearer ${localStorage.getItem('token') || ''}`, ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined });
+    res = await fetch(url, { method, signal, cache: 'no-store', headers: { Authorization: `Bearer ${localStorage.getItem('token') || ''}`, ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined });
+    json = await res.json().catch((e) => { if (signal?.aborted) throw e; return {}; });
   } catch {
+    if (signal?.aborted) throw new Error(`The data server did not answer within ${LOAD_LIMIT_MS / 1000} seconds.`);
     throw new Error('The data server cannot be reached. Check that the backend is running and this computer is on the same network.');
   }
-  const json = await res.json().catch(() => ({}));
   if (res.status === 401) throw new NotSignedIn('Your sign-in has ended. Please sign in again.');
   if (res.status === 403) throw new Refused(json?.error || 'Your login may not do this');
   if (res.status === 400 || res.status === 413) throw new Refused(json?.error || 'The server did not accept this change');
   if (!res.ok && res.status !== 409) throw new Error(json?.error || `The data server answered ${res.status}.`);
   return { status: res.status, json };
 }
+
+/** One stored PDF or image as a data URL; see files.ts. */
+export const fetchFile = async (hash: string): Promise<string> => (await call('GET', `${API}/hospital-admin/files/${hash}`)).json.file;
 
 // ---------------------------------------------------------------- registration
 export function registerStore(s: SyncedStore) {
@@ -154,7 +169,9 @@ export function registerStore(s: SyncedStore) {
 export function markChanged(key: ModuleKey) {
   const e = entries.get(key);
   if (e?.denied) throw new Error('Your login may not change this data');
-  if (!e?.ready) return; // before the data is loaded nothing can be saved: the server copy replaces it
+  // A screen that opens before its data must not save what it worked out from empty or half-loaded lists (e.g. the pharmacy stock
+  // from an empty inventory). All modules, not only this one: such work reads several of them.
+  if (!e?.ready || status.phase !== 'ready') throw new Error('The data is still loading. Try again in a moment.');
   schedulePush(e, PUSH_DELAY_MS);
 }
 

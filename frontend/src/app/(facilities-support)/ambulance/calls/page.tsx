@@ -1,5 +1,6 @@
 "use client";
 
+import { WaitWhile } from "@/components/Waiting";
 import { toast } from "@/lib/toast";
 import { useState, useEffect } from "react";
 
@@ -301,11 +302,7 @@ export default function AmbulanceCallsPage() {
                         </div>
                     )}
 
-                    {loading ? (
-                        <div className="flex justify-center items-center py-8">
-                            <div className="text-gray-400">Loading emergency calls...</div>
-                        </div>
-                    ) : (
+                    <WaitWhile when={loading}>
                         <div className="space-y-4">
                             {filteredCalls.length === 0 ? (
                                 <div className="flex justify-center items-center py-8">
@@ -485,7 +482,7 @@ export default function AmbulanceCallsPage() {
                                 ))
                             )}
                         </div>
-                    )}
+                    </WaitWhile>
 
                     <div className="flex justify-between items-center my-3 my-3 mt-6 pt-4 border-t border-dark-tertiary">
                         <p className="text-gray-400 text-sm">

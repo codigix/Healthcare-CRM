@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Plus, Save, Trash2, Eraser, UserRound } from 'lucide-react';
 import { useAuthStore } from '@/lib/store';
+import { useDataLoading } from '@/data/serverStore';
 import { useDb, update, create, DbError, type Row } from '@/data/db';
 import { ageOf, dateTimeOf, doctorsOf, fullName, patientOf, staffName } from '@/data/receptionActions';
 import { todayStr } from '@/data/slots';
@@ -37,7 +38,8 @@ interface P { enc: Row; patient: Row; readOnly: boolean; notify: (m: string, bad
 /** eClinic "Patient Visits": the doctor's screen for one visit. Left menu of treatment sections, Medical Records and Consultation tabs. Everything is saved in the browser data against the encounter. */
 export default function PatientVisitScreen({ id }: { id: string }) {
   const db = useDb(); const router = useRouter(); const params = useSearchParams(); const user = useAuthStore((s) => s.user);
-  const enc = encounterOf(db, id);
+  const loading = useDataLoading();
+  const enc = encounterOf(db, id) ?? (loading ? ({ id: '' } as Row) : undefined); // the screen is drawn before the visit is here
   const [tab, setTab] = useState<'records' | 'consult'>('consult');
   const [sec, setSec] = useState<Section>(STEP_TO_SECTION[params.get('step') || ''] || 'vitals');
   const [rsec, setRsec] = useState<RecSection>('visits');
@@ -48,11 +50,11 @@ export default function PatientVisitScreen({ id }: { id: string }) {
   useEffect(() => { if (!msg) return; const t = setTimeout(() => setMsg(null), 6000); return () => clearTimeout(t); }, [msg]);
 
   const isNurse = isNurseUser(user);
-  useEffect(() => { if (isNurse && enc) router.replace(`/nurse/visit/${enc.appointmentId}`); }, [isNurse, enc?.appointmentId]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { if (isNurse && enc?.appointmentId) router.replace(`/nurse/visit/${enc.appointmentId}`); }, [isNurse, enc?.appointmentId]); // eslint-disable-line react-hooks/exhaustive-deps
   if (isNurse && enc) return <div className="py-16 text-center text-sm text-gray-400">Opening the nurse visit...</div>;
   if (!enc) return <div className="evs-empty" data-testid="visit-missing">This visit was not found. It may have been removed. <Link href="/patients" className="underline">Back to the Visit Dashboard</Link></div>;
-  const patient = patientOf(db, enc.patientId)!; const doctor = db.staff.find((s) => s.id === enc.doctorId);
-  const mine = myDoctorId(db, user); const readOnly = !isActive(enc) || (!!mine && mine !== enc.doctorId);
+  const patient = patientOf(db, enc.patientId) ?? ({ id: '' } as Row); const doctor = db.staff.find((s) => s.id === enc.doctorId);
+  const mine = myDoctorId(db, user); const readOnly = !loading && (!isActive(enc) || (!!mine && mine !== enc.doctorId));
   const rx = prescriptionOfEncounter(db, enc.id); const order = rx ? db.pharmacyOrders.find((o) => o.prescriptionId === rx.id) : undefined;
   const notify = (t: string, bad = false) => setMsg({ t, bad });
   const p: P = { enc, patient, readOnly, notify, doctorName: doctor?.name || user?.name || 'Doctor' };
@@ -170,7 +172,7 @@ export function Vitals({ enc, patient, readOnly, notify, doctorName, save: saveF
 
 // ---------------------------------------------------------------- allergies
 export function Allergies({ patient, readOnly, notify }: P) {
-  const db = useDb(); const p = patientOf(db, patient.id)!; const list: Allergy[] = p.allergies || [];
+  const db = useDb(); const p = patientOf(db, patient.id) ?? patient; const list: Allergy[] = p.allergies || [];
   const [f, setF] = useState({ type: '', name: '', reaction: '', severity: 'Mild', since: '' });
   const add = () => { try { addAllergy(p.id, f); setF({ type: '', name: '', reaction: '', severity: 'Mild', since: '' }); notify('Allergy recorded.'); } catch (e) { notify(errText(e), true); } };
   return (<>
@@ -185,7 +187,7 @@ export function Allergies({ patient, readOnly, notify }: P) {
 }
 // ---------------------------------------------------------------- current medication
 export function Meds({ patient, readOnly, notify }: P) {
-  const db = useDb(); const p = patientOf(db, patient.id)!; const [show, setShow] = useState<'current' | 'previous'>('current'); const t = todayStr(); const stopped = p.stoppedMeds || {};
+  const db = useDb(); const p = patientOf(db, patient.id) ?? patient; const [show, setShow] = useState<'current' | 'previous'>('current'); const t = todayStr(); const stopped = p.stoppedMeds || {};
   const rows = useMemo(() => db.prescriptions.filter((r) => r.patientId === patient.id && r.status !== 'Draft' && r.status !== 'Cancelled').flatMap((r) => (r.items || []).map((m: any, i: number) => {
     const start = String(r.approvedAt || r.issuedAt || r.createdAt || '').slice(0, 10) || t; const end = new Date(Date.parse(`${start}T00:00:00`) + (Number(m.duration) || 0) * 86400000).toISOString().slice(0, 10);
     const key = medKey(r.id, i); const isStopped = !!stopped[key]; return { key, m, start, end, current: !isStopped && end >= t };

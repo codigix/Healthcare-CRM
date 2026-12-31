@@ -1,5 +1,6 @@
 "use client";
 
+import { WaitWhile } from "@/components/Waiting";
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 
@@ -411,11 +412,8 @@ export default function ServicesOfferedPage() {
                   <button className="btn-secondary">Export</button>
                </div>
 
-               {loading ? (
-                  <div className="flex items-center justify-center py-8">
-                     <div className="text-gray-400">Loading services...</div>
-                  </div>
-               ) : services.length === 0 ? (
+               <WaitWhile when={loading}>
+                  {!loading && services.length === 0 ? (
                   <div className="flex items-center justify-center py-8">
                      <div className="text-gray-400">No services found</div>
                   </div>
@@ -423,7 +421,8 @@ export default function ServicesOfferedPage() {
                   <div className="overflow-x-auto">
                      <DataTable columns={columns_0} data={services} enableLocalPagination isLoading={loading} />
                   </div>
-               )}
+                  )}
+               </WaitWhile>
 
                {!loading && services.length > 0 && (
                   <div className="flex justify-between items-center my-3 my-3 mt-6 pt-4 border-t border-dark-tertiary">

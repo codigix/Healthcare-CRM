@@ -1,5 +1,6 @@
 "use client";
 
+import { WaitWhile } from "@/components/Waiting";
 import { useState, useEffect } from "react";
 
 import ActionModal from "@/components/UI/ActionModal";
@@ -18,7 +19,6 @@ import Link from "next/link";
 import { bloodBankAPI, patientAPI } from "@/lib/api";
 import { useAuthStore } from "@/lib/store";
 import DataTable, { Column } from "@/components/UI/DataTable";
-import { TableSkeleton } from "@/components/UI/Skeleton";
 
 interface IssuedBlood {
    id: string;
@@ -485,13 +485,11 @@ export default function IssuedBloodPage() {
                   </div>
                </div>
 
-               {loading ? (
-                  <TableSkeleton rows={6} cols={5} />
-               ) : (
+               <WaitWhile when={loading}>
                   <div className="overflow-x-auto">
                      <DataTable columns={columns_0} data={filteredIssues} enableLocalPagination isLoading={loading} />
                   </div>
-               )}
+               </WaitWhile>
             </div>
          </div>
 

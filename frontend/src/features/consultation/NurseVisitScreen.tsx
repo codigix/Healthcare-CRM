@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { Minus, Plus, UserRound } from 'lucide-react';
 import { useAuthStore } from '@/lib/store';
+import { useDataLoading } from '@/data/serverStore';
 import { useDb, type Row } from '@/data/db';
 import { ageOf, dateTimeOf, fullName, patientOf, staffName } from '@/data/receptionActions';
 import { acknowledgeVisit, saveNurseVitals } from '@/data/consultation';
@@ -17,7 +18,8 @@ const TABS: [Tab, string][] = [['records', 'MEDICAL RECORDS'], ['history', 'HIST
 /** The nurse's "Patient Visits": vital signs, allergies and immunizations, history and medicines for one visit. Saved against the visit, before the doctor starts. */
 export default function NurseVisitScreen({ id }: { id: string }) {
   const db = useDb(); const router = useRouter(); const user = useAuthStore((s) => s.user);
-  const appt = db.appointments.find((a) => a.id === id);
+  const loading = useDataLoading();
+  const appt = db.appointments.find((a) => a.id === id) ?? (loading ? ({ id: '' } as Row) : undefined); // the screen is drawn before the visit is here
   const [tab, setTab] = useState<Tab>('vitals'); const [sub, setSub] = useState<'vital' | 'allergy'>('vital'); const [rsec, setRsec] = useState<RecSection>('allergies');
   const [open, setOpen] = useState({ allergies: true, immunizations: false });
   const [msg, setMsg] = useState<{ t: string; bad: boolean } | null>(null); const [release, setRelease] = useState(false);
@@ -25,7 +27,7 @@ export default function NurseVisitScreen({ id }: { id: string }) {
   const nurse = user?.name || 'Nurse';
   useEffect(() => { if (appt && !appt.nurseAckAt) { try { acknowledgeVisit(appt.id, nurse); } catch { /* shown on the dashboard */ } } }, [appt?.id]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!appt) return <div className="evs-empty" data-testid="visit-missing">This visit was not found. <Link href="/nurse/visit-dashboard" className="underline">Back to the Visit Dashboard</Link></div>;
-  const patient = patientOf(db, appt.patientId)!;
+  const patient = patientOf(db, appt.patientId) ?? ({ id: '' } as Row);
   const notify = (t: string, bad = false) => setMsg({ t, bad });
   const readOnly = ['Completed', 'Cancelled', 'No-show'].includes(appt.status);
   const pseudo: Row = ({ id: '', patientId: appt.patientId, appointmentId: appt.id } as unknown) as Row;

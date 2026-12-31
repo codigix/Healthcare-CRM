@@ -1,10 +1,10 @@
 "use client";
 
+import { WaitWhile } from "@/components/Waiting";
 import { useState, useEffect } from "react";
 import { inventoryAPI } from "@/lib/api";
 import { Package, ArrowLeft, RefreshCw, Loader, Hotel, ChevronRight, AlertTriangle } from "lucide-react";
 import Link from "next/link";
-import { TableSkeleton } from "@/components/UI/Skeleton";
 
 interface CategorySummary {
     name: string;
@@ -85,13 +85,12 @@ export default function InventoryCategoriesPage() {
                 </button>
             </div>
 
-            {loading ? (
-                <TableSkeleton rows={6} cols={5} />
-            ) : error ? (
+            <WaitWhile when={loading}>
+               {error ? (
                 <div className="bg-red-500/10 border border-red-500/20 text-red-500 p-2 rounded">
                     {error}
                 </div>
-            ) : categories.length === 0 ? (
+            ) : !loading && categories.length === 0 ? (
                 <div className="card text-center py-16">
                     <Package className="mx-auto text-gray-500 mb-4" size={48} />
                     <h3 className="text-xl  text-white mb-2">No Active Categories</h3>
@@ -145,7 +144,8 @@ export default function InventoryCategoriesPage() {
                         </div>
                     ))}
                 </div>
-            )}
+               )}
+            </WaitWhile>
         </div>
     );
 }

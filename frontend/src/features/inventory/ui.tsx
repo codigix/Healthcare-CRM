@@ -7,6 +7,7 @@ import { useAuthStore } from '@/lib/store';
 import { InvError, type InvDb, type Rec, byId } from '@/data/inventory/store';
 import { INV_ROLES, type Perm, can, setActingRole, useActingRole, whoCan } from '@/data/inventory/roles';
 import { Btn, Dialog, Note, Section, Stat } from '@/features/ipd/parts';
+import { goBack } from '@/lib/goBack';
 import { SearchSelect } from '@/features/reception/parts';
 
 export { Btn, Dialog, Note, Section, Stat };
@@ -31,12 +32,7 @@ export const venName = (d: InvDb, id: string) => byId(d.vendors, id)?.name || '-
 /** Back to the previous page of this site, or to `fallback` when there is none (page opened in a new tab or from another site). */
 function BackBtn({ fallback }: { fallback: string }) {
   const router = useRouter();
-  const back = () => {
-    // canGoBack knows only this site's pages; browsers without it get the plain history length
-    const nav = (window as unknown as { navigation?: { canGoBack: boolean } }).navigation;
-    if (nav ? nav.canGoBack : window.history.length > 1) router.back(); else router.push(fallback);
-  };
-  return <Btn small color="#0d59a0" onClick={back} title="Go back to the previous page" testid="inv-back"><ArrowLeft size={13} /><span>Back</span></Btn>;
+  return <Btn small color="#0d59a0" onClick={() => goBack(router, fallback)} title="Go back to the previous page" testid="inv-back"><ArrowLeft size={13} /><span>Back</span></Btn>;
 }
 
 /** Page frame in the eClinic style: blue info strip with the role selector, one-line tabs, then the body. */

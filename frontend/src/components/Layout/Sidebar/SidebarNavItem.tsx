@@ -3,11 +3,11 @@
 import Link from "next/link";
 import { memo, useState, type CSSProperties, type SyntheticEvent } from "react";
 import { ChevronDown, Loader2 } from "lucide-react";
-import type { NavItem } from "@/config/navigation";
+import { pagesOf, targetOf, type NavItem } from "@/config/navigation";
 
 interface Props {
   item: NavItem;
-  /** The real URL path. Active highlighting follows this only. */
+  /** The menu address of the open page. Active highlighting follows this only. */
   currentPath: string;
   /** Link of this item (or one of its sub-items) that is still loading, if any. */
   pendingHref?: string | null;
@@ -20,6 +20,7 @@ interface Props {
   rail?: boolean;
 }
 
+// Links have `prefetch`: the pages of an open menu section are fetched before the click, so their first opening is as fast as the second.
 export const itemKey = (item: Pick<NavItem, "label" | "href">) =>
   `${item.label}|${item.href}`;
 
@@ -74,14 +75,11 @@ function SidebarNavItem({
   );
 
   if (rail) {
-    const leaves = (list: NavItem["subItems"]) => (list ?? []).flatMap((s) => (s.subItems?.length ? s.subItems : [s]));
-    // The href of a group is often only a path prefix without a page: its icon opens the first page of the group.
-    const pages = leaves(item.subItems);
-    const target = pages.length && !pages.some((p) => p.href === item.href) ? pages[0].href : item.href || "/";
+    const target = targetOf(item);
     return (
       <div data-rail-item={item.label} onMouseEnter={openFlyout} onMouseLeave={() => setFlyout(null)} onFocus={openFlyout}
         onBlur={(e) => { if (!e.currentTarget.contains(e.relatedTarget)) setFlyout(null); }}>
-        <Link
+        <Link prefetch
           href={target}
           aria-current={isActive ? "page" : undefined}
           aria-label={item.label}
@@ -93,8 +91,8 @@ function SidebarNavItem({
         </Link>
         {flyout && <div className="ecl-flyout" style={flyout}>
           <p className="ecl-flyout-title">{item.label}</p>
-          {hasSubItems && leaves(subItems ?? item.subItems).map((sub) => (
-            <Link key={`${sub.href}-${sub.label}`} href={sub.href} aria-current={currentPath === sub.href ? "page" : undefined} className={`ecl-flyout-link ${currentPath === sub.href ? "ecl-flyout-active" : ""}`} onClick={() => { setFlyout(null); onNavigate(sub.href); }}>{sub.label}</Link>
+          {hasSubItems && (subItems ?? item.subItems)!.flatMap(pagesOf).map((sub) => (
+            <Link prefetch key={`${sub.href}-${sub.label}`} href={sub.href} aria-current={currentPath === sub.href ? "page" : undefined} className={`ecl-flyout-link ${currentPath === sub.href ? "ecl-flyout-active" : ""}`} onClick={() => { setFlyout(null); onNavigate(sub.href); }}>{sub.label}</Link>
           ))}
         </div>}
       </div>
@@ -102,7 +100,7 @@ function SidebarNavItem({
   }
   if (!hasSubItems) {
     return (
-      <Link
+      <Link prefetch
         href={item.href}
         aria-current={isActive ? "page" : undefined}
         className={`${rowBase} ${rowState}`}
@@ -170,7 +168,7 @@ function SidebarNavItem({
                       {sub.subItems.map((c) => {
                         const cActive = currentPath === c.href;
                         return (
-                          <Link
+                          <Link prefetch
                             key={`${c.href}-${c.label}`}
                             href={c.href}
                             aria-current={cActive ? "page" : undefined}
@@ -188,7 +186,7 @@ function SidebarNavItem({
               );
             }
             return (
-              <Link
+              <Link prefetch
                 key={`${sub.href}-${sub.label}`}
                 href={sub.href}
                 aria-current={subActive ? "page" : undefined}

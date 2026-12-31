@@ -1,5 +1,6 @@
 "use client";
 
+import { WaitWhile } from "@/components/Waiting";
 import { toast } from "@/lib/toast";
 import { useState, useEffect, Suspense } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
@@ -27,7 +28,8 @@ function AmbulanceDetailsContent() {
    const router = useRouter();
    const searchParams = useSearchParams();
    const ambulanceId = searchParams.get("id");
-   const [ambulanceData, setAmbulanceData] = useState<any>(null);
+   const [found, setAmbulanceData] = useState<any>(null);
+   const ambulanceData = found ?? { status: "-", location: "-", driverName: "-", driverPhone: "-", registrationNumber: "-", name: "-" };
    const [loading, setLoading] = useState(true);
    const [error, setError] = useState("");
 
@@ -85,17 +87,7 @@ function AmbulanceDetailsContent() {
       }
    };
 
-   if (loading) {
-      return (
-         <>
-            <div className="flex justify-center items-center py-8">
-               <div className="text-gray-400">Loading ambulance details...</div>
-            </div>
-         </>
-      );
-   }
-
-   if (error || !ambulanceData) {
+   if (!loading && (error || !found)) {
       return (
          <>
             <div className="flex justify-center items-center py-8">
@@ -218,9 +210,8 @@ function AmbulanceDetailsContent() {
       },
    ];
 
-
    return (
-      <>
+      <WaitWhile when={loading}>
          <div className="space-y-6">
             <div className="flex items-center gap-4">
                <Link href="/ambulance/list">
@@ -239,7 +230,7 @@ function AmbulanceDetailsContent() {
                   </div>
                </div>
                <div className="flex gap-3">
-                  <Link href={`/ambulance/edit/${ambulanceData.id}`}>
+                  <Link href={`/ambulance/edit?id=${ambulanceData.id}`}>
                      <button className="btn-secondary flex items-center gap-2">
                         <Edit size={15} />
                         Edit
@@ -595,7 +586,7 @@ function AmbulanceDetailsContent() {
                )}
             </div>
          </div>
-      </>
+      </WaitWhile>
    );
 }
 

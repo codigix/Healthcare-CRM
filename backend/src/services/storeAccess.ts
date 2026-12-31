@@ -3,6 +3,7 @@ import { badRequest, forbidden, HttpError, type AuthUser } from '../utils/http';
 import { STAFF_PREFIX } from './auth.service';
 import { checkDoctorOps, lastNumbers, ownRecords } from './doctorAccess';
 import type { Document, Op } from './store.service';
+import { withFiles, withoutFiles } from './storeFiles';
 
 /**
  * Who may see and change which module of /api/store. The groups follow the menus in frontend/src/config/navigation.
@@ -109,8 +110,12 @@ function visibleToGroup(user: AuthUser, module: string, data: Data): Data {
     lines: (b.lines ?? []).map((l: Data) => ({ ref: l.ref ?? '', name: l.name, qty: l.qty, amount: l.amount })) })) };
 }
 
+/** What is sent to the browser: the data this user may see, with references in place of the PDFs and images. */
+export const forBrowser = (user: AuthUser, module: string, data: Data, hospital: Data | null = null): Data => (
+  module === 'hospital-admin' ? withoutFiles(visible(user, module, data, hospital)) : visible(user, module, data, hospital));
+
 export const present = (user: AuthUser, module: string, document: Document, hospital: Data | null = null) => ({
-  ...document, data: document.data && visible(user, module, document.data, hospital), ...(levelOf(user, module) === 'read' ? { access: 'read' } : {}),
+  ...document, data: document.data && forBrowser(user, module, document.data, hospital), ...(levelOf(user, module) === 'read' ? { access: 'read' } : {}),
 });
 
 /** A lab report needs a collected sample, and a test is collected once. Checked here too: another browser may show an older state. */
@@ -125,7 +130,7 @@ function checkLabOps(ops: Op[], now: Data) {
   }
 }
 
-/** Checks a patch against the user's rights and puts back the passwords the browser never received. */
+/** Checks a patch against the user's rights and puts back the passwords and files the browser never received. */
 export function allowedOps(user: AuthUser, module: string, ops: Op[], now: Data): Op[] {
   if (module !== 'hospital-admin') return ops;
   checkLabOps(ops, now);
@@ -139,11 +144,12 @@ export function allowedOps(user: AuthUser, module: string, ops: Op[], now: Data)
     for (const f of fields) if (f in old) result[f] = old[f]; else delete result[f];
     return result;
   };
-  return ops.map((op) => {
+  const checked = ops.map((op): Op => {
     const refused = group !== 'admin' && (ADMIN_LISTS.includes(op.k) || (group === 'hr' && !HR_LISTS.includes(op.k)) || (op.k === 'staff' && (op.t !== 'rows' || op.del.length > 0)));
     if (refused) throw forbidden(`Your login may not change "${op.k}"`);
     if (op.k !== 'staff') return op;
     if (op.t === 'rows') return { ...op, up: op.up.map(keepLogin) };
     return op.t === 'set' && Array.isArray(op.v) ? { ...op, v: op.v.map(keepLogin) } : op;
   });
+  return withFiles(checked, () => visible(user, module, now));
 }

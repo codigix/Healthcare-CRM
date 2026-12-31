@@ -2,7 +2,8 @@ import type { Request, RequestHandler } from 'express';
 import { isAdmin } from '../middleware/auth';
 import * as access from '../services/storeAccess';
 import * as store from '../services/store.service';
-import { forbidden, HttpError, respond } from '../utils/http';
+import { findFile } from '../services/storeFiles';
+import { forbidden, HttpError, notFound, respond } from '../utils/http';
 
 /** A browser must never see an old copy of these. */
 export const noStore: RequestHandler = (_req, res, next) => {
@@ -30,6 +31,15 @@ export const read = respond(async (req) => {
   return access.present(req.user!, module, await store.read(module), await hospitalFor(req, module));
 });
 
+/** One PDF or image of the hospital data, for a user who may see a record that has it. */
+export const file = respond(async (req) => {
+  access.requireLevel(req.user!, 'hospital-admin', 'read');
+  const data = (await store.read('hospital-admin')).data ?? {};
+  const found = findFile(access.visible(req.user!, 'hospital-admin', data), req.params.hash);
+  if (found) return { file: found };
+  throw findFile(data, req.params.hash) ? forbidden('Access denied: this file is not of your patient or department') : notFound('This file no longer exists');
+});
+
 /** On a conflict the browser needs the current document, together with status 409. */
 const orConflict = (work: (req: Request) => ReturnType<typeof store.patch>): RequestHandler => async (req, res, next) => {
   const { module } = req.params;
@@ -38,7 +48,7 @@ const orConflict = (work: (req: Request) => ReturnType<typeof store.patch>): Req
     const result = await work(req);
     const hospital = await hospitalFor(req, module);
     if ('conflict' in result) res.status(409).json(access.present(req.user!, module, result.conflict, hospital));
-    else res.json(result.data ? { ...result, data: access.visible(req.user!, module, result.data, hospital) } : result);
+    else res.json(result.data ? { ...result, data: access.forBrowser(req.user!, module, result.data, hospital) } : result);
   } catch (error) {
     if (!(error instanceof HttpError)) console.error(`Could not save "${req.params.module}"`);
     next(error);

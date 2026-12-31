@@ -1,5 +1,7 @@
 // Builds the standard hospital prescription as a PDF in the browser (jsPDF). Only an approved prescription can be turned into a PDF.
 import type { Db, Row } from './db';
+import { fileOf } from './files';
+import { toast } from '@/lib/toast';
 import { ageOf, deptName, fullName } from './receptionActions';
 import { diagnosisText, latestVitals, type Dx } from './consultation';
 
@@ -121,13 +123,18 @@ function drawCompact(JsPDF: any, db: Db, rx: Row, d: D) {
   return doc;
 }
 
-/** Opens a stored or fresh PDF in a new tab. */
-export function viewPdf(dataUrl: string) { fetch(dataUrl).then((r) => r.blob()).then((b) => window.open(URL.createObjectURL(b), '_blank')).catch(() => {}); }
-export function downloadPdf(dataUrl: string, fileName: string) { const a = document.createElement('a'); a.href = dataUrl; a.download = fileName; document.body.appendChild(a); a.click(); a.remove(); }
+const blobOf = (dataUrl: string) => fileOf(dataUrl).then(fetch).then((r) => r.blob());
+const failed = (e: any) => toast.error(`The file could not be opened. ${e?.message || ''}`);
+/** Opens a stored or fresh PDF or image in a new tab. The tab is opened at once: after the download the browser would block it. */
+export function viewPdf(dataUrl: string) {
+  const tab = window.open('', '_blank');
+  blobOf(dataUrl).then((b) => { const url = URL.createObjectURL(b); if (tab) tab.location.href = url; else window.open(url, '_blank'); }).catch((e) => { tab?.close(); failed(e); });
+}
+export function downloadPdf(dataUrl: string, fileName: string) { fileOf(dataUrl).then((d) => { const a = document.createElement('a'); a.href = d; a.download = fileName; document.body.appendChild(a); a.click(); a.remove(); }).catch(failed); }
 /** Sends the PDF to the printer through a hidden frame. */
 export function printPdf(dataUrl: string) {
-  fetch(dataUrl).then((r) => r.blob()).then((b) => {
+  blobOf(dataUrl).then((b) => {
     const url = URL.createObjectURL(b); const f = document.createElement('iframe'); f.style.cssText = 'position:fixed;right:0;bottom:0;width:0;height:0;border:0'; f.src = url; document.body.appendChild(f);
     f.onload = () => { try { f.contentWindow?.focus(); f.contentWindow?.print(); } catch { window.open(url, '_blank'); } setTimeout(() => { f.remove(); URL.revokeObjectURL(url); }, 60000); };
-  }).catch(() => {});
+  }).catch(failed);
 }

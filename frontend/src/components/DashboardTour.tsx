@@ -143,15 +143,6 @@ const dashboardTourSteps: DashboardTourStep[] = [
         pageLabel: 'Inventory Control',
     },
     {
-        title: '👥 Staff Management',
-        description: 'The Staff module handles comprehensive workforce administration.\n\n📌 Features:\n• Maintain complete staff directory\n• Manage roles and permissions\n• Track attendance and shifts\n• Monitor performance reviews\n\n💡 Pro Tip: Properly define roles and permissions for security and efficiency.',
-        actionTip: '👉 Click on the "Add Staff" button to hire new employees.',
-        targetSelector: 'a[href="/staff/add"], button:has-text("Add Staff")',
-        position: 'bottom',
-        navigateTo: '/staff/add',
-        pageLabel: 'Staff Management',
-    },
-    {
         title: '🏠 Room Allotment',
         description: 'The Room Allotment module optimizes bed management and patient accommodation.\n\n📌 Features:\n• View current room assignments\n• Allocate new rooms to patients\n• Organize rooms by department\n• Track occupancy rates\n\n💡 Pro Tip: Manage room allotments efficiently to maximize bed utilization.',
         actionTip: '👉 Click on the "New Allotment" button to assign a patient to a room.',

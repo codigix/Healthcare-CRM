@@ -1,16 +1,24 @@
 "use client";
 
-import { ReactNode, useEffect } from "react";
+import { ReactNode, useEffect, useLayoutEffect, useRef } from "react";
 import { useAuthStore, useUIStore } from "@/lib/store";
 import { useRouter } from "next/navigation";
 import Sidebar from "./Sidebar";
 import Topbar from "./Topbar";
 import PageTitleBar from "./PageTitleBar";
-import DashboardTour from "@/components/DashboardTour";
+import dynamic from "next/dynamic";
+import DataServerGate, { PageLoading } from "@/components/DataServerGate";
 
-export default function DashboardLayout({ children }: { children: ReactNode }) {
+// Its code comes after the page.
+const DashboardTour = dynamic(() => import("@/components/DashboardTour"), { ssr: false });
+
+export default function DashboardLayout({ children, needsData }: { children: ReactNode; needsData: boolean }) {
     const router = useRouter();
     const { user, token, setAuth, logout } = useAuthStore();
+    // After a click on a link the old page is hidden (not removed: it comes back if the new one cannot be opened).
+    const leaving = useUIStore((s) => !!s.pendingPath);
+    const main = useRef<HTMLElement>(null);
+    useLayoutEffect(() => { if (leaving) main.current?.scrollTo(0, 0); }, [leaving]);
     useEffect(() => { try { const v = localStorage.getItem("sidebarRail"); if (v !== null) useUIStore.setState({ sidebarRail: v === "1" }); } catch { /* ignore */ } }, []);
 
     useEffect(() => {
@@ -20,8 +28,8 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
             return;
         }
 
-        // Hydrate user session if token exists but user profile is null (e.g., on page refresh)
-        if (storedToken && !user) {
+        // After a page refresh the user is unknown, or only remembered from the last sign-in: ask the server.
+        if (storedToken && !token) {
             let attempts = 0;
             const hydrateSession = async () => {
                 try {
@@ -36,9 +44,9 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
                         localStorage.removeItem("token");
                         logout();
                         router.push("/login");
-                    } else if (++attempts < 3) {
-                        // Temporary problem (server busy, network): keep the session and retry.
-                        setTimeout(hydrateSession, 2000 * attempts);
+                    } else if (localStorage.getItem("token") === storedToken) {
+                        // Temporary problem (server busy, network): keep the session and retry. Nothing is shown without the user.
+                        setTimeout(hydrateSession, Math.min(10000, 2000 * ++attempts));
                     }
                 }
             };
@@ -46,13 +54,8 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
         }
     }, [token, user, setAuth, logout, router]);
 
-    if (
-        !token &&
-        typeof window !== "undefined" &&
-        !localStorage.getItem("token")
-    ) {
-        return null;
-    }
+    // The menu depends on the user: until it is known nothing shows, not another department's menu.
+    if (!user) return <div className="p-4"><DataServerGate><PageLoading /></DataServerGate></div>;
 
     return (
         <div className="erp-shell flex flex-col h-screen bg-dark-primary">
@@ -61,7 +64,10 @@ export default function DashboardLayout({ children }: { children: ReactNode }) {
                 <Sidebar />
                 <div className="flex-1 flex flex-col overflow-clip min-w-0 min-h-0">
                     <PageTitleBar />
-                    <main className="flex-1 overflow-auto p-4">{children}</main>
+                    {leaving && <div className="flex-1 min-h-0 overflow-hidden p-4"><PageLoading /></div>}
+                    <main ref={main} className="flex-1 overflow-auto p-4" style={leaving ? { display: "none" } : undefined}>
+                        <DataServerGate needsData={needsData}>{children}</DataServerGate>
+                    </main>
                 </div>
             </div>
             <DashboardTour showStartButton={true} />

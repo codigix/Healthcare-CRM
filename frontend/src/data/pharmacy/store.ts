@@ -43,7 +43,7 @@ const emit = () => listeners.forEach((l) => l());
 /** Sends the change to the shared server (a moment later, only the records that changed). */
 function persist() { markChanged('pharmacy'); }
 
-/** The data loaded from the server (pages are shown only after it is loaded); the starter data before that and on the server render. */
+/** The data loaded from the server; empty lists before that and on the server render. */
 function load(): PhDb { return state ?? SERVER_DB; }
 registerStore({
   key: 'pharmacy', get: () => state, set: (next: PhDb) => { state = next; emit(); },

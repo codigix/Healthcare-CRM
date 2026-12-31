@@ -1,5 +1,6 @@
 "use client";
 
+import { WaitWhile } from "@/components/Waiting";
 import { toast } from "@/lib/toast";
 import { useState, useEffect, useRef } from "react";
 import {
@@ -363,11 +364,8 @@ export default function DepartmentsPage() {
                </div>
             </div>
 
-            {loading && departments.length === 0 ? (
-               <div className="text-center py-8">
-                  <p className="text-gray-400">Loading departments...</p>
-               </div>
-            ) : error ? (
+            <WaitWhile when={loading && departments.length === 0}>
+               {error ? (
                <div className="bg-red-500/10 border border-red-500/20 rounded p-4 text-red-400">
                   {error}
                </div>
@@ -424,7 +422,8 @@ export default function DepartmentsPage() {
                      </div>
                   </div>
                </div>
-            )}
+               )}
+            </WaitWhile>
 
             <div className="card bg-dark-secondary border border-dark-tertiary p-6 rounded">
                <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 mb-6">

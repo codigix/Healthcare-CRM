@@ -1,5 +1,6 @@
 "use client";
 
+import { WaitWhile } from "@/components/Waiting";
 import { useState, useEffect } from "react";
 import { recordsAPI } from "@/lib/api";
 import { useAuthStore } from "@/lib/store";
@@ -250,13 +251,11 @@ export default function LabTestsPage() {
                </select>
             </div>
 
-            {loading && records.length === 0 ? (
-               <div className="text-center py-12 text-gray-400">Loading lab test requests...</div>
-            ) : (
+            <WaitWhile when={loading && records.length === 0}>
                <div className="overflow-x-auto">
                   <DataTable columns={columns_0} data={filteredRecords} enableLocalPagination isLoading={loading} />
                </div>
-            )}
+            </WaitWhile>
 
             <div className="flex justify-between items-center my-3 my-3 mt-6 pt-4 border-t border-dark-tertiary">
                <p className="text-gray-400 text-sm">

@@ -13,6 +13,7 @@ apiRoutes.use('/auth', authRoutes);
 
 const storeRoutes = Router().use(store.noStore, authenticate, store.requireActiveStaff);
 storeRoutes.get('/versions', store.versions);
+storeRoutes.get('/hospital-admin/files/:hash', store.file);
 storeRoutes.get('/:module', store.read);
 storeRoutes.post('/:module/init', store.initialise);
 storeRoutes.post('/:module/patch', store.patch);

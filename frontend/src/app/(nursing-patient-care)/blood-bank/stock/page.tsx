@@ -1,5 +1,6 @@
 "use client";
 
+import { WaitWhile } from "@/components/Waiting";
 import { useState, useEffect } from "react";
 
 import ActionModal from "@/components/UI/ActionModal";
@@ -14,7 +15,6 @@ import {
 import Link from "next/link";
 import { bloodBankAPI } from "@/lib/api";
 import DataTable, { Column } from "@/components/UI/DataTable";
-import { TableSkeleton } from "@/components/UI/Skeleton";
 
 interface BloodUnit {
    id: string;
@@ -334,13 +334,11 @@ export default function BloodStockPage() {
                   </div>
                </div>
 
-               {loading ? (
-                  <TableSkeleton rows={6} cols={5} />
-               ) : (
+               <WaitWhile when={loading}>
                   <div className="overflow-x-auto">
                      <DataTable columns={columns_0} data={bloodStock} enableLocalPagination isLoading={loading} />
                   </div>
-               )}
+               </WaitWhile>
             </div>
          </div>
 

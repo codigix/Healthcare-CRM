@@ -1,4 +1,5 @@
 import axios, { type AxiosResponse, type InternalAxiosRequestConfig } from 'axios';
+import { useUIStore } from './store';
 
 /** From frontend/.env.development or .env.production (checked in next.config.js). */
 export const API_URL = process.env.NEXT_PUBLIC_API_URL!;
@@ -92,6 +93,17 @@ apiClient.interceptors.request.use((config) => {
  config.headers.Authorization = `Bearer ${token}`;
  }
  return config;
+});
+
+/** Many pages only log a failed load and would then look as if there were no records: DataServerGate shows it with a Retry button. */
+apiClient.interceptors.request.use((config) => Object.assign(config, { page: typeof window === 'undefined' ? '' : window.location.pathname }));
+apiClient.interceptors.response.use(undefined, (error) => {
+ const { method, url, page } = (error.config ?? {}) as { method?: string; url?: string; page?: string };
+ const status = error.response?.status; // none: no connection, or no answer in time. A 4xx is an answer the page shows itself.
+ if (method === 'get' && page && page === window.location.pathname && !NEVER_CACHE.test(url ?? '') && !axios.isCancel(error) && (!status || status >= 500)) {
+ useUIStore.setState({ loadError: { path: page, message: error.response?.data?.error || (status ? 'The server could not send the data.' : 'The server cannot be reached.') } });
+ }
+ return Promise.reject(error);
 });
 
 export default apiClient;

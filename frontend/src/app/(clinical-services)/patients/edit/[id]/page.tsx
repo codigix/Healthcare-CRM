@@ -1,5 +1,6 @@
 "use client";
 
+import { WaitWhile } from "@/components/Waiting";
 import { useState, useEffect } from "react";
 
 import { ArrowLeft } from "lucide-react";
@@ -122,18 +123,8 @@ export default function EditPatientPage() {
         { id: "medical" as TabType, label: "Medical Information" },
     ];
 
-    if (loading) {
-        return (
-            <>
-                <div className="flex items-center justify-center h-96">
-                    <p className="text-gray-400">Loading patient details...</p>
-                </div>
-            </>
-        );
-    }
-
     return (
-        <>
+        <WaitWhile when={loading}>
             <div className="space-y-6">
                 <div className="flex items-center gap-4">
                     <Link
@@ -327,6 +318,6 @@ export default function EditPatientPage() {
                     </form>
                 </div>
             </div>
-        </>
+        </WaitWhile>
     );
 }

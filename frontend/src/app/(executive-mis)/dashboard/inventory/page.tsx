@@ -144,7 +144,7 @@ export default function InventoryDashboard() {
                <Link href="/blood-bank/add-unit" className="btn-secondary flex items-center gap-1.5 text-sm border-red-500/20 text-red-400 hover:bg-red-500/10">
                   <Droplet size={16} /> Add Blood Unit
                </Link>
-               <Link href="/blood-bank/issue" className="btn-secondary flex items-center gap-1.5 text-sm border-red-500/20 text-red-400 hover:bg-red-500/10">
+               <Link href="/blood-bank/issued" className="btn-secondary flex items-center gap-1.5 text-sm border-red-500/20 text-red-400 hover:bg-red-500/10">
                   <Droplet size={16} /> Issue Blood
                </Link>
                <Link href="/inventory/add" className="btn-primary flex items-center gap-1.5 text-sm">

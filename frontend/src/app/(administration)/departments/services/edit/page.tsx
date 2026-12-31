@@ -1,5 +1,6 @@
 "use client";
 
+import { WaitWhile } from "@/components/Waiting";
 import { useState, useEffect } from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 
@@ -131,18 +132,8 @@ export default function EditServicePage() {
         }
     };
 
-    if (loading) {
-        return (
-            <>
-                <div className="flex items-center justify-center h-96">
-                    <div className="text-gray-400">Loading...</div>
-                </div>
-            </>
-        );
-    }
-
     return (
-        <>
+        <WaitWhile when={loading}>
             <div className="space-y-6">
                 <div className="flex items-center gap-4">
                     <button
@@ -291,6 +282,6 @@ export default function EditServicePage() {
                     </form>
                 </div>
             </div>
-        </>
+        </WaitWhile>
     );
 }

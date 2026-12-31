@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from 'react';
+import React, { useState, useSyncExternalStore } from 'react';
 import type { LucideIcon } from 'lucide-react';
 
 export function PageHeader({ icon: Icon, title, description, step }: { icon: LucideIcon; title: string; description: string; step?: string }) {
@@ -53,12 +53,9 @@ export function Meter({ value, warn = 85 }: { value: number; warn?: number }) {
   );
 }
 
-/** True after the first browser render: the saved data is only available then (avoids a flash of "0"). */
-export function useMounted() {
-  const [m, setM] = useState(false);
-  useEffect(() => setM(true), []);
-  return m;
-}
+const never = () => () => {};
+/** False only while the browser takes over a page sent by the server. A page opened from the menu shows at once, without a "Loading" step. */
+export const useMounted = () => useSyncExternalStore(never, () => true, () => false);
 
 export const Tile = ({ label, value, color = 'text-blue-400', note }: { label: string; value: React.ReactNode; color?: string; note?: string }) => (
   <div className="bg-dark-secondary rounded-2xl px-5 py-4 border border-gray-800">

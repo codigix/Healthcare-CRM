@@ -5,9 +5,11 @@ import { usePathname } from 'next/navigation';
 import { Plus, Search, Download, Pencil, Trash2, Inbox } from 'lucide-react';
 import type { LucideIcon } from 'lucide-react';
 import { SearchSelect } from '@/features/reception/parts';
+import FileImage from '@/components/FileImage';
 import DataTable from '@/components/UI/DataTable';
 import Modal from '@/components/UI/Modal';
 import { useDb, create, update, remove, DbError, type CollectionName, type Db, type Row } from '@/data/db';
+import { useDataLoading } from '@/data/serverStore';
 
 // ----------------------------------------------------------------------------- definitions
 export interface Opt { value: string; label: string }
@@ -96,8 +98,7 @@ export default function AdminCrud(p: AdminCrudProps) {
   const db = useDb();
   const pathname = usePathname() || ''; // the eClinic form style is used on the Hospital Administration pages only
   const rows = db[p.collection];
-  const [ready, setReady] = useState(false);
-  useEffect(() => setReady(true), []);
+  const loading = useDataLoading();
 
   const [search, setSearch] = useState('');
   const [filterVals, setFilterVals] = useState<Record<number, string>>(p.initialFilters || {});
@@ -190,8 +191,6 @@ export default function AdminCrud(p: AdminCrudProps) {
   const inputCls = 'w-full px-3 py-2 bg-dark-tertiary border border-gray-700 rounded-lg text-sm text-white focus:outline-none focus:border-blue-500 disabled:opacity-60';
   const Icon = p.icon;
 
-  if (!ready) return <div className="py-16 text-center text-sm text-gray-400">Loading {p.title.toLowerCase()}...</div>;
-
   return (
     <div className="space-y-6">
       <div className="flex flex-wrap justify-between items-center gap-3 my-3">
@@ -248,7 +247,9 @@ export default function AdminCrud(p: AdminCrudProps) {
           ))}
         </div>
 
-        {rows.length === 0 ? (
+        {loading && !rows.length ? (
+          <DataTable columns={tableColumns} data={[]} isLoading />
+        ) : rows.length === 0 ? (
           <div className="flex flex-col items-center gap-3 py-16 text-center bg-dark-secondary border border-gray-800 rounded-lg">
             <Inbox className="text-gray-400" size={32} />
             <p className="text-white font-medium">No {p.title.toLowerCase()} yet</p>
@@ -289,7 +290,7 @@ export default function AdminCrud(p: AdminCrudProps) {
                       reader.readAsDataURL(file);
                     }} className={inputCls} />
                     {form[f.name] && <span className="block text-xs text-gray-400 mt-1">Selected: {form[f.name]}{form.fileSize ? ` (${Math.max(1, Math.round(Number(form.fileSize) / 1024))} KB)` : ''}</span>}
-                    {form.fileData && String(form.fileData).startsWith('data:image') && <img src={form.fileData} alt="Preview" className="mt-2 h-24 rounded-lg border border-gray-700 object-cover" data-testid="file-preview" />}
+                    {form.fileData && String(form.fileData).startsWith('data:image') && <FileImage src={form.fileData} alt="Preview" className="mt-2 h-24 rounded-lg border border-gray-700 object-cover" data-testid="file-preview" />}
                   </div>
                 ) : f.type === 'textarea' ? (
                   <textarea rows={3} value={form[f.name] ?? ''} placeholder={f.placeholder} onChange={(e) => setForm({ ...form, [f.name]: e.target.value })} className={inputCls} />

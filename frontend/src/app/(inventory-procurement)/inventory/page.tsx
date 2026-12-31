@@ -1,5 +1,6 @@
 "use client";
 
+import { WaitWhile } from "@/components/Waiting";
 import { useState, useEffect } from "react";
 
 import {
@@ -15,7 +16,6 @@ import {
 import Link from "next/link";
 import { inventoryAPI } from "@/lib/api";
 import DataTable, { Column } from "@/components/UI/DataTable";
-import { TableSkeleton } from "@/components/UI/Skeleton";
 
 interface InventoryItem {
    id: string;
@@ -264,9 +264,8 @@ export default function InventoryPage() {
                   </button>
                </div>
 
-               {loading ? (
-                  <TableSkeleton rows={6} cols={5} />
-               ) : error ? (
+               <WaitWhile when={loading}>
+                  {error ? (
                   <div className="bg-red-500/10 border border-red-500/20 text-red-500 p-2 rounded">
                      {error}
                   </div>
@@ -304,7 +303,8 @@ export default function InventoryPage() {
                         </div>
                      </div>
                   </>
-               )}
+                  )}
+               </WaitWhile>
             </div>
          </div>
       </>

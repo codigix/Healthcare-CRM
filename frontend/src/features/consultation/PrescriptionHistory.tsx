@@ -56,7 +56,7 @@ export default function PrescriptionHistory() {
         <tbody>{list.map((r, i) => { const o = db.pharmacyOrders.find((x) => x.prescriptionId === r.id); const e = db.encounters.find((x) => x.id === r.encounterId); const st = r.status === 'Issued' ? 'Approved' : r.status; const p = patientOf(db, r.patientId); return (
           <tr key={r.id} data-rx={r.id}>
             <td>{i + 1}</td>
-            <td style={{ whiteSpace: 'nowrap' }}><b>{r.rxNo || 'Draft'}</b></td><td style={{ whiteSpace: 'nowrap' }}>{dateTimeOf(r.approvedAt || r.issuedAt || r.createdAt)}</td>
+            <td style={{ whiteSpace: 'nowrap' }}><Link href={`/prescriptions/${r.id}`} className="evs-link" data-testid={`rx-details-${r.id}`}><b>{r.rxNo || 'Draft'}</b></Link></td><td style={{ whiteSpace: 'nowrap' }}>{dateTimeOf(r.approvedAt || r.issuedAt || r.createdAt)}</td>
             <td><Link href={`/front-office/profile/${r.patientId}`} className="evs-link" style={{ fontSize: 12, fontWeight: 600, textDecoration: 'none' }}>{fullName(p)}</Link><div className="evs-sub">{p?.uhid}</div></td>
             <td style={{ whiteSpace: 'nowrap' }}>{e ? <Link href={`/doctor/consultation/workspace/${e.id}${e.status === 'CONSULTATION_COMPLETED' ? '?step=complete' : ''}`} className="evs-link" data-testid={`rx-visit-${r.id}`}>{e.encounterNo}</Link> : '-'}{e && <div className="evs-sub" style={{ color: e.status === 'CONSULTATION_COMPLETED' ? '#1d7a43' : '#b26a00' }}>{e.status === 'CONSULTATION_COMPLETED' ? 'Completed' : 'Not completed'}</div>}</td>
             <td style={{ minWidth: 150 }}>{r.diagnosis || '-'}</td>

@@ -3,6 +3,7 @@
 import React, { useMemo, useState } from 'react';
 import { Search, X, Printer, ArrowRight } from 'lucide-react';
 import Modal from '@/components/UI/Modal';
+import { useDataLoading } from '@/data/serverStore';
 import { useDb, DbError, type Row } from '@/data/db';
 import { ageOf, completeVisit, deptName, doctorsOf, fullName, patientOf, staffName, tokenLabel } from '@/data/receptionActions';
 import { addDays, computeSlots, leaveOn, sessionsOn, todayStr, weekdayOf } from '@/data/slots';
@@ -13,10 +14,7 @@ export const btnPrimary = 'flex items-center gap-2 px-4 py-2 bg-blue-600 hover:b
 export const btnGhost = 'flex items-center gap-2 px-4 py-2 bg-dark-tertiary border border-gray-700 rounded-lg text-sm text-white hover:bg-gray-800 disabled:opacity-50';
 export const errMsg = (e: unknown) => (e instanceof DbError ? e.message : 'Something went wrong. Please try again.');
 
-/** Opens a stored file (data URL) in a new tab. Browsers block direct data: links, so it goes through a blob. */
-export function openDataUrl(dataUrl: string) {
-  fetch(dataUrl).then((r) => r.blob()).then((b) => window.open(URL.createObjectURL(b), '_blank')).catch(() => {});
-}
+export { viewPdf as openDataUrl } from '@/data/prescriptionPdf';
 
 export function Field({ label, required, help, error, children, half = true }: { label: string; required?: boolean; help?: string; error?: string; children: React.ReactNode; half?: boolean }) {
   return (
@@ -90,7 +88,8 @@ export const Pill = ({ value, label }: { value: string; label?: string }) => <sp
 export const Th = ({ children }: { children?: React.ReactNode }) => <th className="py-2 pr-4 font-medium text-left text-xs uppercase text-gray-500">{children}</th>;
 export const Table = ({ head, children, empty }: { head: string[]; children: React.ReactNode; empty?: string }) => {
   const has = React.Children.count(children) > 0 && !(Array.isArray(children) && children.length === 0);
-  return has ? (
+  const loading = useDataLoading(); // the head stays while the rows are on their way
+  return has || loading ? (
     <div className="overflow-x-auto"><table className="w-full text-sm"><thead><tr className="border-b border-gray-800">{head.map((h) => <Th key={h}>{h}</Th>)}</tr></thead><tbody>{children}</tbody></table></div>
   ) : <p className="py-8 text-center text-sm text-gray-400">{empty || 'Nothing to show.'}</p>;
 };

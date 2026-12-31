@@ -4,8 +4,7 @@ import React, { useMemo, useState } from "react";
 import Link from "next/link";
 import { Search } from "lucide-react";
 import { useAuthStore } from "@/lib/store";
-import { getMenuForDepartment, getSecondaryMenu, type NavItem } from "@/config/navigation";
-import { useMounted } from "@/features/admin/ui";
+import { getMenuForDepartment, getSecondaryMenu, targetOf, type NavItem } from "@/config/navigation";
 
 const PALETTE = [
   { bg: "#e8f1fb", fg: "#1d6fb8" }, { bg: "#fdecec", fg: "#d64545" }, { bg: "#e6f6ee", fg: "#1f9d63" },
@@ -13,22 +12,19 @@ const PALETTE = [
 ];
 
 const department = (user: { department?: string; role?: string } | null) => (user?.department || (user?.role === "doctor" ? "Doctor" : "Admin")).toLowerCase();
-const targetOf = (i: NavItem) => i.href || i.subItems?.[0]?.href || "/";
 
 /** The home screen: one round icon tile for every module the signed-in user can open. */
 export default function ModuleLauncher() {
-  const mounted = useMounted();
   const user = useAuthStore((s) => s.user);
   const [q, setQ] = useState("");
   const dept = department(user);
   const menu = useMemo(() => getMenuForDepartment(dept), [dept]);
   const secondary = useMemo(() => getSecondaryMenu(dept), [dept]);
-  if (!mounted) return <div className="py-16 text-center text-sm text-gray-400">Loading...</div>;
 
   const needle = q.trim().toLowerCase();
   const match = (i: NavItem) => !needle || i.label.toLowerCase().includes(needle) || i.subItems?.some((s) => s.label.toLowerCase().includes(needle));
   const Tile = ({ item, i }: { item: NavItem; i: number }) => { const Icon = item.icon; const c = PALETTE[i % PALETTE.length]; return (
-    <Link href={targetOf(item)} className="ecl-tile" data-tile={item.label} title={item.subItems?.map((s) => s.label).join(", ") || item.label}>
+    <Link prefetch href={targetOf(item)} className="ecl-tile" data-tile={item.label} title={item.subItems?.map((s) => s.label).join(", ") || item.label}>
       <span className="ecl-tile-icon" style={{ background: "#fff", color: c.fg, boxShadow: `0 1px 4px rgba(20,48,80,.18), inset 0 0 0 5px ${c.bg}` }}><Icon size={28} /></span>
       <span className="ecl-tile-label">{item.label}</span>
     </Link>); };

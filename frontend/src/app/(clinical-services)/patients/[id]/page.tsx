@@ -1,5 +1,6 @@
 "use client";
 
+import { WaitWhile } from "@/components/Waiting";
 import { useState, useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
 import Link from "next/link";
@@ -44,6 +45,9 @@ interface Patient {
   createdAt: string;
 }
 
+/** The profile until the patient is here. */
+const NOBODY: Patient = { id: "", name: "-", email: "", phone: "", dob: "", gender: "", status: "-", createdAt: "" };
+
 const calculateAge = (dobString: string): number => {
   if (!dobString) return 0;
   const today = new Date();
@@ -74,7 +78,8 @@ export default function PatientProfilePage() {
 
   const [activeTab, setActiveTab] = useState<TabType>("details");
   const [loading, setLoading] = useState(true);
-  const [patient, setPatient] = useState<Patient | null>(null);
+  const [found, setPatient] = useState<Patient | null>(null);
+  const patient = found ?? NOBODY;
   const [appointments, setAppointments] = useState<any[]>([]);
   const [prescriptions, setPrescriptions] = useState<any[]>([]);
   const [labs, setLabs] = useState<any[]>([]);
@@ -161,16 +166,7 @@ export default function PatientProfilePage() {
     };
   };
 
-  if (loading) {
-    return (
-      <div className="flex flex-col items-center justify-center h-96 space-y-4">
-        <div className="w-12 h-12 border-4 border-emerald-500 border-t-transparent rounded-full animate-spin"></div>
-        <p className="text-gray-400">Loading patient central registry file...</p>
-      </div>
-    );
-  }
-
-  if (error || !patient) {
+  if (!loading && (error || !found)) {
     return (
       <div className="card max-w-lg mx-auto mt-12 p-8 text-center space-y-6">
         <AlertCircle size={48} className="text-red-500 mx-auto" />
@@ -205,9 +201,8 @@ export default function PatientProfilePage() {
     },
   ];
 
-
   return (
-    <div className="space-y-6">
+    <WaitWhile when={loading}><div className="space-y-6">
       {/* Top Navigation */}
       <div className="flex flex-wrap items-center justify-between gap-4">
         <div className="flex items-center gap-4">
@@ -413,7 +408,6 @@ export default function PatientProfilePage() {
                         { header: "Duration", accessor: (med) => (<>{med.duration || "N/A"}</>) },
                       ];
 
-
                       return (
                         <div key={pr.id} className="p-6 bg-dark-secondary/50 border border-dark-tertiary rounded space-y-4">
                           <div className="flex flex-wrap justify-between items-center border-b border-dark-tertiary/50 pb-3 gap-2">
@@ -522,7 +516,7 @@ export default function PatientProfilePage() {
  <!DOCTYPE html>
  <html>
  <head>
- <title>Laboratory Report - ${patient?.name || 'Attachment'}</title>
+ <title>Laboratory Report - ${patient.name || 'Attachment'}</title>
  <style>
  body, html { margin: 0; padding: 0; width: 100%; height: 100%; overflow: hidden; background-color: #121214; }
  iframe { border: none; width: 100%; height: 100%; }
@@ -655,6 +649,6 @@ export default function PatientProfilePage() {
           </div>
         </div>
       </div>
-    </div>
+    </div></WaitWhile>
   );
 }

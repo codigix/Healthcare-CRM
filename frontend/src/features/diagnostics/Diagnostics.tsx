@@ -10,6 +10,7 @@ import { LAB_TESTS, RADIOLOGY_TESTS } from '@/data/clinical';
 import { LATERALITY, PREGNANCY, PRIORITIES, SPECIMEN, cancelOrder, createRequest, groupRequests, markReviewed, type Category, type RequestGroup } from '@/data/diagnostics';
 import { buildRequestPdf } from '@/data/requestPdf';
 import { downloadPdf, printPdf, viewPdf } from '@/data/prescriptionPdf';
+import FileImage from '@/components/FileImage';
 import { todayStr } from '@/data/slots';
 import { isActive } from '@/data/consultation';
 import { useMounted } from '@/features/admin/ui';
@@ -161,7 +162,7 @@ function Report({ o }: { o: Row }) {
   const isImg = String(o.fileData).startsWith('data:image');
   return (
     <div className="flex items-center gap-2 flex-wrap">
-      {isImg && <img src={o.fileData} alt="" className="w-10 h-10 rounded-lg object-cover" />}
+      {isImg && <FileImage src={o.fileData} className="w-10 h-10 rounded-lg object-cover" />}
       <button type="button" onClick={() => openDataUrl(o.fileData)} className="text-blue-400 underline text-xs text-left">{o.fileName || 'View report'}</button>
       <button type="button" onClick={() => downloadPdf(o.fileData, String(o.fileName || 'report.pdf'))} className="flex items-center gap-1 text-xs px-2 py-1 rounded" style={{ background: '#1d7a43', color: '#fff', fontWeight: 600 }}>
         <Download size={11} /> Download

@@ -1,5 +1,6 @@
 "use client";
 
+import { WaitWhile } from "@/components/Waiting";
 import { useState, useEffect } from "react";
 
 import { dashboardAPI, notificationAPI } from "@/lib/api";
@@ -178,11 +179,8 @@ export default function AdminDashboard() {
                     </div>
                 </div>
 
-                {loading ? (
-                    <div className="flex items-center justify-center h-64">
-                        <p className="text-gray-400">Loading dashboard...</p>
-                    </div>
-                ) : error ? (
+                <WaitWhile when={loading}>
+                   {error ? (
                     <div className="bg-red-500/10 border border-red-500/20 rounded p-4 text-red-500">
                         {error}
                     </div>
@@ -682,7 +680,8 @@ export default function AdminDashboard() {
                             )}
                         </div>
                     </>
-                )}
+                   )}
+                </WaitWhile>
             </div>
         </>
     );

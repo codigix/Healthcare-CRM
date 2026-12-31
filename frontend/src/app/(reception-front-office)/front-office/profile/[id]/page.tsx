@@ -6,9 +6,11 @@ import { useParams, useRouter, useSearchParams } from 'next/navigation';
 import DailyRounds from '@/features/doctor/DailyRounds';
 import { ArrowLeft, CalendarCheck, FileText, Pencil, Plus, Power, Star, Trash2 } from 'lucide-react';
 import Modal from '@/components/UI/Modal';
+import { useDataLoading } from '@/data/serverStore';
 import { useDb, update, create, remove, DbError, type Row } from '@/data/db';
 import { ageOf, dateTimeOf, deptName, fullName, staffName, tokenLabel, activeAdmission, careStatus } from '@/data/receptionActions';
 import { fmtDate } from '@/data/actions';
+import FileImage from '@/components/FileImage';
 import { todayStr } from '@/data/slots';
 import { useAuthStore } from '@/lib/store';
 import { useMounted } from '@/features/admin/ui';
@@ -25,6 +27,9 @@ import { Alert, Pill, SmallBtn } from '@/features/reception/parts';
 const V = ({ label, value }: { label: string; value?: React.ReactNode }) => <div className="evp-f"><span>{label}</span><div className="evp-val">{value || ''}</div></div>;
 const Sec = ({ title, children, right }: { title: string; children: React.ReactNode; right?: React.ReactNode }) => <><div className="evp-sec"><span>{title}</span>{right}</div>{children}</>;
 const TONE: Record<string, string> = { blue: '#1b7fc7', teal: '#3f9c8a', amber: '#f39a38', green: '#2e9d57', red: '#d32f2f', gray: '#9aa4b0' };
+
+/** Draws the page while the patient is loading; '-' where an empty field would show a default. */
+const NOBODY = { id: '', status: '-', payer: '-', postalDifferent: 'Yes', postalAddress: '-' } as unknown as Row;
 
 /** Patient Details in the same form style as the rest of the system: banner, tab strip, label-and-value sections and standard grids. */
 export default function PatientProfilePage() {
@@ -44,7 +49,8 @@ export default function PatientProfilePage() {
   const [orderOpen, setOrderOpen] = useState(false); const [resultFor, setResultFor] = useState<Row | null>(null);
   const authUser = useAuthStore((s) => s.user);
   const [msg, setMsg] = useState<{ k: 'ok' | 'err'; t: string } | null>(null);
-  const p = db.patients.find((x) => x.id === id);
+  const loading = useDataLoading();
+  const p = db.patients.find((x) => x.id === id) ?? (loading ? NOBODY : undefined);
   if (!mounted) return <div className="py-16 text-center text-sm text-gray-400">Loading...</div>;
   if (!p) return <div className="space-y-4"><Alert kind="err">This patient was not found. The record may have been deleted.</Alert><Link href="/front-office/search" className="evd-link">Back to patient search</Link></div>;
 
@@ -148,7 +154,7 @@ export default function PatientProfilePage() {
   const docsTab = (
     <Sec title={`Documents (${docs.length})`} right={!readOnly ? <Link href={`/front-office/documents?patient=${p.id}`} className="evp-act">Manage documents</Link> : null}>
       <table className="evs-table"><thead><tr>{['SN', 'Type', 'Title', 'File', 'Verified', ''].map((h) => <th key={h}>{h}</th>)}</tr></thead>
-        <tbody>{docs.map((d, i) => <tr key={d.id}><td>{i + 1}</td><td>{d.docType}</td><td>{d.title}</td><td>{d.fileData && String(d.fileData).startsWith('data:image') ? <button type="button" onClick={() => openDataUrl(d.fileData)} className="flex items-center gap-2 text-left" data-testid="doc-thumb"><img src={d.fileData} alt="" style={{ width: 34, height: 34, objectFit: 'cover', border: '1px solid #cfd8e3' }} />{d.fileName}</button> : d.fileName}</td><td>{d.verified || 'No'}</td><td>{d.fileData ? <button type="button" className="evd-link" onClick={() => openDataUrl(d.fileData)}>View</button> : <span style={{ color: '#9aa4b0' }}>name only</span>}</td></tr>)}{!docs.length && <tr><td colSpan={6} className="evs-none">No documents uploaded.</td></tr>}</tbody></table>
+        <tbody>{docs.map((d, i) => <tr key={d.id}><td>{i + 1}</td><td>{d.docType}</td><td>{d.title}</td><td>{d.fileData && String(d.fileData).startsWith('data:image') ? <button type="button" onClick={() => openDataUrl(d.fileData)} className="flex items-center gap-2 text-left" data-testid="doc-thumb"><FileImage src={d.fileData} style={{ width: 34, height: 34, objectFit: 'cover', border: '1px solid #cfd8e3' }} />{d.fileName}</button> : d.fileName}</td><td>{d.verified || 'No'}</td><td>{d.fileData ? <button type="button" className="evd-link" onClick={() => openDataUrl(d.fileData)}>View</button> : <span style={{ color: '#9aa4b0' }}>name only</span>}</td></tr>)}{!docs.length && <tr><td colSpan={6} className="evs-none">No documents uploaded.</td></tr>}</tbody></table>
     </Sec>
   );
   const admTab = (
@@ -204,7 +210,7 @@ export default function PatientProfilePage() {
             </div>
             <div className="evp-panel"><div className="evp-ph"><span>Health Reports</span>{!readOnly && <Link href={`/front-office/documents?patient=${p.id}`}>Manage</Link>}</div>
               <ul className="evp-list">{docs.slice(0, 5).map((d) => (
-                <li key={d.id}>{d.fileData && String(d.fileData).startsWith('data:image') ? <img src={d.fileData} alt="" style={{ width: 28, height: 28, objectFit: 'cover' }} /> : <FileText size={18} color="#1b7fc7" />}
+                <li key={d.id}>{d.fileData && String(d.fileData).startsWith('data:image') ? <FileImage src={d.fileData} style={{ width: 28, height: 28, objectFit: 'cover' }} /> : <FileText size={18} color="#1b7fc7" />}
                   <div className="min-w-0 flex-1"><p style={{ fontSize: 12 }} className="truncate">{d.title || d.fileName}</p><p className="evp-sub">{d.docType}{d.fileSize ? ` · ${Math.max(1, Math.round(Number(d.fileSize) / 1024))} KB` : ''}</p></div>
                   {d.fileData ? <button type="button" onClick={() => openDataUrl(d.fileData)} className="evd-link" style={{ fontSize: 11 }}>View</button> : null}</li>))}{!docs.length && <li className="evp-sub">No documents uploaded.</li>}</ul></div>
             <div className="evp-panel"><div className="evp-ph"><span>Appointments</span></div>

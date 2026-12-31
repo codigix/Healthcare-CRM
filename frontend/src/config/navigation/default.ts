@@ -52,8 +52,9 @@ export const defaultMenu: NavItem[] = [
     href: "/prescriptions",
     moduleId: "prescriptions",
     subItems: [
-      { label: "All Prescriptions", href: "/prescriptions/all" },
+      { label: "Prescription List", href: "/prescriptions/all" },
       { label: "Create Prescription", href: "/prescriptions/create" },
+      { label: "Prescription History", href: "/prescriptions/history" },
     ],
   },
   {

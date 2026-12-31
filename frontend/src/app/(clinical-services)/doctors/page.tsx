@@ -1,5 +1,6 @@
 'use client';
 
+import { WaitWhile } from "@/components/Waiting";
 import { toast } from "@/lib/toast";
 import { useState, useEffect } from 'react';
 
@@ -7,7 +8,6 @@ import { doctorAPI, appointmentAPI } from '@/lib/api';
 import { Plus, Search, Filter, Download, MoreVertical, Edit, Trash2, RefreshCw } from 'lucide-react';
 import Link from 'next/link';
 import DataTable, { Column } from "@/components/UI/DataTable";
-import { TableSkeleton } from "@/components/UI/Skeleton";
 
 interface Doctor {
    id: string;
@@ -161,13 +161,11 @@ export default function DoctorsPage() {
                   </div>
                </div>
 
-               {loading ? (
-                  <TableSkeleton rows={6} cols={5} />
-               ) : (
+               <WaitWhile when={loading}>
                   <div className="overflow-x-auto">
                      <DataTable columns={columns_0} data={doctors} enableLocalPagination isLoading={loading} />
                   </div>
-               )}
+               </WaitWhile>
 
                {!loading && doctors.length > 0 && (
                   <div className="flex justify-between items-center my-3 my-3 mt-6 pt-4 border-t border-dark-tertiary">

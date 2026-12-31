@@ -8,6 +8,7 @@ import { update, DbError } from '@/data/db';
 import { fullName } from '@/data/receptionActions';
 import { DOC_TYPES } from '@/data/lists';
 import { fmtDate } from '@/data/actions';
+import FileImage from '@/components/FileImage';
 import { Pill, SmallBtn, openDataUrl } from '@/features/reception/parts';
 
 const patientOpt = { col: 'patients' as const, label: (r: any) => `${fullName(r)} (${r.uhid})` };
@@ -15,7 +16,7 @@ const patientCol = (r: any, db: any) => { const p = db.patients.find((x: any) =>
 
 const def: Pick<AdminCrudProps, 'columns' | 'fields' | 'stats' | 'filters'> = {
   columns: [
-    { header: 'Patient', value: patientCol }, { header: 'Type', key: 'docType' }, { header: 'Title', key: 'title' }, { header: 'File', key: 'fileName', render: (r) => (r.fileData ? (r.fileData.startsWith('data:image') ? <button type="button" onClick={() => openDataUrl(r.fileData)} className="flex items-center gap-2 text-blue-400 underline text-left"><img src={r.fileData} alt="" className="w-9 h-9 rounded object-cover" />{r.fileName}</button> : <button type="button" onClick={() => openDataUrl(r.fileData)} className="text-blue-400 underline text-left">{r.fileName}</button>) : <span>{r.fileName}</span>) },
+    { header: 'Patient', value: patientCol }, { header: 'Type', key: 'docType' }, { header: 'Title', key: 'title' }, { header: 'File', key: 'fileName', render: (r) => (r.fileData ? (r.fileData.startsWith('data:image') ? <button type="button" onClick={() => openDataUrl(r.fileData)} className="flex items-center gap-2 text-blue-400 underline text-left"><FileImage src={r.fileData} className="w-9 h-9 rounded object-cover" />{r.fileName}</button> : <button type="button" onClick={() => openDataUrl(r.fileData)} className="text-blue-400 underline text-left">{r.fileName}</button>) : <span>{r.fileName}</span>) },
     { header: 'Size', value: (r) => (r.fileSize ? `${Math.max(1, Math.round(Number(r.fileSize) / 1024))} KB` : '') }, { header: 'Added', value: (r) => fmtDate(r.createdAt) },
     { header: 'Verified', key: 'verified', render: (r) => <Pill value={r.verified === 'Yes' ? 'Cleared' : 'Pending'} label={r.verified === 'Yes' ? 'Verified' : 'Not verified'} /> },
   ],

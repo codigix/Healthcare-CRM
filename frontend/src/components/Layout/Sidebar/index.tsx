@@ -4,13 +4,12 @@ import { Suspense, useCallback, useEffect, useMemo, useRef, useState } from "rea
 import { usePathname, useSearchParams } from "next/navigation";
 import { Menu, SearchX, X } from "lucide-react";
 import { useAuthStore, useUIStore } from "@/lib/store";
-import ModuleTour from "@/components/ModuleTour";
 import {
   getMenuForDepartment,
   getSecondaryMenu,
+  pagesOf,
   type NavItem,
 } from "@/config/navigation";
-import type { ModuleInfo } from "@/config/navigation/moduleInfo";
 import SidebarNavItem, { itemKey } from "./SidebarNavItem";
 import SidebarSearch from "./SidebarSearch";
 
@@ -27,6 +26,21 @@ function resolveDepartment(
   }
   return (dept || "Admin").toLowerCase();
 }
+
+/** Pages that are opened from a menu page but live under another address: that menu page stays highlighted. */
+const OPENED_FROM = [
+  ["/prescriptions/", "/prescriptions/all"],
+  ["/doctor/consultation/workspace/", "/doctor/consultations"],
+  ["/nurse/visit/", "/nurse/patient-visits"],
+  // The pharmacy purchase steps are done on Inventory pages.
+  ["/inventory/procurement/quotations", "/pharmacy/purchase/requests"],
+  ["/inventory/procurement/rfq", "/pharmacy/purchase/requests"],
+  ["/inventory/procurement/comparison", "/pharmacy/purchase/requests"],
+  ["/inventory/procurement/orders", "/pharmacy/purchase/orders"],
+  ["/inventory/receiving", "/pharmacy/purchase/receipts"],
+];
+/** What follows a list address on its record and form pages: an id, or new/add/edit/details. */
+const RECORD = /^\/(new|add|edit|details|[^/]*\d[^/]*)(\/|$)/;
 
 /** Reports the query string (e.g. "stage=entry"), so menu items that differ only by it are highlighted correctly. */
 function SearchWatcher({ onChange }: { onChange: (s: string) => void }) {
@@ -46,7 +60,7 @@ function filterItem(item: NavItem, q: string): NavItem | null {
 export default function Sidebar() {
   const pathname = usePathname();
   const { logout, user } = useAuthStore();
-  const { sidebarOpen, setIsNavigating, isNavigating, sidebarRail } = useUIStore();
+  const { sidebarOpen, pendingPath, sidebarRail } = useUIStore();
   // The icon rail needs a mouse for its flyouts, so it only applies on wide screens.
   const [isWide, setIsWide] = useState(true);
   useEffect(() => { const m = window.matchMedia("(min-width: 1024px)"); const f = () => setIsWide(m.matches); f(); m.addEventListener("change", f); return () => m.removeEventListener("change", f); }, []);
@@ -57,11 +71,8 @@ export default function Sidebar() {
   const secondary = useMemo(() => getSecondaryMenu(dept), [dept]);
 
   const [isOpen, setIsOpen] = useState(sidebarOpen);
-  const [pendingPath, setPendingPath] = useState<string | null>(null);
   const [query, setQuery] = useState("");
   const [expanded, setExpanded] = useState<string[]>([]);
-  const [showModuleTour, setShowModuleTour] = useState(false);
-  const [selectedModule] = useState<ModuleInfo | null>(null);
   const navRef = useRef<HTMLElement>(null);
   const scrollTimeoutRef = useRef<NodeJS.Timeout | null>(null);
 
@@ -69,11 +80,16 @@ export default function Sidebar() {
   // bar can never disagree. A clicked link that is still loading is marked
   // with a spinner (pendingPath) instead of being highlighted early.
   const [search, setSearch] = useState("");
-  // The pharmacy purchase steps (quotations, PO, receipts) are done on Inventory pages; for a pharmacy menu they light up the matching pharmacy item.
-  const phAlias = menu.some((m) => m.subItems?.some((s) => s.href === "/pharmacy/purchase/requests"))
-    ? ([["/inventory/procurement/quotations", "/pharmacy/purchase/requests"], ["/inventory/procurement/rfq", "/pharmacy/purchase/requests"], ["/inventory/procurement/comparison", "/pharmacy/purchase/requests"], ["/inventory/procurement/orders", "/pharmacy/purchase/orders"], ["/inventory/receiving", "/pharmacy/purchase/receipts"]] as const).find(([p]) => pathname.startsWith(p))?.[1]
-    : undefined;
-  const currentPath = phAlias ? phAlias : search ? `${pathname}?${search}` : pathname;
+  const currentPath = useMemo(() => {
+    const full = search ? `${pathname}?${search}` : pathname;
+    const hrefs = [...menu, ...secondary].flatMap(pagesOf).map((p) => p.href);
+    const has = (h: string) => hrefs.includes(h);
+    if (has(full)) return full;
+    if (has(pathname)) return pathname;
+    const from = OPENED_FROM.find(([p, h]) => pathname.startsWith(p) && has(h));
+    if (from) return from[1];
+    return hrefs.filter((h) => pathname.startsWith(h) && RECORD.test(pathname.slice(h.length))).sort((a, b) => b.length - a.length)[0] ?? full;
+  }, [menu, secondary, pathname, search]);
   const q = query.trim().toLowerCase();
   const pendingFor = (item: NavItem): string | null =>
     pendingPath && (item.href === pendingPath || item.subItems?.some((s) => s.href === pendingPath || s.subItems?.some((c) => c.href === pendingPath)))
@@ -85,14 +101,13 @@ export default function Sidebar() {
     const active = menu.find(
       (item) =>
         item.subItems?.length &&
-        (pathname.startsWith(item.href) ||
-          item.subItems.some((s) => s.href === pathname || s.subItems?.some((c) => c.href === pathname)))
+        (currentPath.startsWith(item.href) || pagesOf(item).some((s) => s.href === currentPath))
     );
     if (active) {
       const key = itemKey(active);
       setExpanded((prev) => (prev.includes(key) ? prev : [...prev, key]));
     }
-  }, [pathname, menu]);
+  }, [currentPath, menu]);
 
   // Restore scroll position of the menu.
   useEffect(() => {
@@ -104,10 +119,6 @@ export default function Sidebar() {
       if (scrollTimeoutRef.current) clearTimeout(scrollTimeoutRef.current);
     };
   }, [pathname]);
-
-  useEffect(() => {
-    if (!isNavigating) setPendingPath(null);
-  }, [isNavigating, pathname]);
 
   const handleScroll = (e: React.UIEvent<HTMLElement>) => {
     const target = e.currentTarget;
@@ -129,17 +140,7 @@ export default function Sidebar() {
     );
   }, []);
 
-  const navigate = useCallback(
-    (href: string) => {
-      setIsOpen(false);
-      // Already on this page: the route will not change, so nothing would
-      // ever clear the loading state. Do not start a navigation.
-      if (href === currentPath) return;
-      setPendingPath(href);
-      setIsNavigating(true);
-    },
-    [setIsNavigating, currentPath]
-  );
+  const navigate = useCallback(() => setIsOpen(false), []);
 
   const visibleMenu = useMemo(
     () =>
@@ -232,16 +233,6 @@ export default function Sidebar() {
           onClick={() => setIsOpen(false)}
         />
       )}
-
-      <ModuleTour
-        isOpen={showModuleTour}
-        onClose={() => setShowModuleTour(false)}
-        module={selectedModule}
-        onExplore={() => {
-          setShowModuleTour(false);
-          setIsOpen(false);
-        }}
-      />
     </>
   );
 }

@@ -1,5 +1,5 @@
 "use client";
 
-import PrescriptionHistory from '@/features/consultation/PrescriptionHistory';
+import { PrescriptionList } from '@/features/consultation/CreatePrescription';
 
-export default function Page() { return <PrescriptionHistory />; }
+export default function Page() { return <PrescriptionList />; }

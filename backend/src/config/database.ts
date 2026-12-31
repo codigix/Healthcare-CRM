@@ -24,6 +24,38 @@ for (const each of [pool, snapshots]) each.on('connection', (connection) => { co
 
 export const closePools = () => Promise.all([pool.end(), snapshots.end()]);
 
+const READ_LIMIT_MS = 20_000;
+/**
+ * Runs reads that have to answer in time. A dropped connection gives no error by itself, and the screen would wait for ever.
+ * Not for saves: whether a save that is cut off was stored would be unknown.
+ */
+export async function limited<T>(from: Pool, work: (db: PoolConnection) => Promise<T>, ms = READ_LIMIT_MS): Promise<T> {
+  let late = false;
+  let db: PoolConnection | undefined;
+  let timer: NodeJS.Timeout;
+  const reading = (async () => {
+    const connection = await from.getConnection();
+    if (late) { connection.release(); throw new Error('Too late'); }
+    db = connection;
+    try {
+      const result = await work(db);
+      if (!late) db.release();
+      return result;
+    } catch (error) {
+      if (!late) db.destroy(); // its transaction may still be open
+      throw error;
+    }
+  })();
+  const limit = new Promise<never>((_, reject) => {
+    timer = setTimeout(() => {
+      late = true;
+      db?.destroy();
+      reject(new HttpError(503, `The hospital database did not answer within ${ms / 1000} seconds. Check the connection to the database server, then try again.`));
+    }, ms);
+  });
+  return Promise.race([reading, limit]).finally(() => clearTimeout(timer));
+}
+
 export async function rows<T = any>(sql: string, params: unknown[] = [], db: Db = pool): Promise<T[]> {
   const [result] = await db.query(sql, params);
   return result as T[];
@@ -35,16 +67,11 @@ export async function rows<T = any>(sql: string, params: unknown[] = [], db: Db 
  */
 export async function snapshot(selects: string[]): Promise<any[][]> {
   const sql = ['START TRANSACTION WITH CONSISTENT SNAPSHOT, READ ONLY', ...selects, 'COMMIT'].join(';\n');
-  const db = await snapshots.getConnection();
-  try {
-    const [results] = await db.query<any>({ sql, dateStrings: true } as any);
-    db.release();
-    return results.slice(1, -1);
-  } catch (error) {
-    db.destroy(); // its transaction may still be open
-    throw error;
-  }
+  return limited(snapshots, async (db) => (await db.query<any>({ sql, dateStrings: true } as any))[0].slice(1, -1));
 }
+
+/** A SELECT outside a transaction that has to answer in time. */
+export const readRows = <T = any>(sql: string, params: unknown[] = []): Promise<T[]> => limited(pool, (db) => rows<T>(sql, params, db));
 
 export async function one<T = any>(sql: string, params: unknown[] = [], db: Db = pool): Promise<T | undefined> {
   return (await rows<T>(sql, params, db))[0];
@@ -80,7 +107,7 @@ let checked = false;
 /** Fails when the database cannot be reached, or is not the server this setup is meant for. */
 export async function checkServer(): Promise<void> {
   if (checked) return;
-  const { server } = (await one('SELECT @@hostname server'))!;
+  const { server } = (await readRows('SELECT @@hostname server'))[0];
   if (config.expectedServer && server !== config.expectedServer) {
     throw new HttpError(503, `Wrong database server: connected to "${server}", expected "${config.expectedServer}". Nothing was read or saved.`);
   }
@@ -88,5 +115,5 @@ export async function checkServer(): Promise<void> {
 }
 
 export async function databaseIsUp(): Promise<boolean> {
-  return checkServer().then(() => pool.query('SELECT 1')).then(() => true, () => false);
+  return checkServer().then(() => readRows('SELECT 1')).then(() => true, () => false);
 }

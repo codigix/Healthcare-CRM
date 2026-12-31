@@ -1,5 +1,6 @@
 "use client";
 
+import { WaitWhile } from "@/components/Waiting";
 import { toast } from "@/lib/toast";
 import { useState, useEffect } from "react";
 
@@ -308,11 +309,8 @@ export default function InsuranceClaimsPage() {
                </div>
             </div>
 
-            {loading ? (
-               <div className="text-center py-8">
-                  <p className="text-gray-400">Loading insurance claims...</p>
-               </div>
-            ) : error ? (
+            <WaitWhile when={loading}>
+               {error ? (
                <div className="bg-red-500/10 border border-red-500/20 rounded p-4 text-red-500">
                   {error}
                </div>
@@ -382,9 +380,10 @@ export default function InsuranceClaimsPage() {
                      </div>
                   </div>
                </div>
-            )}
+               )}
+            </WaitWhile>
 
-            {!loading && !error && (
+            {!error && (
                <div className="card">
                   <h2 className="text-xl font-semibold mb-6">All Insurance Claims</h2>
                   <p className="text-gray-400 text-mdmb-6">

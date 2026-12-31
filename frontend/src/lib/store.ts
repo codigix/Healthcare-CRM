@@ -1,6 +1,7 @@
-import { create } from 'zustand';
+import { createContext, useContext, useMemo } from 'react';
+import { create, useStore } from 'zustand';
 
-interface User {
+export interface User {
  id: string;
  name: string;
  email: string;
@@ -43,7 +44,7 @@ const resolveUserDepartment = (user: User | null): User | null => {
  return user;
 };
 
-export const useAuthStore = create<AuthStore>((set) => ({
+const auth = create<AuthStore>((set) => ({
  user: null,
  token: null,
  isAuthenticated: false,
@@ -53,20 +54,50 @@ export const useAuthStore = create<AuthStore>((set) => ({
  logout: () => set({ user: null, token: null, isAuthenticated: false }),
 }));
 
+/**
+ * The signed-in user is remembered in a cookie, so after a refresh the server can send the page with the right menu at once
+ * (src/app/layout.tsx). It is used for the menu only: what a user may see or change is decided by the login token on the backend.
+ */
+export const USER_COOKIE = 'medixpro_user';
+if (typeof document !== 'undefined') {
+  auth.subscribe(({ user }, before) => {
+    if (user === before.user) return;
+    const { id, name, email, role, department, doctorId } = user ?? ({} as User);
+    document.cookie = user
+      ? `${USER_COOKIE}=${encodeURIComponent(JSON.stringify({ id, name, email, role, department, doctorId }))}; path=/; max-age=604800; samesite=lax`
+      : `${USER_COOKIE}=; path=/; max-age=0`;
+  });
+}
+
+/** The user from the cookie of this page request. The store itself is shared by all requests on the server, so it must stay empty there. */
+export const FirstUser = createContext<User | null>(null);
+function useAuth(): AuthStore;
+function useAuth<T>(selector: (s: AuthStore) => T): T;
+function useAuth(selector: (s: AuthStore) => unknown = (s) => s) {
+  const user = useContext(FirstUser);
+  const api = useMemo(() => { const first = { ...auth.getInitialState(), user }; return { ...auth, getInitialState: () => first }; }, [user]);
+  return useStore(api, selector);
+}
+export const useAuthStore = Object.assign(useAuth, auth);
+
 interface UIStore {
  sidebarOpen: boolean;
  sidebarRail: boolean;
- isNavigating: boolean;
+ /** The address of a clicked link until its page is shown. */
+ pendingPath: string | null;
+ /** The page whose own data could not be loaded, and why (src/lib/api.ts). */
+ loadError: { path: string; message: string } | null;
  setSidebarOpen: (open: boolean) => void;
  setSidebarRail: (rail: boolean) => void;
- setIsNavigating: (navigating: boolean) => void;
+ setPendingPath: (path: string | null) => void;
 }
 
 export const useUIStore = create<UIStore>((set) => ({
  sidebarOpen: true,
  sidebarRail: true,
- isNavigating: false,
+ pendingPath: null,
+ loadError: null,
  setSidebarOpen: (open) => set({ sidebarOpen: open }),
  setSidebarRail: (rail) => { try { localStorage.setItem('sidebarRail', rail ? '1' : '0'); } catch { /* storage unavailable */ } set({ sidebarRail: rail }); },
- setIsNavigating: (navigating) => set({ isNavigating: navigating }),
+ setPendingPath: (path) => set({ pendingPath: path }),
 }));

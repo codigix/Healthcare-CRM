@@ -1,5 +1,6 @@
 "use client";
 
+import { WaitWhile } from "@/components/Waiting";
 import { useState, useEffect } from "react";
 import { patientAPI } from "@/lib/api";
 import { useSearchParams } from "next/navigation";
@@ -8,7 +9,6 @@ import {
     Edit, Printer, Download, ChevronDown, 
     MoreVertical, MapPin, User, Phone, Mail, FileText, CheckSquare, Settings, Activity, Calendar
 } from "lucide-react";
-import { DetailPageSkeleton } from "@/components/UI/Skeleton";
 
 export default function DemographicsDashboard() {
     const searchParams = useSearchParams();
@@ -34,15 +34,14 @@ export default function DemographicsDashboard() {
         }
     };
 
-    if (loading) return <DetailPageSkeleton />;
-    if (!data) return <div className="p-8 text-center text-red-500">No patient data found.</div>;
+    if (!loading && !data) return <div className="p-8 text-center text-red-500">No patient data found.</div>;
 
-    const p = data.personal || {};
-    const c = data.contact || {};
-    const a = data.address || {};
-    const ins = data.insurance || {};
-    const mp = data.medicalProfile || {};
-    const stats = data.summaryStats || {};
+    const p = data?.personal || {};
+    const c = data?.contact || {};
+    const a = data?.address || {};
+    const ins = data?.insurance || {};
+    const mp = data?.medicalProfile || {};
+    const stats = data?.summaryStats || {};
 
     const age = p.dob ? Math.floor((new Date().getTime() - new Date(p.dob).getTime()) / 31557600000) : '-';
 
@@ -50,7 +49,7 @@ export default function DemographicsDashboard() {
     const formatTime = (d: string) => d ? new Date(d).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' }) : '';
 
     return (
-        <div className="bg-[#f8fafc] min-h-screen p-4 -m-6 pb-24 relative overflow-y-auto">
+        <WaitWhile when={loading}><div className="bg-[#f8fafc] min-h-screen p-4 -m-6 pb-24 relative overflow-y-auto">
             <PatientTabs patientId={patientId} />
             <div className="flex gap-4">
                 
@@ -363,7 +362,7 @@ export default function DemographicsDashboard() {
                                     </tr>
                                 </thead>
                                 <tbody>
-                                    {data.visitHistory?.map((visit: any, i: number) => (
+                                    {data?.visitHistory?.map((visit: any, i: number) => (
                                         <tr key={i} className="border-b border-gray-100 text-xs hover:bg-gray-50">
                                             <td className="py-2 text-gray-900">VISIT{visit.id.substring(0,8).toUpperCase()}</td>
                                             <td className="py-2 text-gray-600">{formatDate(visit.visitDate)}</td>
@@ -399,7 +398,7 @@ export default function DemographicsDashboard() {
                     <div className="p-4 flex-1 overflow-y-auto">
                         <div className="relative border-l border-gray-200 ml-3 space-y-6">
                             
-                            {data.timeline?.map((item: any, i: number) => {
+                            {data?.timeline?.map((item: any, i: number) => {
                                 const isRegistration = item.type === 'Registration';
                                 const isOPD = item.type === 'OPD Visit';
                                 const Icon = isRegistration ? User : (isOPD ? Activity : Calendar);
@@ -491,6 +490,6 @@ export default function DemographicsDashboard() {
                 </div>
             </div>
 
-        </div>
+        </div></WaitWhile>
     );
 }

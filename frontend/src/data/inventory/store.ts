@@ -3,13 +3,13 @@
  *
  * - The whole module is ONE JSON document, kept on the shared server (backend/data/store/inventory.json,
  *   see ../serverStore.ts), so every user sees the same data. It never touches the data of the other modules.
- * - The first time, the server copy is started from the starter data in seed.json.
+ * - Before it is loaded every list is empty (empty.json).
  * - Pages read with `useInv()` and write with `commit()`, which applies a change to a copy and keeps it only
  *   if no rule failed (an `InvError` is shown to the user and nothing is saved). One action = one save, so a
  *   GRN, its stock entries and its ledger lines are always sent to the server together.
  */
 import { useSyncExternalStore } from 'react';
-import seed from './seed.json';
+import empty from './empty.json';
 import { markChanged, registerStore } from '../serverStore';
 
 export type Rec = { id: string; [key: string]: any };
@@ -25,7 +25,7 @@ export class InvError extends Error {
   constructor(message: string) { super(message); this.name = 'InvError'; }
 }
 
-const fresh = (): InvDb => JSON.parse(JSON.stringify(seed)) as InvDb;
+const fresh = (): InvDb => JSON.parse(JSON.stringify(empty)) as InvDb;
 const SERVER_DB: InvDb = fresh();
 
 let state: InvDb | null = null;
@@ -35,19 +35,15 @@ const emit = () => listeners.forEach((l) => l());
 /** Sends the change to the shared server (a moment later, only the records that changed). */
 function persist() { markChanged('inventory'); }
 
-/** Data saved by an older version: keep every saved record, add starter masters it does not have yet, and new collections. */
+/** Data saved by an older version: keep every saved record and add the lists it did not have yet, empty. */
 function upgrade(saved: any): InvDb {
   const s = fresh(); const out: any = { ...s, ...saved };
-  for (const c of MASTER_COLLECTIONS) {
-    const have = new Set((saved[c] || []).map((r: Rec) => r.id));
-    out[c] = [...(saved[c] || []), ...s[c].filter((r) => !have.has(r.id))];
-  }
-  for (const c of DOC_COLLECTIONS) if (!Array.isArray(saved[c])) out[c] = s[c];
+  for (const c of [...MASTER_COLLECTIONS, ...DOC_COLLECTIONS]) if (!Array.isArray(saved[c])) out[c] = [];
   if (!saved.counters) out.counters = s.counters;
   return out as InvDb;
 }
 
-/** The data loaded from the server (pages are shown only after it is loaded); the starter data before that and on the server render. */
+/** The data loaded from the server; empty lists before that and on the server render. */
 function load(): InvDb { return state ?? SERVER_DB; }
 registerStore({ key: 'inventory', get: () => state, set: (next: InvDb) => { state = next; emit(); }, initial: fresh, upgrade });
 

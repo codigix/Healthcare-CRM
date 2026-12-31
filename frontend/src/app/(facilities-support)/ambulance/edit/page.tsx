@@ -1,5 +1,6 @@
 "use client";
 
+import { WaitWhile } from "@/components/Waiting";
 import { Suspense, useEffect, useState } from "react";
 
 import { ArrowLeft, Truck } from "lucide-react";
@@ -72,7 +73,7 @@ function EditAmbulanceContent() {
     };
 
     return (
-        <>
+        <WaitWhile when={!ready && !error}>
             <div className="space-y-6">
                 <div className="flex items-center gap-4">
                     <Link
@@ -218,7 +219,7 @@ function EditAmbulanceContent() {
                     </form>
                 </div>
             </div>
-        </>
+        </WaitWhile>
     );
 }
 

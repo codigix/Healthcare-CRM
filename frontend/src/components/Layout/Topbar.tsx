@@ -13,7 +13,7 @@ import MedixProAI from "@/components/MedixProAI";
 import Link from "next/link";
 import { useDb } from "@/data/db";
 import { fullName } from "@/data/receptionActions";
-import { emergencyVisits } from "@/features/consultation/EmergencyQueue";
+import { emergencyVisits } from "@/data/emergency";
 import { pendingTasks } from "@/features/common/pendingTasks";
 
 export default function Topbar() {
@@ -55,7 +55,7 @@ export default function Topbar() {
       const interval = setInterval(fetchNotifications, 20000);
       return () => clearInterval(interval);
     }
-  }, [user]);
+  }, [user?.id]); // not `user`: the remembered user is replaced by the same one from the server, which asked twice
 
   const handleMarkAsRead = async (id: string) => {
     try {

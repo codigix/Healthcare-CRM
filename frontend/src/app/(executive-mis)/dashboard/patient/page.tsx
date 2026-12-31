@@ -1,5 +1,6 @@
 "use client";
 
+import { WaitWhile } from "@/components/Waiting";
 import { useState, useEffect } from "react";
 import { useRouter } from "next/navigation";
 
@@ -292,14 +293,8 @@ export default function PatientDashboard() {
                     </p>
                 </div>
 
-                {loading ? (
-                    <div className="flex items-center justify-center h-64">
-                        <div className="flex flex-col items-center gap-2">
-                            <Loader className="animate-spin" size={24} />
-                            <p className="text-gray-400">Loading appointments...</p>
-                        </div>
-                    </div>
-                ) : error ? (
+                <WaitWhile when={loading}>
+                   {error ? (
                     <div className="bg-red-500/10 border border-red-500/20 rounded p-4 text-red-500">
                         {error}
                     </div>
@@ -772,7 +767,8 @@ export default function PatientDashboard() {
                             </div>
                         </div>
                     </>
-                )}
+                   )}
+                </WaitWhile>
             </div>
         </>
     );

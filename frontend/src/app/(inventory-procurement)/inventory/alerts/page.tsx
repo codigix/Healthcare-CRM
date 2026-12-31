@@ -1,10 +1,10 @@
 "use client";
 
+import { WaitWhile } from "@/components/Waiting";
 import { useState, useEffect } from "react";
 import { refillAPI } from "@/lib/api";
 import { Search, AlertTriangle, PackageX, Clock, Settings, ArrowRightLeft, CheckCircle2, Loader, Check, Play, CornerDownRight } from "lucide-react";
 import DataTable, { Column } from "@/components/UI/DataTable";
-import { TableSkeleton } from "@/components/UI/Skeleton";
 
 interface AlertItem {
   id: string;
@@ -519,15 +519,15 @@ export default function StockAlertsPage() {
               <p className="text-gray-400 text-sm mt-1">Verify hospital central operational stocks and approve/transfer drug batches to pharmacy cabinets.</p>
             </div>
 
-            {refillsLoading ? (
-              <TableSkeleton rows={6} cols={5} />
-            ) : refills.length === 0 ? (
+            <WaitWhile when={refillsLoading}>
+               {!refillsLoading && refills.length === 0 ? (
               <div className="text-center py-12 text-gray-500 italic text-sm">No pharmacy refill requests found.</div>
             ) : (
               <div className="overflow-x-auto">
-                <DataTable columns={columns_0} data={refills} enableLocalPagination />
+                <DataTable columns={columns_0} data={refills} enableLocalPagination isLoading={refillsLoading} />
               </div>
-            )}
+               )}
+            </WaitWhile>
           </div>
         ) : (
           <div>

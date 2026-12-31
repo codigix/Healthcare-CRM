@@ -1,4 +1,4 @@
-import type { NavItem } from "./types";
+import type { NavItem, NavSubItem } from "./types";
 import { adminMenu } from "./admin";
 import { doctorMenu } from "./doctor";
 import { nurseMenu } from "./nurse";
@@ -37,8 +37,25 @@ export function getSecondaryMenu(d: string): NavItem[] {
   return NO_SECONDARY.includes(d) ? [] : secondaryMenu;
 }
 
+/** Menu links whose page is not built yet: hidden until it exists. Take an address out of here once it has a page. */
+const NOT_BUILT = /^\/(crm\/(?!analytics\/campaign$)|staff(\/|$))/;
+const built = <T extends NavSubItem>(items: T[]): T[] => items
+  .map((i) => (i.subItems ? { ...i, subItems: built(i.subItems) } : i))
+  .filter((i) => (i.subItems ? i.subItems.length > 0 : !NOT_BUILT.test(i.href)));
+
+/** The pages of a menu entry, without the headings in between. */
+export const pagesOf = (i: NavSubItem): NavSubItem[] => (i.subItems?.length ? i.subItems.flatMap(pagesOf) : [i]);
+
+/** The href of a group is often only a path prefix without a page: its icon or tile opens the first page of the group. */
+export function targetOf(i: NavItem): string {
+  const pages = pagesOf(i);
+  return pages.some((p) => p.href === i.href) ? i.href : pages[0].href || "/";
+}
+
+export const getMenuForDepartment = (d: string): NavItem[] => built(menuOf(d));
+
 /** Same match order as the original if/else-if chain in Sidebar.tsx. */
-export function getMenuForDepartment(d: string): NavItem[] {
+function menuOf(d: string): NavItem[] {
   if (d === 'admin' || d === 'administration') return adminMenu;
   else if (d === 'doctor' || d === 'clinical' || d === 'clinical services') return doctorMenu;
   else if (d === 'nurse' || d === 'nursing' || d === 'nursing & patient care') return nurseMenu;

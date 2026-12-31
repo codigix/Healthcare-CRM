@@ -1398,3 +1398,28 @@ body .erp-shell ::-webkit-scrollbar-track, body.light .erp-shell ::-webkit-scrol
 .ecl-crud::-webkit-scrollbar-track { background: transparent; }
 .ecl-crud::-webkit-scrollbar-thumb { background: #1f8ee3; border-radius: 4px; }
 .ecl-crud::-webkit-scrollbar-button { display: none; width: 0; height: 0; }
+
+/* The table outline waits 0.1 s, so a page that opens at once does not flicker. It stands still: dozens of moving shimmers delayed the data by up to 0.2 s. */
+@keyframes late-outline { from { visibility: hidden; } }
+.late-outline { animation: late-outline .1s linear .1s both; }
+.late-outline .skeleton::after { content: none; }
+
+/* ---- Waiting.tsx: the page is here, its data is not. Only the places that need the data show it. ---- */
+::highlight(waiting) { color: transparent; -webkit-text-fill-color: transparent; background-color: rgba(132, 149, 171, .25); }
+@keyframes wait-spin { to { transform: rotate(360deg); } }
+@keyframes wait-pulse { 50% { opacity: .45; } }
+/* Wins from every text colour, also those with !important. */
+[data-wait] { -webkit-text-fill-color: transparent !important; }
+[data-wait] > * { visibility: hidden; }
+[data-wait]::before { content: ""; box-sizing: border-box; display: inline-block; width: 16px; height: 16px; border: 2px solid rgba(132, 149, 171, .35); border-top-color: #0f766e; border-radius: 50%; animation: wait-spin .8s linear infinite; }
+/* No width of its own, so nothing moves when the value takes its place. */
+[data-wait="value"]::before { margin-right: -16px; vertical-align: middle; }
+[data-wait="text"] { position: relative; min-height: 20px; background: none !important; border-color: transparent !important; }
+[data-wait="text"]::before { position: absolute; top: calc(50% - 8px); left: calc(50% - 8px); }
+/* The rows of a table under its own head. */
+[data-wait="rows"], [data-waiting="loading"] tbody:empty { height: 200px; background: repeating-linear-gradient(transparent 0 13px, rgba(132, 149, 171, .2) 13px 27px, transparent 27px 40px); animation: wait-pulse 1.4s ease-in-out infinite; }
+[data-wait="rows"]::before { display: none; }
+[data-waiting="failed"] [data-wait]::before { -webkit-text-fill-color: #7f1d1d; content: "–"; width: auto; height: auto; border: 0; animation: none; color: #7f1d1d; }
+[data-waiting="failed"] [data-wait="text"]::before, [data-waiting="failed"] [data-wait="rows"]::before { content: "Not loaded"; display: inline; position: static; font-size: 13px; }
+[data-waiting="failed"] [data-wait="rows"] { height: auto; background: none; animation: none; }
+@media (prefers-reduced-motion: reduce) { [data-wait]::before, [data-wait="rows"], [data-waiting] tbody:empty { animation-duration: 3s; } }

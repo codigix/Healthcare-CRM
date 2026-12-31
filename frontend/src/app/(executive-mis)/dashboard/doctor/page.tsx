@@ -244,7 +244,7 @@ export default function DoctorDashboard() {
         <Stat icon={Users} label="My patients" value={myPatients.length} note={`${admitted.length} admitted under you`} tone="bg-amber-500/10 text-amber-500" href="/patients" />
         <Stat icon={ClipboardList} label="Follow-ups to review" value={fus.length} note={`${fuDue.length} due or overdue`} tone="bg-purple-500/10 text-purple-500" href="/dashboard/doctor" />
         <Stat icon={AlertCircle} label="Incomplete visits" value={carried.length} note={`${missed.length} booking${missed.length === 1 ? '' : 's'} never attended`} tone="bg-amber-500/10 text-amber-500" href="/doctor/appointments/today?view=incomplete" />
-        <Stat icon={ClipboardList} label="Prescriptions to finish" value={unsent.length} note={`${unsent.filter((r) => r.status === 'Draft').length} draft, ${unsent.filter((r) => r.status === 'Approved').length} approved not sent`} tone="bg-indigo-500/10 text-indigo-500" href="/prescriptions/create" />
+        <Stat icon={ClipboardList} label="Prescriptions to finish" value={unsent.length} note={`${unsent.filter((r) => r.status === 'Draft').length} draft, ${unsent.filter((r) => r.status === 'Approved').length} approved not sent`} tone="bg-indigo-500/10 text-indigo-500" href="/prescriptions/all" />
         <Stat icon={Activity} label="Test reports ready" value={ready.length} note="lab and radiology, last 7 days" tone="bg-emerald-500/10 text-emerald-500" href="/diagnostics/patient-reports/laboratory" />
       </div>
 

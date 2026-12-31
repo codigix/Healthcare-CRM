@@ -9,7 +9,6 @@
  * - When the backend is built, only this file changes: the same functions will call the API.
  */
 import { useSyncExternalStore } from 'react';
-import { buildSeed, buildReceptionSeed, buildClinicalSeed } from './seed';
 import { slotError, todayStr } from './slots';
 import { markChanged, refreshNow, registerStore } from './serverStore';
 
@@ -54,23 +53,14 @@ const emit = () => listeners.forEach((l) => l());
 /** Sends the change to the shared server (a moment later, only the records that changed). */
 function persist() { markChanged('hospital-admin'); }
 
-/** Data saved by an older version: keep every saved record and add the starter data of modules it did not have yet. */
-function upgradeDb(saved: any): Db {
-  const merged: Db = { ...emptyDb(), ...saved };
-  // Data saved before Module B existed: add the reception starter data, keep every admin edit.
-  const missing = RECEPTION_COLLECTIONS.filter((c) => saved[c] === undefined);
-  if (missing.length) { const seed = buildReceptionSeed(merged); for (const c of missing) merged[c] = seed[c]; }
-  // Data saved before the clinical records existed: add the starter prescriptions and lab orders.
-  const missingClin = CLINICAL_COLLECTIONS.filter((c) => saved[c] === undefined);
-  if (missingClin.length) { const cs = buildClinicalSeed(merged); for (const c of missingClin) merged[c] = cs[c]; }
-  return merged;
-}
+/** Data saved by an older version: keep every saved record and add the lists it did not have yet, empty. */
+const upgradeDb = (saved: any): Db => ({ ...emptyDb(), ...saved });
 
-/** The data loaded from the server (pages are shown only after it is loaded); empty lists before that and on the server render. */
+/** The data loaded from the server; empty lists before that and on the server render. */
 function load(): Db { return state ?? SERVER_DB; }
 registerStore({
   key: 'hospital-admin', get: () => state, set: (next: Db) => { state = next; emit(); },
-  initial: () => ({ ...emptyDb(), ...buildSeed() }), // collections without starter data (e.g. samples) start as empty lists
+  initial: emptyDb,
   upgrade: upgradeDb,
 });
 

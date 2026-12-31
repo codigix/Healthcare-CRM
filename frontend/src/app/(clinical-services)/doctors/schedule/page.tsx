@@ -1,5 +1,6 @@
 "use client";
 
+import { WaitWhile } from "@/components/Waiting";
 import { useState, useEffect } from "react";
 
 import {
@@ -7,12 +8,10 @@ import {
    ChevronLeft,
    ChevronRight,
    Plus,
-   Loader,
 } from "lucide-react";
 import Link from "next/link";
 import { doctorAPI, appointmentAPI } from "@/lib/api";
 import DataTable, { Column } from "@/components/UI/DataTable";
-import { TableSkeleton } from "@/components/UI/Skeleton";
 
 interface Doctor {
    id: string;
@@ -288,10 +287,7 @@ export default function DoctorSchedulePage() {
 
                      <div className="mt-6 pt-6 border-t border-dark-tertiary">
                         <h4 className="font-semibold mb-4">Filter by Doctor</h4>
-                        {doctorsLoading ? (
-                           <TableSkeleton rows={6} cols={5} />
-                        ) : (
-                           <select
+                        <select
                               value={selectedDoctor}
                               onChange={(e) => setSelectedDoctor(e.target.value)}
                               className="input-field w-full"
@@ -303,7 +299,6 @@ export default function DoctorSchedulePage() {
                                  </option>
                               ))}
                            </select>
-                        )}
                      </div>
 
                      <Link
@@ -425,14 +420,8 @@ export default function DoctorSchedulePage() {
                            </div>
                         )}
 
-                     {loading ? (
-                        <div className="flex items-center justify-center h-64 text-gray-400">
-                           <div className="flex flex-col items-center gap-2">
-                              <Loader size={24} className="animate-spin" />
-                              <p>Loading schedule...</p>
-                           </div>
-                        </div>
-                     ) : error ? (
+                     <WaitWhile when={loading}>
+                        {error ? (
                         <div className="bg-red-500/10 border border-red-500/20 rounded p-4 text-red-500">
                            {error}
                         </div>
@@ -629,7 +618,8 @@ export default function DoctorSchedulePage() {
                         <div className="overflow-x-auto">
                            <DataTable columns={columns_0} data={appointments} enableLocalSearch enableLocalPagination isLoading={doctorsLoading} />
                         </div>
-                     )}
+                        )}
+                     </WaitWhile>
                   </div>
                </div>
             </div>

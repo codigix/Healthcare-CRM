@@ -1,5 +1,6 @@
 "use client";
 
+import { WaitWhile } from "@/components/Waiting";
 import { useState, useEffect } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { useAuthStore } from "@/lib/store";
@@ -407,17 +408,8 @@ export default function ConsultationPage() {
     };
   };
 
-  if (loading) {
-    return (
-      <div className="flex flex-col items-center justify-center min-h-[60vh] text-gray-400 space-y-4">
-        <div className="w-12 h-12 border-4 border-emerald-500 border-t-transparent rounded-full animate-spin"></div>
-        <p className="text-base font-semibold animate-pulse">Retrieving Patient Clinical Records...</p>
-      </div>
-    );
-  }
-
   return (
-    <div className="space-y-6 pb-20">
+    <WaitWhile when={loading}><div className="space-y-6 pb-20">
       {/* Sticky Consultation Control Bar */}
       <div className="sticky top-0 z-30 flex flex-col md:flex-row md:items-center justify-between gap-4 bg-dark-secondary border border-dark-tertiary/60 p-4 roundedadow-lg backdrop-blur-md">
         <div className="flex items-center gap-2">
@@ -1334,6 +1326,6 @@ export default function ConsultationPage() {
           );
         })()}
       </Modal>
-    </div>
+    </div></WaitWhile>
   );
 }

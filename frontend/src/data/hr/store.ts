@@ -1,12 +1,12 @@
 /**
  * JSON database for the Human Resources module.
  * The whole module is ONE JSON document, kept on the shared server (backend/data/store/hr.json, see ../serverStore.ts),
- * so every user sees the same data. It never touches the data of the other modules. The first time, the server copy is
- * started from the starter data in seed.json. Pages read with useHr() and write with commit(), which applies a change
+ * so every user sees the same data. It never touches the data of the other modules. Before it is
+ * loaded every list is empty (empty.json). Pages read with useHr() and write with commit(), which applies a change
  * to a copy and keeps it only if no rule failed (an HrError is shown to the user); the change is then sent to the server.
  */
 import { useSyncExternalStore } from 'react';
-import seed from './seed.json';
+import empty from './empty.json';
 import { markChanged, registerStore } from '../serverStore';
 
 export type Rec = { id?: any; [key: string]: any };
@@ -22,7 +22,7 @@ export class HrError extends Error { constructor(message: string) { super(messag
 
 /** Recruitment and onboarding are no longer part of the workflow: an employee is Active as soon as registered. */
 const retire = (db: any) => { db.weekRosters ||= []; for (const e of db.employees || []) if (e.status === 'Onboarding') e.status = 'Active'; return db as HrDb; };
-const fresh = (): HrDb => retire(JSON.parse(JSON.stringify(seed)));
+const fresh = (): HrDb => retire(JSON.parse(JSON.stringify(empty)));
 const SERVER_DB: HrDb = fresh();
 let state: HrDb | null = null;
 const listeners = new Set<() => void>();
@@ -51,32 +51,16 @@ function migratePf(out: any) {
     a.pfMembershipDate ??= ''; a.prevPfMember ??= false; a.epsEligibleFrom ??= '';
   }
 }
-/** Adds the starter employee Aarav Deshmukh (joined 05-11-2026, with his salary, documents and November attendance) to already saved data, without touching anything else. */
-function addDemoEmployee(out: any, s: HrDb) {
-  // his salary is left for you to assign by hand: take back the one an earlier version added automatically
-  out.payAssign = (out.payAssign || []).filter((p: Rec) => !String(p.id).startsWith('pas_aarav_'));
-  const src: Rec | undefined = s.employees.find((e: Rec) => e.firstName === 'Aarav' && e.lastName === 'Deshmukh');
-  if (!src || out.employees.some((e: Rec) => e.firstName === 'Aarav' && e.lastName === 'Deshmukh')) return;
-  const id = 'emp_aarav'; const own = (r: Rec) => r.employeeId === src.id;
-  const clone = (rows: Rec[], tag: string) => rows.filter(own).map((r, i) => ({ ...JSON.parse(JSON.stringify(r)), id: `${tag}_aarav_${i + 1}`, employeeId: id }));
-  out.employees = [...out.employees, { ...JSON.parse(JSON.stringify(src)), id, code: nextCode(out.employees, 'code', 'EMP') }];
-  out.documents = [...(out.documents || []), ...clone(s.documents, 'doc')];
-  out.assignments = [...(out.assignments || []), ...clone(s.assignments, 'asg')];
-  const have = new Set((out.attendance || []).filter((a: Rec) => a.employeeId === id).map((a: Rec) => a.date));
-  out.attendance = [...(out.attendance || []), ...clone(s.attendance, 'att').filter((a: Rec) => !have.has(a.date))];
-}
-/** Data saved by an older version: keep every saved record, add starter masters it does not have yet, and new collections. */
+/** Data saved by an older version: keep every saved record and add the lists it did not have yet, empty. */
 function upgrade(saved: any): HrDb {
   const s = fresh(); const out: any = { ...s, ...saved };
-  for (const c of MASTER_COLLECTIONS) { const have = new Set((saved[c] || []).map((r: Rec) => r.id)); out[c] = [...(saved[c] || []), ...s[c].filter((r) => !have.has(r.id))]; }
-  for (const c of DOC_COLLECTIONS) if (!Array.isArray(saved[c])) out[c] = s[c] || [];
+  for (const c of [...MASTER_COLLECTIONS, ...DOC_COLLECTIONS]) if (!Array.isArray(saved[c])) out[c] = [];
   if (!saved.counters) out.counters = s.counters;
   out.settings = { ...s.settings, ...(saved.settings || {}) };
   migratePf(out);
-  addDemoEmployee(out, s);
   return retire(out);
 }
-/** The data loaded from the server (pages are shown only after it is loaded); the starter data before that and on the server render. */
+/** The data loaded from the server; empty lists before that and on the server render. */
 function load(): HrDb { return state ?? SERVER_DB; }
 registerStore({ key: 'hr', get: () => state, set: (next: HrDb) => { state = next; emit(); }, initial: fresh, upgrade });
 const subscribe = (l: () => void) => { listeners.add(l); return () => { listeners.delete(l); }; };

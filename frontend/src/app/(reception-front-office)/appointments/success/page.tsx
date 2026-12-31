@@ -1,5 +1,6 @@
 "use client";
 
+import { WaitWhile } from "@/components/Waiting";
 import { useState, useEffect } from "react";
 import { useSearchParams, useRouter } from "next/navigation";
 
@@ -94,17 +95,7 @@ export default function AppointmentSuccessPage() {
         }
     };
 
-    if (loading) {
-        return (
-            <>
-                <div className="flex items-center justify-center py-20">
-                    <div className="text-gray-400">Loading appointment details...</div>
-                </div>
-            </>
-        );
-    }
-
-    if (error || !appointment) {
+    if (!loading && (error || !appointment)) {
         return (
             <>
                 <div className="space-y-6">
@@ -124,14 +115,14 @@ export default function AppointmentSuccessPage() {
         );
     }
 
-    const formattedDate = new Date(appointment.date).toLocaleDateString("en-US", {
+    const formattedDate = new Date(appointment?.date).toLocaleDateString("en-US", {
         year: "numeric",
         month: "long",
         day: "numeric",
     });
 
     return (
-        <>
+        <WaitWhile when={loading}>
             <div className="space-y-6">
                 <div className="flex items-center justify-between">
                     <Link href="/appointments/all">
@@ -163,7 +154,7 @@ export default function AppointmentSuccessPage() {
                         <div className="space-y-4">
                             <div className="flex justify-between items-start">
                                 <span className="text-gray-400">Name</span>
-                                <span className="font-medium text-right">{patient?.name || appointment.patient?.name}</span>
+                                <span className="font-medium text-right">{patient?.name || appointment?.patient?.name}</span>
                             </div>
 
                             {patient?.age && (
@@ -215,28 +206,28 @@ export default function AppointmentSuccessPage() {
                                 <span className="text-gray-400">Time</span>
                                 <span className="font-medium flex items-center gap-2">
                                     <Clock size={16} />
-                                    {appointment.time}
+                                    {appointment?.time}
                                 </span>
                             </div>
 
                             <div className="flex justify-between items-start">
                                 <span className="text-gray-400">Status</span>
                                 <span className="px-3 py-1 rounded-full text-xs font-medium bg-emerald-500/20 text-emerald-500">
-                                    {appointment.status}
+                                    {appointment?.status}
                                 </span>
                             </div>
 
-                            {appointment.tokenNumber && (
+                            {appointment?.tokenNumber && (
                                 <div className="flex justify-between items-start">
                                     <span className="text-gray-400">Token Number</span>
-                                    <span className="text-2xl  text-emerald-500">{appointment.tokenNumber}</span>
+                                    <span className="text-2xl  text-emerald-500">{appointment?.tokenNumber}</span>
                                 </div>
                             )}
 
-                            {appointment.roomId && (
+                            {appointment?.roomId && (
                                 <div className="flex justify-between items-start">
                                     <span className="text-gray-400">Room</span>
-                                    <span className="font-medium">{appointment.roomId}</span>
+                                    <span className="font-medium">{appointment?.roomId}</span>
                                 </div>
                             )}
                         </div>
@@ -250,14 +241,14 @@ export default function AppointmentSuccessPage() {
 
                         <div className="flex items-center gap-4">
                             <div className="w-16 h-16 rounded-full bg-blue-500/20 flex items-center justify-center text-blue-500 font-semibold text-xl">
-                                {appointment.doctor?.name?.charAt(0) || "?"}
+                                {appointment?.doctor?.name?.charAt(0) || "?"}
                             </div>
                             <div>
-                                <h4 className="text-lg font-semibold">Dr. {appointment.doctor?.name || "Unassigned"}</h4>
-                                {appointment.notes && (
+                                <h4 className="text-lg font-semibold">Dr. {appointment?.doctor?.name || "Unassigned"}</h4>
+                                {appointment?.notes && (
                                     <p className="text-gray-400 text-sm mt-1 flex items-start gap-2">
                                         <FileText size={14} className="mt-0.5 flex-shrink-0" />
-                                        {appointment.notes}
+                                        {appointment?.notes}
                                     </p>
                                 )}
                             </div>
@@ -280,6 +271,6 @@ export default function AppointmentSuccessPage() {
                     </Link>
                 </div>
             </div>
-        </>
+        </WaitWhile>
     );
 }

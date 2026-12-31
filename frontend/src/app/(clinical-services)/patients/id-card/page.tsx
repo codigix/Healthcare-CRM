@@ -1,5 +1,6 @@
 "use client";
 
+import { WaitWhile } from "@/components/Waiting";
 import { useState, useEffect } from "react";
 import { patientAPI } from "@/lib/api";
 import { useSearchParams, useRouter } from "next/navigation";
@@ -8,7 +9,6 @@ import {
     Download, ChevronDown, User, Printer, Mail, Check, AlertCircle, X,
     Eye, RefreshCw, Send, PhoneCall, Smartphone, FileText
 } from "lucide-react";
-import { DetailPageSkeleton } from "@/components/UI/Skeleton";
 
 export default function PatientIdCard() {
     const searchParams = useSearchParams();
@@ -51,17 +51,16 @@ export default function PatientIdCard() {
         setTimeout(() => setToast(prev => ({ ...prev, show: false })), 3000);
     };
 
-    if (loading) return <DetailPageSkeleton />;
-    if (!patientData) return <div className="p-8 text-center text-red-500">No patient data found.</div>;
+    if (!loading && !patientData) return <div className="p-8 text-center text-red-500">No patient data found.</div>;
 
-    const p = patientData.personal || {};
-    const mp = patientData.medicalProfile || {};
+    const p = patientData?.personal || {};
+    const mp = patientData?.medicalProfile || {};
     const age = p.dob ? Math.floor((new Date().getTime() - new Date(p.dob).getTime()) / 31557600000) : '-';
 
     const formatDate = (d: string) => d ? new Date(d).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '-';
 
     return (
-        <div className="bg-[#f8fafc] min-h-screen p-4 -m-6 pb-24 relative overflow-y-auto">
+        <WaitWhile when={loading}><div className="bg-[#f8fafc] min-h-screen p-4 -m-6 pb-24 relative overflow-y-auto">
             <PatientTabs patientId={patientId} />
             {toast.show && (
                 <div className={`fixed top-4 right-4 z-50 flex items-center gap-2 px-4 py-3 rounded-lg shadow-lg border transition-opacity duration-300 ${toast.type === 'success' ? 'bg-green-50 border-green-200 text-green-800' : 'bg-red-50 border-red-200 text-red-800'}`}>
@@ -394,6 +393,6 @@ export default function PatientIdCard() {
                 </div>
             </div>
 
-        </div>
+        </div></WaitWhile>
     );
 }

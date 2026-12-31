@@ -1,0 +1,345 @@
+{
+ "counters": {},
+ "settings": {
+  "establishment": {
+   "name": "MedixPro Hospital",
+   "pan": "AAACM1234F",
+   "tan": "PUNM12345A",
+   "pfCode": "MHBAN0012345000",
+   "esiCode": "31000123450001001",
+   "address": "Shivaji Nagar, Pune, Maharashtra",
+   "payDay": 1
+  },
+  "epf": {
+   "enabled": true,
+   "employeePct": 12,
+   "epsPct": 8.33,
+   "edliPct": 0.5,
+   "adminPct": 0.5,
+   "wageCeiling": 15000,
+   "epsCeiling": 15000,
+   "edliCeiling": 15000,
+   "ceilings": [
+    {
+     "from": "2026-09-17",
+     "epf": 25000,
+     "eps": 15000,
+     "edli": 25000,
+     "note": "S.O. 5109(E): EPF & EDLI ceiling to 25,000; EPS pensionable wage retained at 15,000"
+    }
+   ]
+  },
+  "esi": {
+   "enabled": true,
+   "employeePct": 0.75,
+   "employerPct": 3.25,
+   "wageCeiling": 21000,
+   "disabledCeiling": 25000
+  },
+  "pt": {
+   "enabled": true,
+   "states": {
+    "Maharashtra": {
+     "slabs": [
+      {
+       "gender": "M",
+       "from": 0,
+       "to": 7500,
+       "amount": 0
+      },
+      {
+       "gender": "M",
+       "from": 7501,
+       "to": 10000,
+       "amount": 175
+      },
+      {
+       "gender": "M",
+       "from": 10001,
+       "to": null,
+       "amount": 200,
+       "feb": 300
+      },
+      {
+       "gender": "F",
+       "from": 0,
+       "to": 25000,
+       "amount": 0
+      },
+      {
+       "gender": "F",
+       "from": 25001,
+       "to": null,
+       "amount": 200,
+       "feb": 300
+      }
+     ]
+    },
+    "Karnataka": {
+     "slabs": [
+      {
+       "gender": "Any",
+       "from": 0,
+       "to": 24999,
+       "amount": 0
+      },
+      {
+       "gender": "Any",
+       "from": 25000,
+       "to": null,
+       "amount": 200
+      }
+     ]
+    },
+    "Gujarat": {
+     "slabs": [
+      {
+       "gender": "Any",
+       "from": 0,
+       "to": 12000,
+       "amount": 0
+      },
+      {
+       "gender": "Any",
+       "from": 12001,
+       "to": null,
+       "amount": 200
+      }
+     ]
+    },
+    "Telangana": {
+     "slabs": [
+      {
+       "gender": "Any",
+       "from": 0,
+       "to": 15000,
+       "amount": 0
+      },
+      {
+       "gender": "Any",
+       "from": 15001,
+       "to": 20000,
+       "amount": 150
+      },
+      {
+       "gender": "Any",
+       "from": 20001,
+       "to": null,
+       "amount": 200
+      }
+     ]
+    },
+    "Tamil Nadu": {
+     "slabs": [
+      {
+       "gender": "Any",
+       "from": 0,
+       "to": 21000,
+       "amount": 0
+      },
+      {
+       "gender": "Any",
+       "from": 21001,
+       "to": null,
+       "amount": 208
+      }
+     ]
+    },
+    "Not applicable": {
+     "slabs": []
+    }
+   }
+  },
+  "lwf": {
+   "enabled": true,
+   "states": {
+    "Maharashtra": {
+     "months": [
+      6,
+      12
+     ],
+     "employee": 25,
+     "employer": 75
+    },
+    "Karnataka": {
+     "months": [
+      12
+     ],
+     "employee": 20,
+     "employer": 40
+    },
+    "Gujarat": {
+     "months": [
+      6,
+      12
+     ],
+     "employee": 6,
+     "employer": 12
+    },
+    "Telangana": {
+     "months": [
+      12
+     ],
+     "employee": 2,
+     "employer": 5
+    },
+    "Tamil Nadu": {
+     "months": [
+      12
+     ],
+     "employee": 10,
+     "employer": 20
+    },
+    "Not applicable": {
+     "months": [],
+     "employee": 0,
+     "employer": 0
+    }
+   }
+  },
+  "tds": {
+   "cess": 4,
+   "new": {
+    "std": 75000,
+    "slabs": [
+     [
+      0,
+      400000,
+      0
+     ],
+     [
+      400000,
+      800000,
+      5
+     ],
+     [
+      800000,
+      1200000,
+      10
+     ],
+     [
+      1200000,
+      1600000,
+      15
+     ],
+     [
+      1600000,
+      2000000,
+      20
+     ],
+     [
+      2000000,
+      2400000,
+      25
+     ],
+     [
+      2400000,
+      null,
+      30
+     ]
+    ],
+    "rebateLimit": 1200000,
+    "rebateMax": 60000,
+    "surcharge": [
+     [
+      5000000,
+      10
+     ],
+     [
+      10000000,
+      15
+     ],
+     [
+      20000000,
+      25
+     ]
+    ]
+   },
+   "old": {
+    "std": 50000,
+    "slabs": [
+     [
+      0,
+      250000,
+      0
+     ],
+     [
+      250000,
+      500000,
+      5
+     ],
+     [
+      500000,
+      1000000,
+      20
+     ],
+     [
+      1000000,
+      null,
+      30
+     ]
+    ],
+    "rebateLimit": 500000,
+    "rebateMax": 12500,
+    "surcharge": [
+     [
+      5000000,
+      10
+     ],
+     [
+      10000000,
+      15
+     ],
+     [
+      20000000,
+      25
+     ],
+     [
+      50000000,
+      37
+     ]
+    ]
+   },
+   "limits": {
+    "c80": 150000,
+    "nps1b": 50000,
+    "dSelf": 25000,
+    "dSelfSenior": 50000,
+    "dParents": 25000,
+    "dParentsSenior": 50000,
+    "homeLoan": 200000,
+    "hraMetro": 50,
+    "hraNonMetro": 40,
+    "npsEmployerNew": 14,
+    "npsEmployerOld": 10
+   }
+  }
+ },
+ "departments": [],
+ "designations": [],
+ "shifts": [],
+ "leaveTypes": [],
+ "holidays": [],
+ "salaryComponents": [],
+ "salaryStructures": [],
+ "requisitions": [],
+ "candidates": [],
+ "interviews": [],
+ "employees": [],
+ "documents": [],
+ "credentials": [],
+ "onboarding": [],
+ "assignments": [],
+ "rosters": [],
+ "attendance": [],
+ "locks": [],
+ "leaves": [],
+ "declarations": [],
+ "payAssign": [],
+ "runs": [],
+ "cycles": [],
+ "reviews": [],
+ "compliance": [],
+ "exits": [],
+ "history": []
+}

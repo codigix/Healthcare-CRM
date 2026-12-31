@@ -10,6 +10,7 @@ import QuickCheckup, { EmergencyEditDialog, TRIAGE, erRequestOf } from './QuickC
 import { ageOf, fullName, patientOf, staffName, tokenLabel } from '@/data/receptionActions';
 import { encounterOf, isActive, startConsultation } from '@/data/consultation';
 import { todayStr } from '@/data/slots';
+import { arrivedAt, emergencyVisits } from '@/data/emergency';
 import { useMounted } from '@/features/admin/ui';
 import { myDoctorId } from '@/features/doctor/DoctorAppointments';
 
@@ -18,17 +19,6 @@ import { myDoctorId } from '@/features/doctor/DoctorAppointments';
 
 const RED = '#d32f2f';
 const since = (iso: string, now: number) => { const t = Date.parse(iso); if (!t) return ''; const m = Math.max(0, Math.round((now - t) / 60000)); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} h ${m % 60} min`; };
-const arrivedAt = (a: Row) => String(a.checkedInAt || a.bookedAt || `${a.date}T${a.time || '00:00'}:00`);
-
-/** Today's Emergency visits, waiting first (longest wait on top), then in consultation, then seen. */
-export function emergencyVisits(db: Db) {
-  const t = todayStr();
-  const rank = (a: Row, e?: Row) => (!e && a.status === 'Booked' ? 1 : !e ? 0 : isActive(e) ? 2 : 3);
-  return db.appointments
-    .filter((a) => a.visitType === 'Emergency' && a.date === t && !['Cancelled', 'No-show'].includes(String(a.status)))
-    .map((a) => { const e = db.encounters.find((x) => x.appointmentId === a.id); return { a, e, p: patientOf(db, a.patientId), r: rank(a, e) }; })
-    .sort((x, y) => x.r - y.r || arrivedAt(x.a).localeCompare(arrivedAt(y.a)));
-}
 
 /** Red alert strip for doctors: emergency patients waiting to be seen. Renders nothing when there are none. */
 export function EmergencyAlert({ compact = false }: { compact?: boolean }) {

@@ -38,8 +38,9 @@ export const doctorMenu: NavItem[] = [
         href: "/prescriptions/all",
         subItems: [
           { label: "Create Prescription", href: "/prescriptions/create" },
-          { label: "Prescription History", href: "/prescriptions/all" },
-          { label: "Medicine List", href: "/pharmacy/medicines" },
+          { label: "Prescription List", href: "/prescriptions/all" },
+          { label: "Prescription History", href: "/prescriptions/history" },
+          { label: "Medicine List", href: "/prescriptions/medicine-list" },
         ]
       },
       {

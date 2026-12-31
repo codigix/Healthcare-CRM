@@ -1,5 +1,6 @@
 "use client";
 
+import { WaitWhile } from "@/components/Waiting";
 import { useState, useEffect } from "react";
 import { patientAPI, consentAPI } from "@/lib/api";
 import { useSearchParams, useRouter } from "next/navigation";
@@ -83,12 +84,11 @@ export default function ConsentAndForms() {
     const handleCaptureSignature = () => showToast("Initializing Digital Signature Pad...", "success");
     const handleCreateConsent = () => showToast("Opening Consent Template library...", "success");
 
-    if (loading) return <div className="p-8 text-center text-gray-500">Loading consents...</div>;
-    if (!patientData) return <div className="p-8 text-center text-red-500">No patient data found.</div>;
+    if (!loading && !patientData) return <div className="p-8 text-center text-red-500">No patient data found.</div>;
 
-    const p = patientData.personal || {};
-    const ins = patientData.insurance || {};
-    const mp = patientData.medicalProfile || {};
+    const p = patientData?.personal || {};
+    const ins = patientData?.insurance || {};
+    const mp = patientData?.medicalProfile || {};
     const age = p.dob ? Math.floor((new Date().getTime() - new Date(p.dob).getTime()) / 31557600000) : '-';
 
     const formatDate = (d: string) => d ? new Date(d).toLocaleDateString('en-GB', { day: '2-digit', month: 'short', year: 'numeric' }) : '-';
@@ -146,7 +146,7 @@ export default function ConsentAndForms() {
     };
 
     return (
-        <div className="bg-[#f8fafc] min-h-screen p-4 -m-6 pb-24 relative overflow-y-auto">
+        <WaitWhile when={loading}><div className="bg-[#f8fafc] min-h-screen p-4 -m-6 pb-24 relative overflow-y-auto">
             <PatientTabs patientId={patientId || ''} />
 
             {/* Hidden File Input for Uploads */}
@@ -436,6 +436,6 @@ export default function ConsentAndForms() {
                 </div>
             </div>
 
-        </div>
+        </div></WaitWhile>
     );
 }

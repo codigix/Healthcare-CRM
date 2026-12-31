@@ -1,5 +1,6 @@
 "use client";
 
+import { WaitWhile } from "@/components/Waiting";
 import { toast } from "@/lib/toast";
 import { useState, useEffect } from "react";
 import { appointmentAPI, doctorAPI, patientAPI, recordsAPI, roomAllotmentAPI } from "@/lib/api";
@@ -582,13 +583,11 @@ export default function AllAppointmentsPage() {
                   </button>
                </div>
 
-               {loading && appointments.length === 0 ? (
-                  <div className="text-center py-12 text-gray-400">Loading appointments...</div>
-               ) : (
+               <WaitWhile when={loading && appointments.length === 0}>
                   <div className="overflow-x-auto">
                      <DataTable columns={columns_0} data={filteredAppointments} enableLocalPagination isLoading={loading} />
                   </div>
-               )}
+               </WaitWhile>
 
                <div className="flex justify-between items-center my-3 my-3 mt-6 pt-4 border-t border-dark-tertiary">
                   <p className="text-gray-400 text-sm">

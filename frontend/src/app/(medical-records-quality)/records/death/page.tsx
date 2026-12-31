@@ -1,5 +1,6 @@
 "use client";
 
+import { WaitWhile } from "@/components/Waiting";
 import { parseDetails } from "@/lib/parseDetails";
 import { toast } from "@/lib/toast";
 import { useState, useEffect } from "react";
@@ -16,7 +17,6 @@ import {
 import Link from "next/link";
 import { recordsAPI } from "@/lib/api";
 import DataTable, { Column } from "@/components/UI/DataTable";
-import { TableSkeleton } from "@/components/UI/Skeleton";
 
 interface DeathRecord {
    id: string;
@@ -232,9 +232,8 @@ export default function DeathRecordsPage() {
                   </button>
                </div>
 
-               {loading ? (
-                  <TableSkeleton rows={6} cols={5} />
-               ) : filteredRecords.length === 0 ? (
+               <WaitWhile when={loading}>
+                  {!loading && filteredRecords.length === 0 ? (
                   <div className="text-center py-8 text-gray-400">
                      No records found
                   </div>
@@ -242,7 +241,8 @@ export default function DeathRecordsPage() {
                   <div className="overflow-x-auto">
                      <DataTable columns={columns_0} data={filteredRecords} enableLocalPagination isLoading={loading} />
                   </div>
-               )}
+                  )}
+               </WaitWhile>
 
                <div className="mt-4 flex justify-between items-center my-3 my-3 text-mdtext-gray-400">
                   <span>Showing {filteredRecords.length} records</span>

@@ -13,6 +13,8 @@ import {
   BB_TESTS, DOWNLOAD_PURPOSES, TRACING_TYPES, addTracing, bbResult, buildGroupCard, buildIndexPdf, bundleFileName, cardioSummary, cardioType, crossMatchMismatch, dataUrlBytes, deptOf,
   groupDiscrepancy, groupOf, groupingsOf, isBloodBank, logDownload, makeZip, nextDeskStep, pdfNameOf, pdfOf, removeTracing, reportState, type CardioType, type ReportDept,
 } from '@/data/reportCenter';
+import { fileOf, fileSize } from '@/data/files';
+import { toast } from '@/lib/toast';
 import { useMounted } from '@/features/admin/ui';
 import { ErrorLine, Field, Modal, Shell, Tile, Toast } from './SamplePages';
 import ReportViewer from './ReportViewer';
@@ -37,7 +39,7 @@ function ReportActions({ o, by, onView, prefix }: { o: Row; by: string; onView: 
   return <>
     {next && <Link href={next.href} className="inv-top" style={{ display: 'inline-block' }} data-testid={`${prefix}-next-${o.id}`}>{next.label}</Link>}
     {pdf && <> <button type="button" className={released ? 'inv-top' : 'inv-act'} onClick={() => onView(o)} data-testid={`${prefix}-view-${o.id}`}><Printer size={12} style={{ display: 'inline', marginRight: 3 }} />View / Print</button></>}
-    {pdf && released && <> <button type="button" className="inv-act" onClick={() => { try { logDownload({ orderIds: [o.id], purpose: 'Patient copy', note: '', fileName: pdfNameOf(o), kind: 'Single report', by }); download(pdf, pdfNameOf(o)); } catch { /* logged on the next try */ } }} data-testid={`${prefix}-dl-${o.id}`}><Download size={12} style={{ display: 'inline' }} /></button></>}
+    {pdf && released && <> <button type="button" className="inv-act" onClick={async () => { let file = ''; try { file = await fileOf(pdf); } catch (e) { toast.error(msg(e)); return; } try { logDownload({ orderIds: [o.id], purpose: 'Patient copy', note: '', fileName: pdfNameOf(o), kind: 'Single report', by }); download(file, pdfNameOf(o)); } catch { /* logged on the next try */ } }} data-testid={`${prefix}-dl-${o.id}`}><Download size={12} style={{ display: 'inline' }} /></button></>}
   </>;
 }
 
@@ -191,7 +193,7 @@ export function DownloadReportsPage() {
   const doctors = [...new Set(released.map((o) => String(o.doctorId)))];
   const rows = released.filter((o) => (!dept || deptOf(o) === dept) && (!doc || o.doctorId === doc) && matchQ(db, o, q) && (!from || localDay(dateOf(o)) >= from) && (!to || localDay(dateOf(o)) <= to))
     .sort((a, b) => String(a.patientId).localeCompare(String(b.patientId)) || dateOf(b).localeCompare(dateOf(a)));
-  const picked = released.filter((o) => sel.includes(o.id)); const size = picked.reduce((s, o) => s + Math.round((pdfOf(o).length * 3) / 4), 0);
+  const picked = released.filter((o) => sel.includes(o.id)); const size = picked.reduce((s, o) => s + fileSize(pdfOf(o)), 0);
   const patients = [...new Set(picked.map((o) => String(o.patientId)))];
   const zip = async () => {
     setErr(''); setBusy(true);
@@ -202,7 +204,7 @@ export function DownloadReportsPage() {
       if (purpose === 'Other' && note.trim().length < 4) throw new DbError('Describe the purpose');
       const p0 = patientOf(db, patients[0]);
       const fileName = `${patients.length === 1 ? String(p0?.uhid || 'patient') : `${patients.length}-patients`}_reports_${today()}.zip`.replace(/[^A-Za-z0-9._-]+/g, '-');
-      const files = [{ name: '00_INDEX.pdf', data: await buildIndexPdf(getDb(), picked, purpose, note.trim(), name) }, ...picked.map((o) => ({ name: bundleFileName(db, o), data: dataUrlBytes(pdfOf(o)) }))];
+      const files = [{ name: '00_INDEX.pdf', data: await buildIndexPdf(getDb(), picked, purpose, note.trim(), name) }, ...await Promise.all(picked.map(async (o) => ({ name: bundleFileName(db, o), data: dataUrlBytes(await fileOf(pdfOf(o))) })))];
       const used = new Map<string, number>(); for (const f of files) { const n = used.get(f.name) || 0; used.set(f.name, n + 1); if (n) f.name = f.name.replace(/\.pdf$/, `_${n + 1}.pdf`); }
       logDownload({ orderIds: picked.map((o) => o.id), purpose, note: note.trim(), fileName, kind: 'ZIP bundle', by: name });
       download(makeZip(files), fileName);
@@ -226,7 +228,7 @@ export function DownloadReportsPage() {
         <table className="evs-table evd-table" data-testid="dl-table"><thead><tr>{['', 'Released', 'Patient', 'Department', 'Report', 'Request', 'Referred by', 'Version', 'Size', ''].map((h, i) => <th key={i}>{h}</th>)}</tr></thead>
           <tbody>{rows.map((o) => <tr key={o.id} data-dl={o.id}><td><input type="checkbox" checked={sel.includes(o.id)} onChange={() => setSel(sel.includes(o.id) ? sel.filter((x) => x !== o.id) : [...sel, o.id])} data-testid={`dl-pick-${o.id}`} /></td>
             <td>{dateTimeOf(dateOf(o))}</td><PatientCell db={db} o={o} /><td>{deptOf(o)}</td><td>{o.testName}{o.abnormal ? <span style={{ color: '#c62828' }}> · abnormal</span> : null}</td><td>{o.requestNo}</td><td>{staffName(db, o.doctorId)}</td>
-            <td>{Number(o.amendVersion || 1) > 1 ? <b style={{ color: '#ad1457' }}>v{o.amendVersion}</b> : 'v1'}</td><td>{Math.round((pdfOf(o).length * 3) / 4 / 1024)} KB</td>
+            <td>{Number(o.amendVersion || 1) > 1 ? <b style={{ color: '#ad1457' }}>v{o.amendVersion}</b> : 'v1'}</td><td>{Math.round(fileSize(pdfOf(o)) / 1024)} KB</td>
             <td><button type="button" className="inv-act" onClick={() => setViewing(o)} data-testid={`dl-view-${o.id}`}>View</button></td></tr>)}
             {!rows.length && <tr><td colSpan={10} className="evs-none">{released.length ? 'Nothing matches.' : 'No released report yet.'}</td></tr>}</tbody></table>
       </div>

@@ -36,7 +36,7 @@ export default function AmbulanceListPage() {
    const [page, setPage] = useState(1);
    const [total, setTotal] = useState(0);
    const [openMenuId, setOpenMenuId] = useState<string | null>(null);
-   const [loading, setLoading] = useState(false);
+   const [loading, setLoading] = useState(true);
 
    useEffect(() => {
       fetchAmbulances();
@@ -179,7 +179,7 @@ export default function AmbulanceListPage() {
                         View Details
                      </button>
                   </Link>
-                  <Link href={`/ambulance/edit/${ambulance.id}`}>
+                  <Link href={`/ambulance/edit?id=${ambulance.id}`}>
                      <button className="w-full text-left p-2 hover:bg-dark-tertiary transition-colors flex items-center gap-2 text-gray-300 hover:text-white">
                         <Edit size={16} />
                         Edit
@@ -312,12 +312,6 @@ export default function AmbulanceListPage() {
                   </div>
                </div>
 
-               {loading && (
-                  <div className="flex justify-center items-center py-8">
-                     <div className="text-gray-400">Loading ambulances...</div>
-                  </div>
-               )}
-
                {!loading && filteredAmbulances.length === 0 && (
                   <div className="flex justify-center items-center py-8">
                      <div className="text-gray-400">
@@ -329,9 +323,9 @@ export default function AmbulanceListPage() {
                   </div>
                )}
 
-               {!loading && filteredAmbulances.length > 0 && (
+               {(loading || filteredAmbulances.length > 0) && (
                   <div className="overflow-x-auto">
-                     <DataTable columns={columns_0} data={filteredAmbulances} enableLocalPagination />
+                     <DataTable columns={columns_0} data={filteredAmbulances} enableLocalPagination isLoading={loading} />
                   </div>
                )}
 

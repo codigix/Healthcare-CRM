@@ -1,7 +1,8 @@
 import { format, type PoolConnection } from 'mysql2/promise';
-import { closePools, rows as query, snapshot, transaction } from '../config/database';
+import { closePools, readRows, rows as query, snapshot, transaction } from '../config/database';
 import { CannotStore, equal, fromDatabase, keyOf, MODULES, SHARED, settle, tables, tablesOf, toDocument, toRows, UNIQUE, type Row, type Rows } from '../models/storeMapping';
 import { badRequest, notFound } from '../utils/http';
+import { oneBedOnePatient } from './bedGuard';
 
 /**
  * Shared data of the browser modules, kept in the MySQL tables of docs/json-to-mysql.
@@ -99,7 +100,7 @@ const toIso = (v: Date | null | undefined) => v?.toISOString() ?? '';
 
 async function current(module: string): Promise<Loaded> {
   if (!MODULES.includes(module)) throw notFound(`Unknown data module: ${module}`);
-  const [saved] = await query(VERSION, [module]);
+  const [saved] = await readRows(VERSION, [module]);
   const known = cache.get(module);
   if (known && known.document.version === (saved?.version ?? 0)) return known;
   const busy = loading.get(module);
@@ -202,7 +203,7 @@ async function save(module: string, change: (now: Document, rows: Rows) => Data 
 
 // ---------------------------------------------------------------- what the browsers use
 export async function versions(): Promise<Record<string, number>> {
-  const saved = await query('SELECT module, version FROM store_versions');
+  const saved = await readRows('SELECT module, version FROM store_versions');
   return Object.fromEntries(MODULES.map((module) => [module, saved.find((s) => s.module === module)?.version ?? 0]));
 }
 
@@ -226,10 +227,18 @@ export async function patch(module: string, body: any, check: (ops: Op[], now: D
   if (!MODULES.includes(module)) throw notFound(`Unknown data module: ${module}`);
   if (typeof baseVersion !== 'number' || !isValidPatch(ops)) throw badRequest('Expected { baseVersion: number, ops: [...] }');
   let missing = false;
-  const { before, after } = await save(module, (now) => { missing = !now.data; return now.data && applyPatch(now.data, check(ops, now.data)); });
+  let corrected = false;
+  const { before, after } = await save(module, (now) => {
+    missing = !now.data;
+    if (!now.data) return null;
+    const merged = applyPatch(now.data, check(ops, now.data));
+    const wanted = module === 'hospital-admin' ? oneBedOnePatient(now.data, merged) : merged;
+    corrected = wanted !== merged;
+    return wanted;
+  });
   if (missing) return { conflict: after };
-  // Someone else saved in between: send the merged document so the browser shows their changes too.
-  return baseVersion === before.version ? { version: after.version } : { version: after.version, data: after.data! };
+  // Someone else saved in between, or a bed was corrected: send the merged document so the browser shows that too.
+  return baseVersion === before.version && !corrected ? { version: after.version } : { version: after.version, data: after.data! };
 }
 
 /**

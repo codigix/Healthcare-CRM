@@ -3,6 +3,7 @@
 import React, { useState } from 'react';
 import { Save } from 'lucide-react';
 import { useDb, update, create, DbError, type Row } from '@/data/db';
+import { downloadPdf } from '@/data/prescriptionPdf';
 import { todayStr } from '@/data/slots';
 import { LAB_TESTS, RADIOLOGY_TESTS, orderTest } from '@/data/clinical';
 import { blankDx, completeConsultation, discardDraft, prescriptionOfEncounter, saveDiagnosis, saveVitals, type Dx } from '@/data/consultation';
@@ -121,7 +122,7 @@ export default function QuickCheckup({ enc, patient, readOnly, notify, doctorNam
       <Block title="2. Prescription">
         <Line label="Prescription">
           <div className="flex gap-6 flex-wrap text-sm" style={{ paddingTop: 6 }}>{([['upload', 'Upload Photo/PDF'], ['type', 'Type Medicines'], ['none', 'No Prescription']] as const).map(([k, l]) => <label key={k} className="flex items-center gap-1.5" style={{ whiteSpace: 'nowrap' }}><input type="radio" name="qc-rx" checked={mode === k} onChange={() => pickMode(k)} disabled={readOnly} data-testid={`qc-rx-${k}`} />{l}</label>)}</div>
-          {mode === 'upload' && readOnly && <div style={{ marginTop: 8, fontSize: 13 }}>{enc.uploadedRx ? (() => { const d: any = db.patientDocuments.find((x) => x.patientId === enc.patientId && x.fileName === enc.uploadedRx); return d?.fileData ? <a href={d.fileData} download={d.fileName} style={{ color: '#1f8ee3', textDecoration: 'underline' }}>{enc.uploadedRx}</a> : <span>{enc.uploadedRx}</span>; })() : 'No file was uploaded.'}</div>}
+          {mode === 'upload' && readOnly && <div style={{ marginTop: 8, fontSize: 13 }}>{enc.uploadedRx ? (() => { const d: any = db.patientDocuments.find((x) => x.patientId === enc.patientId && x.fileName === enc.uploadedRx); return d?.fileData ? <button type="button" onClick={() => downloadPdf(d.fileData, d.fileName)} style={{ color: '#1f8ee3', textDecoration: 'underline' }}>{enc.uploadedRx}</button> : <span>{enc.uploadedRx}</span>; })() : 'No file was uploaded.'}</div>}
           {mode === 'upload' && !readOnly && <div style={{ marginTop: 8 }}><input type="file" accept="image/*,application/pdf" onChange={(e) => onFile(e.target.files?.[0])} disabled={readOnly} data-testid="qc-file" /></div>}
           {mode === 'type' && <div style={{ marginTop: 8 }}><RxPanel {...p} onOrder={() => setOrder(true)} /></div>}
         </Line>

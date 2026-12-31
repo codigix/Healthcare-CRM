@@ -1,12 +1,12 @@
 "use client";
 
+import { WaitWhile } from "@/components/Waiting";
 import { useState, useEffect } from "react";
 import { inventoryAPI } from "@/lib/api";
 import { ArrowLeft, RefreshCw, Loader, Hotel, ShieldCheck, Activity, DollarSign, Wrench } from "lucide-react";
 import Link from "next/link";
 import { ResponsiveContainer, BarChart, Bar, XAxis, YAxis, CartesianGrid, Tooltip, Legend, PieChart, Pie, Cell } from "recharts";
 import DataTable, { Column } from "@/components/UI/DataTable";
-import { TableSkeleton } from "@/components/UI/Skeleton";
 
 const COLORS = ["#1abc9c", "#3498db", "#f1c40f", "#e74c3c"];
 
@@ -155,9 +155,8 @@ export default function AssetReportsPage() {
         </button>
       </div>
 
-      {loading ? (
-        <TableSkeleton rows={6} cols={5} />
-      ) : error ? (
+      <WaitWhile when={loading}>
+         {error ? (
         <div className="bg-red-500/10 border border-red-500/20 text-red-500 p-2 rounded">
           {error}
         </div>
@@ -280,7 +279,8 @@ export default function AssetReportsPage() {
             </div>
           </div>
         </>
-      )}
+         )}
+      </WaitWhile>
     </div>
   );
 }
