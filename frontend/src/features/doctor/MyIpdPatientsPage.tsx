@@ -14,6 +14,7 @@ import { IcuRecommendDialog, OtRequestDialog } from '@/features/otIcu/parts';
 import { dateTimeOf, doctorsOf, fullName, patientOf, staffName } from '@/data/receptionActions';
 import { admissionNoOf } from '@/data/ipd';
 import { actingDoctorFor, ipdPrescriptionsOf, latestRound, myIpdAdmissions } from '@/data/ipdRounds';
+import { isNurseUser } from '@/data/consultation';
 import { useAuthStore } from '@/lib/store';
 import { useMounted } from '@/features/admin/ui';
 import { myDoctorId } from '@/features/doctor/DoctorAppointments';
@@ -143,6 +144,7 @@ export default function MyIpdPatientsPage() {
   if (!mounted) return <div className="evs"><p className="evs-hint">Loading...</p></div>;
   const me = myDoctorId(db, user);
   const all = !me; // common login: every doctor's admitted patients
+  const nurse = isNurseUser(user); // rounds and OT / ICU requests are the doctor's; a prescription is saved under the chosen doctor with the nurse in enteredBy
   const enteredBy = String(user?.name || '');
   const needle = q.trim().toLowerCase();
   const admitted = myIpdAdmissions(db, me);
@@ -155,7 +157,7 @@ export default function MyIpdPatientsPage() {
   return (
     <div className="evs" data-testid="my-ipd-patients">
       <h1 className="evs-h1">{all ? 'IPD Patients' : 'My IPD Patients'}</h1>
-      <div className="evs-info"><span style={{ marginRight: 'auto', fontWeight: 700, fontSize: 13 }}>{all ? 'Doctor · Admitted patients of all doctors' : 'Doctor · Admitted patients under my care'}</span><span style={{ borderLeft: '4px solid #d98a3a', paddingLeft: 8 }}>Admitted: <b>{admitted.length}</b></span></div>
+      <div className="evs-info"><span style={{ marginRight: 'auto', fontWeight: 700, fontSize: 13 }}>{nurse ? 'Nurse · Admitted patients of all doctors' : all ? 'Doctor · Admitted patients of all doctors' : 'Doctor · Admitted patients under my care'}</span><span style={{ borderLeft: '4px solid #d98a3a', paddingLeft: 8 }}>Admitted: <b>{admitted.length}</b></span></div>
       <div className="evs-bar">
         <span className="relative"><Search size={13} style={{ position: 'absolute', left: 7, top: 8, color: '#7a8592' }} /><input value={q} onChange={(e) => setQ(e.target.value)} placeholder={all ? 'Patient, IPD no., doctor, ward, bed' : 'Patient, IPD no., ward, bed'} style={{ paddingLeft: 24, width: 260 }} data-testid="myipd-q" /></span>
       </div>
@@ -180,10 +182,10 @@ export default function MyIpdPatientsPage() {
                   <td>{rx ? <><b>{rx.rxNo}</b><div className="evs-sub">Pharmacy: {o?.status || '-'}</div></> : <span className="evs-sub">None</span>}</td>
                   <td>
                     <div className="flex gap-1" style={{ flexWrap: 'nowrap' }}>
-                      <button type="button" className="ecl-ibtn evs-save" style={btn} onClick={() => setOpen({ kind: 'round', a })} data-testid={`myipd-round-${no}`}><Stethoscope size={13} /><span>Round</span></button>
+                      {!nurse && <button type="button" className="ecl-ibtn evs-save" style={btn} onClick={() => setOpen({ kind: 'round', a })} data-testid={`myipd-round-${no}`}><Stethoscope size={13} /><span>Round</span></button>}
                       <button type="button" className="ecl-ibtn evs-save" style={{ ...btn, background: '#2e9d57', borderColor: '#2e9d57' }} onClick={() => setOpen({ kind: 'rx', a })} data-testid={`myipd-rx-${no}`}><Pill size={13} /><span>Prescription</span></button>
                       <Link href={`/front-office/profile/${a.patientId}?tab=rounds&from=${encodeURIComponent('/doctor/ipd-patients')}`} className="ecl-ibtn" style={btn} title="View patient" data-testid={`myipd-view-${no}`}><Eye size={13} /><span>View</span></Link>
-                      <button type="button" className="ecl-ibtn" style={{ ...btn, background: '#7c3aed', borderColor: '#7c3aed', color: '#fff' }} onClick={() => setOtIcu(a)} title="Send OT / ICU request to Reception" data-testid={`myipd-oticu-${no}`}><span>OT / ICU</span></button>
+                      {!nurse && <button type="button" className="ecl-ibtn" style={{ ...btn, background: '#7c3aed', borderColor: '#7c3aed', color: '#fff' }} onClick={() => setOtIcu(a)} title="Send OT / ICU request to Reception" data-testid={`myipd-oticu-${no}`}><span>OT / ICU</span></button>}
                       <button type="button" className="ecl-ibtn" style={{ ...btn, background: '#0e8a8a', borderColor: '#0e8a8a', color: '#fff', whiteSpace: 'nowrap' }} onClick={() => setDiag(a)} title="Order lab or radiology test" data-testid={`myipd-diag-${no}`}><FlaskConical size={13} /><span>Lab / Radiology</span></button>
                     </div>
                   </td>

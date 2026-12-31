@@ -11,7 +11,7 @@ export const nurseMenu: NavItem[] = [
     },
     {
       icon: Stethoscope,
-      label: "Clinical Management",
+      label: "Patient Management",
       href: "/nurse/patient-visits",
       tourId: "patients-nav",
       subItems: [

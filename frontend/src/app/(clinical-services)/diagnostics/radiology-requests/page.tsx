@@ -1,13 +1,5 @@
 "use client";
-import { Suspense } from "react";
-import { useSearchParams } from "next/navigation";
-import SimpleDiagnosticsPage from "@/features/diagnostics/SimpleDiagnosticsPage";
 
-function Inner() {
-  const q = useSearchParams().get("q") || "";
-  return <SimpleDiagnosticsPage key={q} category="Radiology" initialQ={q} />;
-}
+import RedirectTo from '@/features/diagnostics/RedirectTo';
 
-export default function RadiologyRequestsPage() {
-  return <Suspense fallback={null}><Inner /></Suspense>;
-}
+export default function Page() { return <RedirectTo to="/diagnostics/orders/today?dept=Radiology" />; }

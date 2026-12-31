@@ -48,7 +48,7 @@ function SidebarNavItem({
   };
 
   const isActive = hasSubItems
-    ? currentPath.startsWith(item.href)
+    ? currentPath.startsWith(item.href) || item.subItems!.some((s) => s.href === currentPath) // a page may live under another path than its group
     : currentPath.split("?")[0] === item.href;
 
   const rowBase =

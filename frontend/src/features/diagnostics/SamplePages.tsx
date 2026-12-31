@@ -26,7 +26,7 @@ const today = () => nowLocal().slice(0, 10);
 const cls = 'inv-in';
 
 /** Lab staff (and admins) may collect, receive, accept and reject samples and run home collections. Others can only look. */
-function useLabUser() {
+export function useLabUser() {
   const user = useAuthStore((s) => s.user);
   const name = user?.name || 'Lab staff';
   const allowed = /admin|super|lab|diagnos|patholog|technician|phlebot/i.test(`${user?.role || ''} ${user?.department || ''}`);
@@ -112,7 +112,7 @@ export function SampleDetails({ s, onClose }: { s: Row; onClose: () => void }) {
 }
 
 /** Opens the label PDF (preview, download, print). Printing is recorded on the sample. */
-function LabelViewer({ s, by, reason, onClose, onPrinted }: { s: Row; by: string; reason?: string; onClose: () => void; onPrinted?: () => void }) {
+export function LabelViewer({ s, by, reason, onClose, onPrinted }: { s: Row; by: string; reason?: string; onClose: () => void; onPrinted?: () => void }) {
   const [pdf, setPdf] = useState<{ dataUrl: string; fileName: string } | null>(null); const [err, setErr] = useState('');
   useEffect(() => { buildLabelPdf(getDb(), s).then(setPdf).catch((e) => setErr(msg(e))); }, [s]);
   if (err) return <Modal title="Label" onClose={onClose} testid="label-error"><p style={{ color: '#c62828' }}>{err}</p></Modal>;
@@ -219,27 +219,15 @@ export function SampleCollectionPage() {
 }
 
 // ================================================================== 2. Barcode Printing
-export function BarcodePrintingPage() {
-  const db = useDb(); const mounted = useMounted(); const { name } = useLabUser(); useSampleRecords();
-  const [q, setQ] = useState(''); const [st, setSt] = useState<'all' | 'notprinted' | 'printed'>('notprinted');
+/** The labels of the given samples: the Barcode Printing tab of Today's Orders. */
+export function BarcodeTable({ samples }: { samples: Row[] }) {
+  const db = useDb(); const { name } = useLabUser(); useSampleRecords();
   const [label, setLabel] = useState<{ s: Row; reason: string } | null>(null); const [reprint, setReprint] = useState<Row | null>(null); const [reason, setReason] = useState('Label damaged');
   const [hist, setHist] = useState<Record<string, boolean>>({}); const [flash, setFlash] = useState<{ k: 'ok' | 'bad'; t: string } | null>(null);
-  if (!mounted) return <div className="py-16 text-center text-sm text-gray-400">Loading...</div>;
-  const needle = q.trim().toLowerCase();
-  const all = db.samples.filter((s) => s.status !== 'Rejected');
   const printed = (s: Row) => ((s.prints as Row[]) || []).length > 0;
-  const rows = all.filter((s) => (st === 'all' || (st === 'printed') === printed(s)) && (patientMatch(db, String(s.patientId), needle) || [s.sampleNo, s.requestNo, s.testNames].some((v) => String(v || '').toLowerCase().includes(needle))))
-    .sort((a, b) => String(b.collectedAt).localeCompare(String(a.collectedAt)));
+  const rows = [...samples].sort((a, b) => (Number(printed(a)) - Number(printed(b))) || String(b.collectedAt).localeCompare(String(a.collectedAt)));
   return (
-    <Shell title="Barcode Printing" help="Every sample has its own barcode (the sample ID in Code 128). Preview and print the label to stick on the tube; reprints ask for a reason. Each print is recorded." testid="barcode-printing">
-      <div className="evd-tiles">
-        <Tile id="notprinted" label="Not printed" n={all.filter((s) => !printed(s)).length} bg="#e68a00" on={st === 'notprinted'} onClick={() => setSt('notprinted')} />
-        <Tile id="printed" label="Printed" n={all.filter(printed).length} bg="#2e7d32" on={st === 'printed'} onClick={() => setSt('printed')} />
-        <Tile id="reprints" label="Reprints" n={all.reduce((a, s) => a + Math.max(0, ((s.prints as Row[]) || []).length - 1), 0)} bg="#5c6bc0" />
-        <Tile id="all" label="All samples" n={all.length} bg="#5c6b7a" on={st === 'all'} onClick={() => setSt('all')} />
-      </div>
-      <div className="evd-row" style={{ marginTop: 10 }}><input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Sample ID, patient, UHID, LAB No., test" style={{ width: 300 }} data-testid="bp-q" /></div>
-      <div style={{ overflowX: 'auto', marginTop: 10, background: '#fff' }}>
+    <div style={{ overflowX: 'auto', padding: '10px 12px 14px' }} data-testid="barcode-printing">
         <table className="evs-table evd-table" data-testid="bp-table"><thead><tr>{['Barcode', 'Sample ID', 'Patient Name', 'UHID', 'LAB No.', 'Test Name', 'Specimen / Container', 'Collected', 'Label', 'Action'].map((h) => <th key={h}>{h}</th>)}</tr></thead>
           <tbody>{rows.map((s) => { const p = patientOf(db, s.patientId); const pr = (s.prints as Row[]) || [];
             return (<React.Fragment key={s.id}><tr data-sample={s.sampleNo}>
@@ -250,14 +238,13 @@ export function BarcodePrintingPage() {
                 {' '}<button type="button" className="inv-act" onClick={() => setHist((h) => ({ ...h, [s.id]: !h[s.id] }))} data-testid={`bp-hist-${s.sampleNo}`}>History</button></td></tr>
               {hist[s.id] && <tr><td colSpan={10} style={{ background: '#f4f8fc' }} data-testid={`bp-history-${s.sampleNo}`}>{pr.length ? pr.map((x, i) => <div key={i}>{i + 1}. {x.reprint ? 'Reprint' : 'First print'} by {x.by} on {dateTimeOf(x.at)}{x.reason ? ` (${x.reason})` : ''}</div>) : 'Not printed yet.'}</td></tr>}</React.Fragment>); })}
             {!rows.length && <tr><td colSpan={10} className="evs-none">No sample here. Samples appear after Sample Collection.</td></tr>}</tbody></table>
-      </div>
       <Toast t={flash} onClose={() => setFlash(null)} />
       {reprint && <Modal title={`Reprint label · ${reprint.sampleNo}`} width={460} onClose={() => setReprint(null)} testid="reprint-form">
         <Field l="Reason"><select className={cls} value={reason} onChange={(e) => setReason(e.target.value)} data-testid="reprint-reason">{['Label damaged', 'Label lost', 'Extra tube', 'Printer error', 'Other'].map((r) => <option key={r}>{r}</option>)}</select></Field>
         <div className="flex justify-end gap-2" style={{ marginTop: 10 }}><button type="button" className="inv-act" onClick={() => setReprint(null)}>Cancel</button><button type="button" className="inv-top" onClick={() => { setLabel({ s: reprint, reason }); setReprint(null); }} data-testid="reprint-go">Preview / Print</button></div>
       </Modal>}
       {label && <LabelViewer s={label.s} by={name} reason={label.reason} onClose={() => setLabel(null)} onPrinted={() => setFlash({ k: 'ok', t: `Label of ${label.s.sampleNo} printed and recorded.` })} />}
-    </Shell>
+    </div>
   );
 }
 

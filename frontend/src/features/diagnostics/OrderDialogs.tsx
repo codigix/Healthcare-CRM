@@ -1,45 +1,16 @@
 "use client";
 
-/**
- * Simplified Diagnostics Workflow:
- *   1. Set collection / scan date  (doctor's request arrives → schedule)
- *      Laboratory only: the sample is then collected on the Sample Collection page; the report can be uploaded after that.
- *   2. Upload report file           (PDF or image)
- *   3. Send to doctor               (dispatch → visible in doctor's Test Results)
- */
+/** The forms opened from Orders Management: set the date and upload the report. */
 
 import React, { useRef, useState } from 'react';
-import Link from 'next/link';
-import { CalendarCheck, Send, Upload, X, Eye, Search, Eraser } from 'lucide-react';
-import { useAuthStore } from '@/lib/store';
+import { CalendarCheck, Upload, X } from 'lucide-react';
 import { useDb, type Row } from '@/data/db';
 import { ageOf, dateTimeOf, fullName, patientOf, staffName } from '@/data/receptionActions';
-import { simpleStageOf, scheduleOrder, uploadReportSimple, dispatchSimpleReport, type ScheduleExtra, TEST_PARAMS } from '@/data/labFlow';
-import { SPECIMEN, requestNoOf } from '@/data/diagnostics';
-import type { Category } from '@/data/diagnostics';
-import { useMounted } from '@/features/admin/ui';
-import ReportViewer from './ReportViewer';
-import { ErBadge } from '@/features/common/ErBadge';
-import { NewLabOrderDialog, NewRadiologyOrderDialog } from './InvestigationDesk';
+import { TEST_PARAMS, scheduleOrder, uploadReportSimple, type ScheduleExtra } from '@/data/labFlow';
+import { SPECIMEN } from '@/data/diagnostics';
 
-type SimpleStage = ReturnType<typeof simpleStageOf>;
-
-const STAGE_COLOR: Record<SimpleStage, string> = {
-  Pending: '#d98a3a',
-  Scheduled: '#1e9bea',
-  'Sample Collected': '#119c9c',
-  'Report Ready': '#7b52c7',
-  'Sent to Doctor': '#1d7a43',
-  Cancelled: '#9aa3ad',
-};
-const TABS: [SimpleStage | 'All', string][] = [
-  ['Pending', 'PENDING'],
-  ['Scheduled', 'SCHEDULED'],
-  ['Sample Collected', 'SAMPLE COLLECTED'],
-  ['Report Ready', 'REPORT READY'],
-  ['Sent to Doctor', 'SENT TO DOCTOR'],
-  ['All', 'ALL'],
-];
+/** Every saved priority, most urgent first, with its badge colour. */
+export const PRIORITY_COLOR: Record<string, string> = { Emergency: '#7f1d1d', STAT: '#d32f2f', Urgent: '#c2570c', Routine: '#5c6b7a' };
 
 function InfoRow({ label, value }: { label: string; value?: string | boolean | null }) {
   if (!value && value !== false) return null;
@@ -51,16 +22,17 @@ function InfoRow({ label, value }: { label: string; value?: string | boolean | n
   );
 }
 
-function ScheduleDialog({ order, by: initBy, rad, onClose, onDone }: { order: Row; by: string; rad: boolean; onClose: () => void; onDone: (m: string) => void }) {
+export function ScheduleDialog({ order, by: initBy, rad, onClose, onDone }: { order: Row; by: string; rad: boolean; onClose: () => void; onDone: (m: string) => void }) {
   const db = useDb();
   const p = patientOf(db, order.patientId);
   const specimen = !rad ? (SPECIMEN[order.testName]?.specimen || order.specimen || 'As per lab') : null;
   const fastingReq = !rad && (order.fasting === 'Yes' || SPECIMEN[order.testName]?.fasting);
   const existingMode = String(order.collectionMode || 'Hospital') as 'Hospital' | 'Home';
 
-  const [date, setDate] = useState(order.scheduledAt ? String(order.scheduledAt).slice(0, 10) : '');
-  const existingTime = order.scheduledAt ? String(order.scheduledAt).slice(11, 16) : '';
-  const [time, setTime] = useState(existingTime);
+  // Saved in UTC, shown and edited in local time
+  const saved = order.scheduledAt ? new Date(Date.parse(String(order.scheduledAt)) - new Date().getTimezoneOffset() * 60000).toISOString() : '';
+  const [date, setDate] = useState(saved.slice(0, 10));
+  const [time, setTime] = useState(saved.slice(11, 16));
   const [by, setBy] = useState(initBy);
   const [mode, setMode] = useState<'Hospital' | 'Home'>(existingMode);
   const [homeAddress, setHomeAddress] = useState(String(order.homeAddress || ''));
@@ -75,13 +47,12 @@ function ScheduleDialog({ order, by: initBy, rad, onClose, onDone }: { order: Ro
     if (mode === 'Home' && !homeAddress.trim()) return setErr('Enter the home address for collection');
     try {
       const extra: ScheduleExtra = { collectionMode: mode, homeAddress: homeAddress.trim(), homePhone: homePhone.trim(), schedulerNotes: schedulerNotes.trim() };
-      const dateTime = time ? `${date}T${time}` : date;
-      scheduleOrder(order.id, dateTime, by, extra);
+      scheduleOrder(order.id, `${date}T${time || '00:00'}`, by, extra);
       onDone(`${order.requestNo}: ${rad ? 'Scan' : 'Collection'} date set for ${date} (${mode}). Status: Scheduled.`);
     } catch (e) { setErr(e instanceof Error ? e.message : 'Error'); }
   };
 
-  const reqColor = order.priority === 'STAT' ? '#c62828' : order.priority === 'Urgent' ? '#d98a3a' : '#1d7a43';
+  const reqColor = PRIORITY_COLOR[String(order.priority)] || PRIORITY_COLOR.Routine;
 
   return (
     <div className="fixed inset-0 z-[95] flex items-start justify-center bg-black/40 p-4 pt-10 overflow-auto" onMouseDown={(e) => { if (e.target === e.currentTarget) onClose(); }}>
@@ -228,7 +199,7 @@ function ScheduleDialog({ order, by: initBy, rad, onClose, onDone }: { order: Ro
   );
 }
 
-function UploadDialog({ order, by: initBy, rad, onClose, onDone }: { order: Row; by: string; rad: boolean; onClose: () => void; onDone: (m: string) => void }) {
+export function UploadDialog({ order, by: initBy, rad, onClose, onDone }: { order: Row; by: string; rad: boolean; onClose: () => void; onDone: (m: string) => void }) {
   const db = useDb();
   const p = patientOf(db, order.patientId);
   const [by, setBy] = useState(initBy);
@@ -271,7 +242,7 @@ function UploadDialog({ order, by: initBy, rad, onClose, onDone }: { order: Row;
             <b>Test:</b> {order.testName}
             {!rad && <><br /><b>LAB No.:</b> {order.requestNo}{order.sampleId && <> · <b>Sample ID:</b> {order.sampleId}</>}</>}
             {!rad && order.collectedAt && <><br /><b>Collected:</b> {dateTimeOf(order.collectedAt)}{order.collectedBy ? ` by ${order.collectedBy}` : ''}</>}
-            {(rad || !order.collectedAt) && order.scheduledAt && <><br /><b>{rad ? 'Scan' : 'Collection'} date:</b> {String(order.scheduledAt).slice(0, 10)}</>}
+            {(rad || !order.collectedAt) && order.scheduledAt && <><br /><b>{rad ? 'Scan' : 'Collection'} date:</b> {dateTimeOf(order.scheduledAt)}</>}
           </div>
           {err && <p className="evs-note bad" role="alert">{err}</p>}
 
@@ -306,191 +277,6 @@ function UploadDialog({ order, by: initBy, rad, onClose, onDone }: { order: Row;
           </div>
         </div>
       </div>
-    </div>
-  );
-}
-
-export default function SimpleDiagnosticsPage({ category, initialQ = '' }: { category: Category; initialQ?: string }) {
-  const db = useDb();
-  const mounted = useMounted();
-  const user = useAuthStore((s) => s.user);
-  const by = user?.name || (category === 'Radiology' ? 'Radiographer' : 'Lab Technician');
-
-  const [tab, setTab] = useState<SimpleStage | 'All'>(initialQ ? 'All' : 'Pending');
-  const [q, setQ] = useState(initialQ);
-  const [flash, setFlash] = useState<{ k: 'ok' | 'bad'; t: string } | null>(null);
-  React.useEffect(() => { if (flash?.k !== 'ok') return; const t = setTimeout(() => setFlash(null), 6000); return () => clearTimeout(t); }, [flash]);
-  const [schedule, setSchedule] = useState<Row | null>(null);
-  const [upload, setUpload] = useState<Row | null>(null);
-  const [viewing, setViewing] = useState<Row | null>(null);
-  const [newOrder, setNewOrder] = useState(false);
-
-  const rad = category === 'Radiology';
-
-  if (!mounted) return <div className="py-16 text-center text-sm text-gray-400">Loading…</div>;
-
-  const orders = db.diagnosticOrders.filter((o) => o.category === category && o.status !== 'Cancelled').map((o) => (o.requestNo ? o : { ...o, requestNo: requestNoOf(o) }));
-  const needle = q.trim().toLowerCase();
-  const matchQ = (o: Row) => { if (!needle) return true; const p = patientOf(db, o.patientId); return [String(o.requestNo), fullName(p), String(p?.uhid || ''), String(o.testName || '')].some((v) => v.toLowerCase().includes(needle)); };
-  const base = orders.filter(matchQ);
-  const inTab = (o: Row) => tab === 'All' || simpleStageOf(o) === tab;
-  const list = base.filter(inTab).sort((a, b) => String(b.orderedAt || b.createdAt).localeCompare(String(a.orderedAt || a.createdAt)));
-
-  const count = (t: SimpleStage | 'All') => base.filter((o) => t === 'All' || simpleStageOf(o) === t).length;
-
-  const dispatchOne = (o: Row) => {
-    setFlash(null);
-    try {
-      dispatchSimpleReport(o.id, by);
-      setFlash({ k: 'ok', t: `${o.requestNo}: Report sent to doctor. It is now visible in Test Results.` });
-    } catch (e) { setFlash({ k: 'bad', t: e instanceof Error ? e.message : 'Error' }); }
-  };
-
-  const pdfOf = (o: Row) => String(o.finalFileData || o.fileData || '');
-  const pdfName = (o: Row) => String(o.finalFileName || o.fileName || `${o.requestNo}-report.pdf`);
-
-  return (
-    <div className="evd" data-testid={`diag-simple-${category.toLowerCase()}`}>
-      <h1 className="evs-h1">{category} Requests</h1>
-      <div className="evd-info" style={{ background: '#0d3b6e', color: '#fff', padding: '8px 14px', fontSize: 12.5, fontWeight: 700, marginBottom: 0, display: 'flex', alignItems: 'center', gap: 24 }}>
-        <span style={{ marginRight: 'auto' }}>{category} · Simplified Workflow</span>
-        <span style={{ borderLeft: '4px solid #d98a3a', paddingLeft: 8 }}>Pending: <b>{count('Pending')}</b></span>
-        <span style={{ borderLeft: '4px solid #1e9bea', paddingLeft: 8 }}>Scheduled: <b>{count('Scheduled')}</b></span>
-        {!rad && <span style={{ borderLeft: '4px solid #119c9c', paddingLeft: 8 }}>Sample Collected: <b>{count('Sample Collected')}</b></span>}
-        <span style={{ borderLeft: '4px solid #7b52c7', paddingLeft: 8 }}>Report Ready: <b>{count('Report Ready')}</b></span>
-        <span style={{ borderLeft: '4px solid #1d7a43', paddingLeft: 8 }}>Sent to Doctor: <b>{count('Sent to Doctor')}</b></span>
-      </div>
-
-      {/* workflow steps banner */}
-      <div style={{ display: 'flex', gap: 0, background: '#f0f4f8', borderBottom: '1px solid #cfd8e3', padding: '8px 14px', fontSize: 11.5, alignItems: 'center' }}>
-        {[
-          { label: 'Doctor sends request', sub: 'appears as Pending' },
-          { label: `Set ${rad ? 'scan' : 'collection'} date`, sub: 'becomes Scheduled' },
-          ...(rad ? [] : [{ label: 'Collect sample', sub: 'on the Sample Collection page' }]),
-          { label: 'Upload report', sub: 'becomes Report Ready' },
-          { label: 'Send to doctor', sub: 'appears in Test Results' },
-        ].map((s, i, all) => (
-          <React.Fragment key={s.label}>
-            <div style={{ textAlign: 'center', padding: '0 10px' }}>
-              <div style={{ width: 24, height: 24, borderRadius: 12, background: '#0d3b6e', color: '#fff', fontWeight: 700, fontSize: 12, display: 'inline-flex', alignItems: 'center', justifyContent: 'center', marginBottom: 2 }}>{i + 1}</div>
-              <div style={{ fontWeight: 600 }}>{s.label}</div>
-              <div style={{ color: '#7a8592' }}>{s.sub}</div>
-            </div>
-            {i < all.length - 1 && <div style={{ flex: 1, height: 2, background: '#cfd8e3', minWidth: 20 }} />}
-          </React.Fragment>
-        ))}
-      </div>
-
-      {/* tabs */}
-      <div style={{ display: 'flex', borderBottom: '2px solid #cfd8e3', background: '#f8fafc' }}>
-        {TABS.filter(([k]) => !rad || k !== 'Sample Collected').map(([k, l]) => (
-          <button key={k} type="button" onClick={() => setTab(k)}
-            style={{ padding: '8px 16px', fontSize: 12, fontWeight: tab === k ? 700 : 400, color: tab === k ? '#0d3b6e' : '#7a8592', borderBottom: tab === k ? '3px solid #0d3b6e' : '3px solid transparent', background: 'none', marginBottom: -2 }}>
-            {l} ({count(k)})
-          </button>
-        ))}
-        <div style={{ flex: 1 }} />
-        <div style={{ display: 'flex', alignItems: 'center', padding: '0 6px' }}>
-          <button type="button" className="inv-top" style={{ height: 28, fontSize: 12 }} onClick={() => { setFlash(null); setNewOrder(true); }} data-testid={rad ? 'new-rad-order' : 'new-lab-order'}>+ New {rad ? 'Radiology' : 'Lab'} Order</button>
-        </div>
-        <div style={{ display: 'flex', alignItems: 'center', gap: 6, padding: '0 10px' }}>
-          <Search size={13} style={{ color: '#7a8592' }} />
-          <input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search request no., patient, test…" style={{ width: 240, fontSize: 12 }} data-testid="diag-simple-q" />
-          {q && <button type="button" onClick={() => setQ('')}><Eraser size={13} style={{ color: '#7a8592' }} /></button>}
-        </div>
-      </div>
-
-      {flash && flash.k === 'bad' && <p className="evs-note bad" role="alert" style={{ margin: '8px 12px 0' }}>{flash.t}</p>}
-      {flash && flash.k === 'ok' && <div className="fixed top-20 right-6 z-[1000] max-w-md px-4 py-3 rounded-lg text-sm border shadow-xl bg-emerald-50 border-emerald-300 text-emerald-800" role="status" data-testid="diag-toast">✓ {flash.t} <button onClick={() => setFlash(null)} className="ml-2 underline text-xs">Dismiss</button></div>}
-
-      <div style={{ overflowX: 'auto', padding: '8px 12px 14px' }}>
-        <table className="evs-table" data-testid="diag-simple-table">
-          <thead>
-            <tr>
-              {['Request No.', 'Patient', rad ? 'Scan / Study' : 'Test', 'Requesting Doctor', 'Priority', 'Requested On', rad ? 'Scan Date' : 'Collection Date', 'Status', 'Action'].map((h) => <th key={h}>{h}</th>)}
-            </tr>
-          </thead>
-          <tbody>
-            {list.map((o) => {
-              const p = patientOf(db, o.patientId);
-              const stage = simpleStageOf(o);
-              return (
-                <tr key={o.id} data-stage={stage}>
-                  <td><b>{o.requestNo}</b></td>
-                  <td>
-                    <Link href={`/front-office/profile/${o.patientId}`} className="evd-link" style={{ fontWeight: 600 }}>{fullName(p)}</Link><ErBadge db={db} patientId={o.patientId} block={false} />
-                    <div className="evs-sub">{p?.uhid} · {p ? ageOf(p.dob) : ''} / {p?.gender}</div>
-                  </td>
-                  <td>
-                    <b>{o.testName}</b>
-                    {o.bodyPart && <div className="evs-sub">{o.bodyPart}{o.laterality && o.laterality !== 'Not applicable' ? ` · ${o.laterality}` : ''}</div>}
-                    {o.clinicalInfo && <div className="evs-sub" style={{ maxWidth: 200 }}>{String(o.clinicalInfo).slice(0, 60)}</div>}
-                  </td>
-                  <td>{staffName(db, o.doctorId) || '-'}</td>
-                  <td>{o.priority === 'STAT' ? <b style={{ color: '#c62828' }}>STAT</b> : o.priority || 'Routine'}</td>
-                  <td style={{ whiteSpace: 'nowrap', fontSize: 11 }}>{dateTimeOf(o.orderedAt || o.createdAt)}</td>
-                  <td style={{ whiteSpace: 'nowrap' }}>
-                    {o.scheduledAt ? <b>{String(o.scheduledAt).slice(0, 10)}{String(o.scheduledAt).length > 10 && String(o.scheduledAt).slice(11, 16) ? <span style={{ color: '#5a6473', fontWeight: 400 }}> {String(o.scheduledAt).slice(11, 16)}</span> : ''}</b> : <span className="evs-sub">Not set</span>}
-                    {!rad && o.sampleId && <div className="evs-sub" data-testid={`diag-sample-${o.id}`}>{o.sampleId}<br />collected {dateTimeOf(o.collectedAt)}</div>}
-                  </td>
-                  <td><b style={{ color: STAGE_COLOR[stage] }}>{stage}</b></td>
-                  <td style={{ whiteSpace: 'nowrap' }}>
-                    <span className="inline-flex flex-wrap items-center gap-1.5">
-                      {stage === 'Pending' && (
-                        <button type="button" className="inv-top" style={{ height: 26, fontSize: 11.5 }} onClick={() => { setFlash(null); setSchedule(o); }} data-testid={`diag-schedule-${o.id}`}>
-                          <CalendarCheck size={12} style={{ display: 'inline', marginRight: 3 }} />Set date
-                        </button>
-                      )}
-                      {stage === 'Scheduled' && (
-                          <button type="button" className="inv-act" style={{ height: 26, fontSize: 11.5 }} onClick={() => { setFlash(null); setSchedule(o); }}>
-                            <CalendarCheck size={12} style={{ display: 'inline', marginRight: 3 }} />Edit date
-                          </button>
-                      )}
-                      {stage === (rad ? 'Scheduled' : 'Sample Collected') && (
-                          <button type="button" className="inv-top" style={{ height: 26, fontSize: 11.5, background: '#7b52c7', borderColor: '#7b52c7' }} onClick={() => { setFlash(null); setUpload(o); }} data-testid={`diag-upload-${o.id}`}>
-                            <Upload size={12} style={{ display: 'inline', marginRight: 3 }} />Upload report
-                          </button>
-                      )}
-                      {stage === 'Report Ready' && (
-                        <>
-                          <button type="button" className="inv-act" style={{ height: 26, fontSize: 11.5 }} onClick={() => setViewing(o)} data-testid={`diag-view-${o.id}`}>
-                            <Eye size={12} style={{ display: 'inline', marginRight: 3 }} />View
-                          </button>
-                          <button type="button" className="inv-top" style={{ height: 26, fontSize: 11.5, background: '#1d7a43', borderColor: '#1d7a43' }} onClick={() => dispatchOne(o)} data-testid={`diag-dispatch-${o.id}`}>
-                            <Send size={12} style={{ display: 'inline', marginRight: 3 }} />Send to doctor
-                          </button>
-                        </>
-                      )}
-                      {stage === 'Sent to Doctor' && pdfOf(o).startsWith('data:') && (
-                        <button type="button" className="inv-act" style={{ height: 26, fontSize: 11.5 }} onClick={() => setViewing(o)}>
-                          <Eye size={12} style={{ display: 'inline', marginRight: 3 }} />View report
-                        </button>
-                      )}
-                      {stage === 'Sent to Doctor' && (
-                        <span className="evs-sub" style={{ fontSize: 11 }}>Sent {String(o.reportDispatchedAt || '').slice(0, 10)}</span>
-                      )}
-                    </span>
-                  </td>
-                </tr>
-              );
-            })}
-            {!list.length && (
-              <tr><td colSpan={9} className="evs-none">
-                {orders.length ? `No ${category.toLowerCase()} request${tab !== 'All' ? ` in "${tab}" stage` : ''}${q ? ` matching "${q}"` : ''}.` : `No ${category.toLowerCase()} request received yet. The doctor's Lab / Radiology orders appear here.`}
-              </td></tr>
-            )}
-          </tbody>
-        </table>
-      </div>
-
-      {newOrder && (rad
-        ? <NewRadiologyOrderDialog by={by} onClose={() => setNewOrder(false)} onDone={(no) => { setNewOrder(false); setTab('Pending'); setQ(''); setFlash({ k: 'ok', t: `Order ${no} created. It is in Pending: set the scan date next.` }); }} />
-        : <NewLabOrderDialog by={by} onClose={() => setNewOrder(false)} onDone={(no) => { setNewOrder(false); setTab('Pending'); setQ(''); setFlash({ k: 'ok', t: `Order ${no} created. It is in Pending: set the collection date next.` }); }} />)}
-      {schedule && <ScheduleDialog order={schedule} by={by} rad={rad} onClose={() => setSchedule(null)} onDone={(m) => { setSchedule(null); setFlash({ k: 'ok', t: m }); }} />}
-      {upload && <UploadDialog order={upload} by={by} rad={rad} onClose={() => setUpload(null)} onDone={(m) => { setUpload(null); setFlash({ k: 'ok', t: m }); }} />}
-      {viewing && pdfOf(viewing).startsWith('data:') && (
-        <ReportViewer dataUrl={pdfOf(viewing)} fileName={pdfName(viewing)} title={`${viewing.requestNo} · ${viewing.testName} · ${fullName(patientOf(db, viewing.patientId))}`} onClose={() => setViewing(null)} onPrinted={() => {}} />
-      )}
     </div>
   );
 }

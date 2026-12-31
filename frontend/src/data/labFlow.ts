@@ -258,9 +258,10 @@ export function dispatchSimpleReport(id: string, by: string): Row {
 
 
 /** Simplified stage label for the diagnostics desk. */
-export function simpleStageOf(o: Row): 'Pending' | 'Scheduled' | 'Sample Collected' | 'Report Ready' | 'Sent to Doctor' | 'Cancelled' {
+export type SimpleStage = 'Pending' | 'Scheduled' | 'Sample Collected' | 'Report Ready' | 'Dispatched' | 'Cancelled';
+export function simpleStageOf(o: Row): SimpleStage {
   if (o.status === 'Cancelled') return 'Cancelled';
-  if (o.reportDispatchedAt || (o.status === 'Completed' && o.reportDispatchedAt)) return 'Sent to Doctor';
+  if (o.reportDispatchedAt || (o.status === 'Completed' && o.reportDispatchedAt)) return 'Dispatched';
   if (o.finalizedAt || (o.status === 'Completed')) return 'Report Ready';
   if (o.category === 'Laboratory' && ['Sample collected', 'In process'].includes(String(o.status))) return 'Sample Collected';
   if (o.acknowledgedAt) return 'Scheduled';

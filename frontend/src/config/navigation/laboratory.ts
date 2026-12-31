@@ -1,4 +1,4 @@
-import { Clipboard, ClipboardList, FlaskConical, LayoutDashboard, Microscope, ScanLine, Wrench } from "lucide-react";
+import { Clipboard, ClipboardList, LayoutDashboard, Wrench } from "lucide-react";
 import type { NavItem } from "./types";
 
 export const laboratoryMenu: NavItem[] = [
@@ -8,45 +8,13 @@ export const laboratoryMenu: NavItem[] = [
       href: "/dashboard/laboratory",
     },
     {
-      icon: FlaskConical,
-      label: "Lab Requests",
-      href: "/diagnostics/lab-requests",
-    },
-    {
-      icon: ScanLine,
-      label: "Radiology Requests",
-      href: "/diagnostics/radiology-requests",
-    },
-    {
-      icon: Microscope,
-      label: "Lab Master",
-      href: "/diagnostics/lab-master",
-    },
-    {
-      icon: ScanLine,
-      label: "Radiology Master",
-      href: "/diagnostics/radiology-master",
-    },
-    {
       icon: ClipboardList,
       label: "Orders Management",
       href: "/diagnostics/orders",
       subItems: [
-        { label: "Pending Orders", href: "/diagnostics/orders/pending" },
         { label: "Today's Orders", href: "/diagnostics/orders/today" },
-        { label: "Emergency Orders", href: "/diagnostics/orders/emergency" },
-        { label: "STAT Orders", href: "/diagnostics/orders/stat" },
-      ],
-    },
-    {
-      icon: FlaskConical,
-      label: "Sample Collection",
-      href: "/diagnostics/sample",
-      subItems: [
-        { label: "Sample Collection", href: "/diagnostics/sample/collection" },
-        { label: "Barcode Printing", href: "/diagnostics/sample/barcode" },
-        { label: "Sample Tracking", href: "/diagnostics/sample/tracking" },
-        { label: "Collection History", href: "/diagnostics/sample/history" },
+        { label: "Lab Master", href: "/diagnostics/lab-master" },
+        { label: "Radiology Master", href: "/diagnostics/radiology-master" },
       ],
     },
     {
@@ -56,6 +24,8 @@ export const laboratoryMenu: NavItem[] = [
       subItems: [
         { label: "Laboratory Reports", href: "/diagnostics/patient-reports/laboratory" },
         { label: "Radiology Reports", href: "/diagnostics/patient-reports/radiology" },
+        { label: "Sample Tracking", href: "/diagnostics/sample/tracking" },
+        { label: "Collection History", href: "/diagnostics/sample/history" },
       ],
     },
     {

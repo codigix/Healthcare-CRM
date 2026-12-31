@@ -6,7 +6,7 @@ function Go({ to }: { to: string }) {
   const router = useRouter();
   const sp = useSearchParams();
   const q = sp.get('q');
-  useEffect(() => { router.replace(q ? `${to}?q=${encodeURIComponent(q)}` : to); }, [router, to, q]);
+  useEffect(() => { router.replace(q ? `${to}${to.includes('?') ? '&' : '?'}q=${encodeURIComponent(q)}` : to); }, [router, to, q]);
   return <div className="py-16 text-center text-sm text-gray-400">Opening…</div>;
 }
 

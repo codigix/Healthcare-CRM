@@ -50,8 +50,8 @@ export function pendingTasks(db: any, deptText: string): PendingTask[] {
   }
   if (r.lab || r.admin) {
     const open = (db.diagnosticOrders || []).filter((x: any) => ['Ordered', 'Sample collected', 'In process', 'In progress'].includes(String(x.status)));
-    out.push(...group(db, 'lab-q', '🧫', 'lab test(s) to do', '/diagnostics/lab-requests', open.filter((x: any) => x.category === 'Laboratory'), (x) => x.orderedAt, (x) => x.testName));
-    out.push(...group(db, 'rad-q', '🩻', 'radiology study(ies) to do', '/diagnostics/radiology-requests', open.filter((x: any) => x.category === 'Radiology'), (x) => x.orderedAt, (x) => x.testName));
+    out.push(...group(db, 'lab-q', '🧫', 'lab test(s) to do', '/diagnostics/orders/today?dept=Laboratory', open.filter((x: any) => x.category === 'Laboratory'), (x) => x.orderedAt, (x) => x.testName));
+    out.push(...group(db, 'rad-q', '🩻', 'radiology study(ies) to do', '/diagnostics/orders/today?dept=Radiology', open.filter((x: any) => x.category === 'Radiology'), (x) => x.orderedAt, (x) => x.testName));
   }
   if (r.pharmacy || r.admin) {
     out.push(...group(db, 'rx-q', '💊', 'prescription(s) to dispense', '/pharmacy/prescription-queue',

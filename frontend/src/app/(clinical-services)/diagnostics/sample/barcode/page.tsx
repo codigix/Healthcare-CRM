@@ -1,5 +1,5 @@
 "use client";
 
-import { BarcodePrintingPage } from '@/features/diagnostics/SamplePages';
+import RedirectTo from '@/features/diagnostics/RedirectTo';
 
-export default function Page() { return <BarcodePrintingPage />; }
+export default function Page() { return <RedirectTo to="/diagnostics/orders/today?tab=barcode" />; }
