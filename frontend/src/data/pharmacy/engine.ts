@@ -32,14 +32,12 @@ export const CATEGORIES = ['Analgesic / Antipyretic', 'Antibiotic', 'Cardiovascu
 export const SCHEDULES = ['OTC', 'Schedule G', 'Schedule H', 'Schedule H1', 'Schedule X', 'NDPS'];
 export const CONTROLLED = ['Schedule H1', 'Schedule X', 'NDPS'];
 export const STORAGE = ['Room temperature (below 25 °C)', 'Cool place (8-15 °C)', 'Refrigerated (2-8 °C)', 'Protect from light and moisture'];
-export const ID_PROOFS = ['Aadhaar Card', 'PAN Card', 'Driving Licence', 'Passport', 'Voter ID', 'Hospital UHID Card'];
 export const PAY_MODES = ['Cash', 'Card', 'UPI', 'Insurance'];
 export const RETURN_REASONS = ['Therapy changed by doctor', 'Adverse drug reaction', 'Patient discharged', 'Excess quantity', 'Wrong medicine dispensed', 'Other'];
 export const RETURN_CONDITIONS = ['Resaleable', 'Damaged / Opened', 'Expired'];
 export const MAX_DISCOUNT = 20;
 
 export const isControlled = (meta?: Record<string, any>) => CONTROLLED.includes(meta?.schedule);
-export const needsWitness = (meta?: Record<string, any>) => ['Schedule X', 'NDPS'].includes(meta?.schedule);
 const fail = (e: Record<string, string>) => { const k = Object.keys(e); if (k.length) throw new PhError(k.length === 1 ? e[k[0]] : `Please correct the ${k.length} fields marked in red`); };
 const whole = (v: any) => !blank(v) && Number.isInteger(Number(v));
 
@@ -344,7 +342,6 @@ export function orderAvailability(db: Db, inv: InvDb, ph: PhDb, o: Row): string 
 
 // ================================================================ dispensing
 export type DispLine = { index: number; qty: number; batchId?: string };
-export type CdCheck = { idProof: string; idNumber: string; witness: string };
 const admissionOf = (db: Db, patientId: string) => db.admissions.find((a) => a.patientId === patientId && a.status === 'Admitted');
 export const doctorName = (db: Db, id: string) => db.staff.find((s) => s.id === id)?.name || '-';
 
@@ -353,7 +350,7 @@ export const doctorName = (db: Db, id: string) => db.staff.find((s) => s.id === 
  * records the dispensing on the prescription (existing pharmacy order, encounter and patient record), and raises the pharmacy bill.
  * Nothing is saved if any check fails.
  */
-export function dispenseOrder(orderId: string, lines: DispLine[], user: PhUser, cd: Record<number, CdCheck>, counselling: string) {
+export function dispenseOrder(orderId: string, lines: DispLine[], user: PhUser, counselling: string) {
   const db = getDb(); const inv = getInv(); const ph = getPh();
   const wh = pharmacyStoreId(inv);
   const o = db.pharmacyOrders.find((x) => x.id === orderId); if (!o) throw new PhError('This prescription is no longer in the queue');
@@ -374,12 +371,7 @@ export function dispenseOrder(orderId: string, lines: DispLine[], user: PhUser, 
     if (l.qty > av.remaining) throw new PhError(`${name}: only ${av.remaining} still to dispense`);
     if (!av.med || !av.item) throw new PhError(`${name} is not in the Medicine Master, so it has no stock. Add it in Medicine Master or mark it unavailable.`);
     if (av.med.status === 'Inactive') throw new PhError(`${name} is inactive in the Medicine Master`);
-    if (isControlled(av.meta)) {
-      if (!phCan(user.role, 'cd.dispense')) throw new PhError(`${name} is a controlled drug (${av.meta.schedule}); only a Pharmacist or the Chief Pharmacist may dispense it`);
-      const c = cd[l.index] || ({} as CdCheck);
-      if (!c.idProof || blank(c.idNumber)) throw new PhError(`${name} (${av.meta.schedule}): record the patient / attendant ID proof and its number`);
-      if (needsWitness(av.meta) && blank(c.witness)) throw new PhError(`${name} (${av.meta.schedule}): a witness is required`);
-    }
+    if (isControlled(av.meta) && !phCan(user.role, 'cd.dispense')) throw new PhError(`${name} is a controlled drug (${av.meta.schedule}); only a Pharmacist or the Chief Pharmacist may dispense it`);
     let allocs: { batchId: string; qty: number }[] = [];
     if (l.batchId) {
       const b = byId(inv.batches, l.batchId);
@@ -417,7 +409,7 @@ export function dispenseOrder(orderId: string, lines: DispLine[], user: PhUser, 
     const billLines = plans.map((p, i) => {
       const price = Number(p.line.priceOverride) > 0 ? Number(p.line.priceOverride) : Number(p.av.med!.unitPrice) || 0; const gst = Number(p.av.item!.gstRate) || 0; const amount = round2(p.l.qty * price); const taxable = round2(amount / (1 + gst / 100));
       return { index: p.l.index, medicineId: p.av.med!.id, itemId: p.av.item!.id, medicine: p.line.medicine, schedule: p.av.meta.schedule || '', qty: p.l.qty, unitPrice: price, mrp: Number(p.av.meta.mrp) || price, gstPct: gst, amount, taxable, gst: round2(amount - taxable),
-        batches: taken[i].map((a) => ({ batchId: a.batchId, batchNo: a.batchNo, expiryDate: a.expiryDate, qty: a.qty, rate: a.rate })), cd: isControlled(p.av.meta) ? cd[p.l.index] : null };
+        batches: taken[i].map((a) => ({ batchId: a.batchId, batchNo: a.batchNo, expiryDate: a.expiryDate, qty: a.qty, rate: a.rate })) };
     });
     const gross = round2(billLines.reduce((a, l) => a + l.amount, 0));
     const no = phNo(d, 'PHB');
@@ -432,7 +424,7 @@ export function dispenseOrder(orderId: string, lines: DispLine[], user: PhUser, 
     d.bills.push(bill); d.dispenses.push(disp);
     d.awaiting = d.awaiting.filter((w) => !(w.orderId === orderId && order.lines[w.index] && order.lines[w.index].status === 'Dispensed'));
     audit(d, user, 'Dispensing', 'Medicines dispensed', o.rxNo, `${dispNo} · bill ${no} · ${billLines.map((l) => `${l.medicine} × ${l.qty} (${l.batches.map((b) => b.batchNo).join('+')})`).join(', ')}`);
-    for (const l of billLines) if (l.cd) audit(d, user, 'Controlled Drugs', 'Controlled drug dispensed', o.rxNo, `${l.medicine} × ${l.qty} · ID ${l.cd.idProof} ${l.cd.idNumber}${l.cd.witness ? ` · witness ${l.cd.witness}` : ''}`);
+    for (const l of billLines) if (isControlled(l)) audit(d, user, 'Controlled Drugs', 'Controlled drug dispensed', o.rxNo, `${l.medicine} × ${l.qty}`);
     return { bill, disp };
   });
   syncMirror();

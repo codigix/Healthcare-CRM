@@ -9,7 +9,7 @@ import { useDb, type Db, type Row } from '@/data/db';
 import { useInv, byId, daysBetween, today } from '@/data/inventory/store';
 import { usePh, type PRec } from '@/data/pharmacy/store';
 import {
-  ID_PROOFS, dispenseOrder, doctorName, isControlled, lineAvailability, markLineUnavailable, needsWitness, orderAvailability, patientName, type CdCheck, type LineAvail, type PurchaseLine,
+  dispenseOrder, doctorName, lineAvailability, markLineUnavailable, orderAvailability, patientName, type LineAvail, type PurchaseLine,
 } from '@/data/pharmacy/engine';
 import { fullName } from '@/data/receptionActions';
 import { viewPdf } from '@/data/prescriptionPdf';
@@ -157,7 +157,7 @@ export function DispensingPage() {
   // Next's own hook, not window.location: on a click inside the app the address is not updated yet when this page first renders.
   const urlOrder = useSearchParams().get('order') || '';
   const [orderId, setOrderId] = useState(urlOrder);
-  const [entries, setEntries] = useState<Record<number, Entry>>({}); const [cd, setCd] = useState<Record<number, CdCheck>>({}); const [counsel, setCounsel] = useState(''); const [allergyOk, setAllergyOk] = useState(false);
+  const [entries, setEntries] = useState<Record<number, Entry>>({}); const [counsel, setCounsel] = useState(''); const [allergyOk, setAllergyOk] = useState(false);
   const [msg, setMsg] = useState<Msg>(null); const [done, setDone] = useState<{ bill: PRec; disp: PRec } | null>(null); const [pr, setPr] = useState<PurchaseLine[] | null>(null); const [view, setView] = useState<PRec | null>(null);
   const [hq, setHq] = useState('');
   const o = db.pharmacyOrders.find((x) => x.id === orderId);
@@ -168,10 +168,10 @@ export function DispensingPage() {
   // Opening the page with another ?order= (or arriving from the queue) loads that prescription fresh.
   useEffect(() => {
     if (!urlOrder || urlOrder === orderId) return;
-    setOrderId(urlOrder); setEntries({}); setCd({}); setCounsel(''); setAllergyOk(false); setDone(null); setMsg(null); setTab('dispense');
+    setOrderId(urlOrder); setEntries({}); setCounsel(''); setAllergyOk(false); setDone(null); setMsg(null); setTab('dispense');
   }, [urlOrder]); // eslint-disable-line react-hooks/exhaustive-deps
   if (!mounted) return <Loading />;
-  const choose = (id: string) => { setOrderId(id); setEntries({}); setCd({}); setCounsel(''); setAllergyOk(false); setDone(null); setMsg(null); if (typeof window !== 'undefined') window.history.replaceState(null, '', id ? `/pharmacy/dispensing?order=${id}` : '/pharmacy/dispensing'); };
+  const choose = (id: string) => { setOrderId(id); setEntries({}); setCounsel(''); setAllergyOk(false); setDone(null); setMsg(null); if (typeof window !== 'undefined') window.history.replaceState(null, '', id ? `/pharmacy/dispensing?order=${id}` : '/pharmacy/dispensing'); };
   const entry = (i: number, av: LineAvail): Entry => entries[i] ?? { qty: av.state === 'Dispensed' || av.state === 'Unavailable' || !av.item ? '' : String(Math.min(av.remaining, av.usableQty) || ''), batchId: '' };
   const setEntry = (i: number, av: LineAvail, p: Partial<Entry>) => setEntries({ ...entries, [i]: { ...entry(i, av), ...p } });
   const p = o ? patientOf(db, o.patientId) : undefined;
@@ -185,13 +185,12 @@ export function DispensingPage() {
     if (allergyHits.length && !allergyOk) { setMsg({ t: 'The patient is allergic to a prescribed medicine. Confirm that you checked it with the prescriber.', bad: true }); return; }
     try {
       const lines = (o.lines || []).map((_: Row, i: number) => { const e = entry(i, avs[i]); return { index: i, qty: Number(e.qty || 0), batchId: e.batchId || undefined }; });
-      const r = dispenseOrder(o.id, lines, user, cd, counsel);
-      setDone(r); setEntries({}); setCd({}); setCounsel('');
+      const r = dispenseOrder(o.id, lines, user, counsel);
+      setDone(r); setEntries({}); setCounsel('');
       setMsg({ t: `Dispensed (${r.disp.no}). Bill ${r.bill.no} for ${rs(r.bill.net)} raised; stock deducted from the Pharmacy Store.` });
     } catch (e) { setMsg({ t: errText(e), bad: true }); }
   };
   const live = o && !o.closed && o.status !== 'Cancelled';
-  const cdLines = o ? (o.lines || []).map((l: Row, i: number) => ({ l, i, av: avs[i] })).filter((x: any) => x.av && isControlled(x.av.meta) && Number(entry(x.i, x.av).qty) > 0) : [];
   return (
     <PhPage title="Medicine Dispensing" section="Prescriptions" testid="dsp" tabs={[['dispense', 'DISPENSE PRESCRIPTION'], ['history', `DISPENSING HISTORY (${ph.dispenses.length})`]]} tab={tab} onTab={setTab}
       info={<><Stat label="Waiting prescriptions" value={openOrders.length} color="#1e9bea" /><Stat label="Dispensed today" value={ph.dispenses.filter((d) => d.date === today()).length} color="#1d7a43" /></>}>
@@ -225,15 +224,6 @@ export function DispensingPage() {
                     {ph.awaiting.some((w) => w.orderId === o.id && w.index === i) && <PhPill status="Awaiting Stock" />}</td></tr>); })}</tbody>
               <tfoot><tr><td colSpan={9}>Total (GST included)</td><td className="num">{rs(total)}</td><td /></tr></tfoot></table></div>
           </Section>
-          {cdLines.length > 0 && <Section title="Controlled Drug Verification">
-            {cdLines.map(({ l, i, av }: any) => { const c = cd[i] || { idProof: '', idNumber: '', witness: '' }; const setC = (p: Partial<CdCheck>) => setCd({ ...cd, [i]: { ...c, ...p } }); return (
-              <div key={i} className="evs-grid3" style={{ borderBottom: '1px dashed #dfe6ee', paddingBottom: 6, marginBottom: 6 }}>
-                <Fld label="Medicine"><b style={{ paddingTop: 5, display: 'block' }}>{l.medicine} <PhPill status={av.meta.schedule} /></b></Fld>
-                <Fld label="ID Proof" req><select value={c.idProof} onChange={(e) => setC({ idProof: e.target.value })} data-testid={`dsp-cd-proof-${i}`}><option value="">Select</option>{ID_PROOFS.map((x) => <option key={x}>{x}</option>)}</select></Fld>
-                <Fld label="ID Number" req><input value={c.idNumber} onChange={(e) => setC({ idNumber: e.target.value })} data-testid={`dsp-cd-id-${i}`} /></Fld>
-                {needsWitness(av.meta) && <Fld label="Witness" req><input value={c.witness} onChange={(e) => setC({ witness: e.target.value })} placeholder="Second pharmacist / nurse" data-testid={`dsp-cd-witness-${i}`} /></Fld>}
-              </div>); })}
-          </Section>}
           {live && <Section title="Counselling"><textarea rows={2} value={counsel} onChange={(e) => setCounsel(e.target.value)} placeholder="Advice given to the patient (how and when to take, storage, side effects)" style={{ width: '100%' }} data-testid="dsp-counsel" /></Section>}
           <Footer left={<span className="evs-sub">Expired batches are blocked; batches expiring before the course ends are not offered. Stock is deducted batch by batch and the bill is raised in Pharmacy Billing.</span>}>
             <Btn color="#6b7480" onClick={() => choose('')}><span>Close</span></Btn>

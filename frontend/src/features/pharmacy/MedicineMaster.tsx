@@ -87,7 +87,7 @@ function MedicineForm({ id, onClose, onSaved }: { id: string; onClose: () => voi
           <Fld label="Dosage Form" req error={errs.form}><select value={f.form} onChange={set('form')} data-testid="mf-form">{FORMS.map((x) => <option key={x}>{x}</option>)}</select></Fld>
           <Fld label="Therapeutic Category" req error={errs.category}><select value={f.category} onChange={set('category')} data-testid="mf-category"><option value="">Select</option>{CATEGORIES.map((x) => <option key={x}>{x}</option>)}</select></Fld>
           <Fld label="Manufacturer" req error={errs.manufacturer}>{inp('manufacturer', { placeholder: 'e.g. Cipla', list: 'mf-makers' })}<datalist id="mf-makers">{inv.manufacturers.map((m) => <option key={m.id} value={m.name} />)}</datalist></Fld>
-          <Fld label="Drug Schedule" req error={errs.schedule} hint={isControlled({ schedule: f.schedule }) ? 'Controlled drug: ID proof is recorded at dispensing and it appears in the Controlled Drug register.' : undefined}><select value={f.schedule} onChange={set('schedule')} data-testid="mf-schedule">{SCHEDULES.map((x) => <option key={x}>{x}</option>)}</select></Fld>
+          <Fld label="Drug Schedule" req error={errs.schedule} hint={isControlled({ schedule: f.schedule }) ? 'Controlled drug: only a pharmacist can dispense it and it appears in the Controlled Drug register.' : undefined}><select value={f.schedule} onChange={set('schedule')} data-testid="mf-schedule">{SCHEDULES.map((x) => <option key={x}>{x}</option>)}</select></Fld>
           <Fld label="Status" req><select value={f.status} onChange={set('status')} data-testid="mf-status"><option>Active</option><option>Inactive</option></select></Fld>
         </div>
       </Section>
