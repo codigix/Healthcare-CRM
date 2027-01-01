@@ -30,7 +30,7 @@ const DUR = [['Day', 1], ['Week', 7], ['Month', 30]] as const;
 
 // ---------------------------------------------------------------- prescription medicine (eClinic form + grid)
 /** `direct`: the medicine form opens before a diagnosis is saved. */
-export function RxPanel({ enc, readOnly, notify, onOrder, adviceTextOnly, direct }: P & { onOrder: () => void; adviceTextOnly?: boolean; direct?: boolean }) {
+export function RxPanel({ enc, readOnly, notify, onOrder, adviceTextOnly, direct }: P & { onOrder?: () => void; adviceTextOnly?: boolean; direct?: boolean }) {
   const ready = direct || !!enc.diagnosisSavedAt;
   const db = useDb(); const rx = prescriptionOfEncounter(db, enc.id);
   const asked = useRef(false);
@@ -43,13 +43,13 @@ export function RxPanel({ enc, readOnly, notify, onOrder, adviceTextOnly, direct
   return (<div data-testid="rx-panel">
     {draft && <RxDraft key={draft.id} enc={enc} rx={draft} readOnly={readOnly} notify={notify} onOrder={onOrder} adviceTextOnly={adviceTextOnly} />}
     {done.length > 0 && <>{draft && <h3 style={{ marginTop: 18 }}>Prescriptions of this visit</h3>}
-      {done.map((r) => <div key={r.id} className="evs-light" style={{ marginTop: 10 }} data-testid="rx-card"><PrescriptionStep enc={enc} rx={r} readOnly={readOnly} showNew={false} onOrder={onOrder} onApproved={(m) => notify(m)} /></div>)}</>}
+      {done.map((r) => <div key={r.id} className="evs-light" style={{ marginTop: 10 }} data-testid="rx-card"><PrescriptionStep enc={enc} rx={r} readOnly={readOnly} showNew={false} onOrder={onOrder ?? (() => {})} onApproved={(m) => notify(m)} /></div>)}</>}
     {!draft && !readOnly && <div style={{ marginTop: 12 }}><button type="button" className="ecl-ibtn evs-save" onClick={() => { try { newDraft(enc.id, lastLive?.id); } catch (e) { notify(errText(e), true); } }} data-testid="rx-another"><Plus size={15} /><span>Write another prescription</span></button></div>}
   </div>);
 }
 
 const blankForm = { medicine: '', dose: '', unit: 'tablet', frequency: '', days: '', durUnit: 'Day', food: '', route: 'Oral', notes: '' };
-function RxDraft({ enc, rx, readOnly, notify, onOrder, adviceTextOnly }: { enc: Row; rx: Row; readOnly: boolean; notify: (m: string, bad?: boolean) => void; onOrder: () => void; adviceTextOnly?: boolean }) {
+function RxDraft({ enc, rx, readOnly, notify, onOrder, adviceTextOnly }: { enc: Row; rx: Row; readOnly: boolean; notify: (m: string, bad?: boolean) => void; onOrder?: () => void; adviceTextOnly?: boolean }) {
   const db = useDb(); const items: RxLine[] = (rx.items || []).filter((l: RxLine) => l.medicine);
   const [f, setF] = useState({ ...blankForm }); const [confirm, setConfirm] = useState(false); const [busy, setBusy] = useState(false);
   const [newMed, setNewMed] = useState<string | null>(null);
@@ -87,7 +87,7 @@ function RxDraft({ enc, rx, readOnly, notify, onOrder, adviceTextOnly }: { enc: 
   const applyNewMed = () => { const n = (newMed || '').trim().replace(/\s+/g, ' '); if (n.length < 3) return notify('Enter the medicine name (at least 3 characters).', true); const m = db.medicineStock.find((x) => String(x.name).toLowerCase() === n.toLowerCase()); pickMed(m ? String(m.name) : n); setNewMed(null); };
   const pickMed = (v: string) => { const m = db.medicineStock.find((x) => String(x.name).toLowerCase() === v.toLowerCase()); const t = `${v} ${m?.form || ''}`; setF((x) => ({ ...x, medicine: v, unit: unitOf(t) || x.unit, route: routeOf(t) || x.route })); };
   return (<div data-testid="rx-editor">
-    <h3>Prescription Medicine {!readOnly && <button type="button" className="ecl-ibtn evs-save" onClick={onOrder} data-testid="rx-order-test"><FlaskConical size={15} /><span>Order lab / radiology test</span></button>}</h3>
+    <h3>Prescription Medicine {!readOnly && onOrder && <button type="button" className="ecl-ibtn evs-save" onClick={onOrder} data-testid="rx-order-test"><FlaskConical size={15} /><span>Order lab / radiology test</span></button>}</h3>
     {!readOnly && <div className="evs-rxform">
       <F label="Medicine *" className="span2"><SearchSelect value={f.medicine} options={medOpts} onChange={pickMed} placeholder="Select medicine" searchPlaceholder="Search medicine, generic or strength..." emptyText={medOpts.length ? 'Type a medicine name.' : 'No medicines in the Medicine Master yet. Type the name.'} typedNote="not in the Medicine Master" addLabel="Add medicine not in the list" onAddNew={(t) => setNewMed(t)} testId="rx-medicine" /></F>
       {newMed !== null && <div className="span2" style={{ border: '1px solid #9cc3e6', background: '#f3f8fd', padding: '8px 10px' }} data-testid="rx-newmed">

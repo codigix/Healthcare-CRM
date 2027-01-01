@@ -8,6 +8,7 @@ import { todayStr } from '@/data/slots';
 import { LAB_TESTS, RADIOLOGY_TESTS, orderTest } from '@/data/clinical';
 import { blankDx, completeConsultation, discardDraft, prescriptionOfEncounter, saveDiagnosis, saveVitals, type Dx } from '@/data/consultation';
 import { CertificatePanel, RxPanel } from '@/features/consultation/VisitPanels';
+import { RequestFormModal } from '@/features/diagnostics/Diagnostics';
 import { Dialog } from '@/features/ipd/parts';
 import { useAuthStore } from '@/lib/store';
 import { cancelAdmissionRequest, createAdmissionRequest } from '@/data/ipdRequests';
@@ -40,7 +41,7 @@ export default function QuickCheckup({ enc, patient, readOnly, notify, doctorNam
   const db = useDb(); const rx = prescriptionOfEncounter(db, enc.id);
   const initial = String(enc.summaryNotes || (enc.diagnoses || []).map((d: Dx) => d.name).filter(Boolean).join(', ') || '');
   const [notes, setNotes] = useState(initial);
-  const [vit, setVit] = useState(false); const [cert, setCert] = useState(false); const [order, setOrder] = useState(false);
+  const [vit, setVit] = useState(false); const [cert, setCert] = useState(false); const [order, setOrder] = useState<'' | 'Laboratory' | 'Radiology'>('');
   const [mode, setMode] = useState<'none' | 'upload' | 'type'>(readOnly ? (rx ? 'type' : enc.uploadedRx ? 'upload' : 'none') : 'none'); // new checkups open on No Prescription; a finished visit shows what was saved
   const [file, setFile] = useState<{ name: string; data: string; size: number; type: string } | null>(null);
   const [fu, setFu] = useState<string>(String(enc.followUpDate || rx?.followUpDate || ''));
@@ -124,10 +125,15 @@ export default function QuickCheckup({ enc, patient, readOnly, notify, doctorNam
           <div className="flex gap-6 flex-wrap text-sm" style={{ paddingTop: 6 }}>{([['upload', 'Upload Photo/PDF'], ['type', 'Type Medicines'], ['none', 'No Prescription']] as const).map(([k, l]) => <label key={k} className="flex items-center gap-1.5" style={{ whiteSpace: 'nowrap' }}><input type="radio" name="qc-rx" checked={mode === k} onChange={() => pickMode(k)} disabled={readOnly} data-testid={`qc-rx-${k}`} />{l}</label>)}</div>
           {mode === 'upload' && readOnly && <div style={{ marginTop: 8, fontSize: 13 }}>{enc.uploadedRx ? (() => { const d: any = db.patientDocuments.find((x) => x.patientId === enc.patientId && x.fileName === enc.uploadedRx); return d?.fileData ? <button type="button" onClick={() => downloadPdf(d.fileData, d.fileName)} style={{ color: '#1f8ee3', textDecoration: 'underline' }}>{enc.uploadedRx}</button> : <span>{enc.uploadedRx}</span>; })() : 'No file was uploaded.'}</div>}
           {mode === 'upload' && !readOnly && <div style={{ marginTop: 8 }}><input type="file" accept="image/*,application/pdf" onChange={(e) => onFile(e.target.files?.[0])} disabled={readOnly} data-testid="qc-file" /></div>}
-          {mode === 'type' && <div style={{ marginTop: 8 }}><RxPanel {...p} onOrder={() => setOrder(true)} /></div>}
+          {mode === 'type' && <div style={{ marginTop: 8 }}><RxPanel {...p} /></div>}
         </Line>
-        {/* tests are ordered from Lab & Radiology; a visit that already has tests still shows them */}
-        {nTests > 0 && <Line label="Tests"><ul style={{ margin: '7px 0 0', paddingLeft: 18, fontSize: 12.5, color: '#334155' }} data-testid="qc-test-list">{orderedTests.map((o: any) => <li key={o.id}>{o.testName} <span style={{ color: '#6b7480' }}>· {o.category}{o.status ? ` · ${o.status}` : ''}</span></li>)}</ul></Line>}
+        {/* always shown: a test can be ordered without a prescription */}
+        <Line label="Tests">
+          {!readOnly && <div className="flex flex-wrap gap-2">
+            <button type="button" style={OUTLINE} onClick={() => setOrder('Laboratory')} data-testid="qc-lab">Lab Request</button>
+            <button type="button" style={OUTLINE} onClick={() => setOrder('Radiology')} data-testid="qc-rad">Radiology Request</button></div>}
+          {nTests > 0 ? <ul style={{ margin: '7px 0 0', paddingLeft: 18, fontSize: 12.5, color: '#334155' }} data-testid="qc-test-list">{orderedTests.map((o: any) => <li key={o.id}>{o.testName} <span style={{ color: '#6b7480' }}>· {o.category}{o.status ? ` · ${o.status}` : ''}</span></li>)}</ul> : readOnly && <div style={{ paddingTop: 7, fontSize: 12.5, color: '#6b7480' }}>No tests ordered</div>}
+        </Line>
       </Block>
 
       <Block title="3. Follow-up & Certificate">
@@ -139,7 +145,7 @@ export default function QuickCheckup({ enc, patient, readOnly, notify, doctorNam
 
       {vit && <Dialog title="Vital Signs" onClose={() => setVit(false)} testid="qc-vitals-dialog" width={560} center><SimpleVitals enc={enc} readOnly={readOnly} notify={notify} doctorName={doctorName} onClose={() => setVit(false)} /></Dialog>}
       {cert && <Dialog title="Medical Certificate" onClose={() => setCert(false)} testid="qc-cert-dialog" width={900} center><CertificatePanel {...p} /></Dialog>}
-      {order && <OrderTestDialog enc={enc} onClose={() => setOrder(false)} notify={notify} />}
+      {order && <RequestFormModal category={order} enc={{ ...enc, diagnoses: [{ name: notes.trim() }] }} onClose={() => setOrder('')} onDone={notify} />}
     </section>
   );
 }

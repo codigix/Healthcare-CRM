@@ -41,25 +41,26 @@ const EclSection = ({ n, title, right, children }: { n: number; title: string; r
 );
 
 // ================================================================= the standard request form
-export function RequestFormModal({ category, onClose, onDone, presetPatientId = '' }: { category: Category; onClose: () => void; onDone: (m: string) => void; presetPatientId?: string }) {
+/** With `enc` the request is for that visit: its patient, doctor and diagnosis are filled in and the patient cannot be changed. */
+export function RequestFormModal({ category, onClose, onDone, enc }: { category: Category; onClose: () => void; onDone: (m: string) => void; enc?: Row }) {
   const db = useDb(); const user = useAuthStore((s) => s.user);
   const mine = myDoctorId(db, user);
   const isLab = category === 'Laboratory';
-  const [patient, setPatient] = useState<Row | null>(presetPatientId ? patientOf(db, presetPatientId) || null : null);
-  const [doctorId, setDoctorId] = useState(mine);
+  const [patient, setPatient] = useState<Row | null>((enc && patientOf(db, enc.patientId)) || null);
+  const [doctorId, setDoctorId] = useState<string>(mine || enc?.doctorId || '');
   const [priority, setPriority] = useState('Routine'); const [date, setDate] = useState(todayStr()); const [point, setPoint] = useState('OPD lab');
-  const [history, setHistory] = useState(''); const [dx, setDx] = useState(''); const [meds, setMeds] = useState(''); const [notes, setNotes] = useState('');
+  const [history, setHistory] = useState<string>(enc?.chiefComplaint || ''); const [dx, setDx] = useState<string>((enc?.diagnoses || []).map((d: any) => d.name).join('; ')); const [meds, setMeds] = useState(''); const [notes, setNotes] = useState('');
   const [picked, setPicked] = useState<string[]>([]); const [q, setQ] = useState(''); const [other, setOther] = useState(''); const [fasting, setFasting] = useState(false);
   const [body, setBody] = useState(''); const [side, setSide] = useState('Not applicable'); const [contrast, setContrast] = useState(''); const [preg, setPreg] = useState('Not applicable'); const [allergy, setAllergy] = useState(''); const [implants, setImplants] = useState('');
   const [numImages, setNumImages] = useState(''); const [machineRoom, setMachineRoom] = useState(''); const [positioningNotes, setPositioningNotes] = useState('');
-  const [wardBed, setWardBed] = useState(''); const [patientContact, setPatientContact] = useState(''); const [requiredByTime, setRequiredByTime] = useState(''); const [knownAllergies, setKnownAllergies] = useState(''); const [icdCode, setIcdCode] = useState('');
+  const [wardBed, setWardBed] = useState(''); const [patientContact, setPatientContact] = useState<string>((enc && patient?.phone) || ''); const [requiredByTime, setRequiredByTime] = useState(''); const [knownAllergies, setKnownAllergies] = useState(''); const [icdCode, setIcdCode] = useState('');
   const [declared, setDeclared] = useState(false); const [err, setErr] = useState(''); const [made, setMade] = useState<RequestGroup | null>(null); const [busy, setBusy] = useState(false);
 
   const catalogue = isLab ? LAB_TESTS : RADIOLOGY_TESTS;
   const shown = catalogue.filter((t) => !q.trim() || t.toLowerCase().includes(q.trim().toLowerCase()));
   const toggle = (t: string) => setPicked((x) => (x.includes(t) ? x.filter((y) => y !== t) : [...x, t]));
   const needsFast = picked.some((t) => SPECIMEN[t]?.fasting);
-  const encounter = patient ? db.encounters.find((e) => e.patientId === patient.id && isActive(e) && (!mine || e.doctorId === mine)) : undefined;
+  const encounter = enc || (patient ? db.encounters.find((e) => e.patientId === patient.id && isActive(e) && (!mine || e.doctorId === mine)) : undefined);
   const appt = patient ? db.appointments.find((a) => a.patientId === patient.id && a.date === todayStr() && (!doctorId || a.doctorId === doctorId) && !['Cancelled', 'No-show'].includes(a.status)) : undefined;
   const female = patient?.gender === 'Female'; const age = patient ? parseInt(ageOf(patient.dob)) || 0 : 0; const askPreg = !isLab && female && age >= 12 && age <= 55;
 
@@ -96,7 +97,7 @@ export function RequestFormModal({ category, onClose, onDone, presetPatientId = 
     <EclModal title={isLab ? 'New laboratory test request' : 'New radiology imaging request'} onClose={onClose}>
       <form onSubmit={submit} noValidate data-testid="request-form">
         <EclSection n={1} title="Patient">
-          <PatientSearchBox value={patient} onChange={pickPatient} />
+          {!enc && <PatientSearchBox value={patient} onChange={pickPatient} />}
           {patient && <p className="evs-note" style={{ margin: '8px 0 0' }}><b>{fullName(patient)}</b> · {patient.uhid} · {ageOf(patient.dob)} / {patient.gender}{patient.bloodGroup ? ` · ${patient.bloodGroup}` : ''}{encounter ? ` · linked to consultation ${encounter.encounterNo}` : appt ? " · linked to today's visit" : ' · no visit today'}</p>}
         </EclSection>
 

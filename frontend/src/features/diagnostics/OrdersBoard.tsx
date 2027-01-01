@@ -122,7 +122,8 @@ export default function OrdersBoard({ view, initialQ = '', initialDept = '', bar
       {/* the patient is written once beside all of the opened orders */}
       {patientCells(patientOf(db, key), on ? list.length + 1 : 1)}
       <td>{uniq(list.map((o) => (o.category === 'Radiology' ? 'Radiology' : 'Laboratory'))).join(', ')}</td>
-      <td>{on ? `${list.length} tests` : list.map((o) => <div key={o.id}>{o.testName}</div>)}</td>
+      <td>{on ? `${list.length} tests` : <details data-testid={`ob-names-${key}`}><summary style={{ cursor: 'pointer', whiteSpace: 'nowrap', fontWeight: 700, color: '#0d3b6e' }}>{list.length} tests</summary>
+        <div style={{ maxHeight: 150, overflowY: 'auto', marginTop: 4 }}>{list.map((o) => <div key={o.id}>{o.testName}</div>)}</div></details>}</td>
       <td>{badge([...list].map(priorityOf).sort((a, b) => PRIORITY_ORDER.indexOf(a) - PRIORITY_ORDER.indexOf(b))[0], `ob-pri-${key}`)}</td>
       <td>{uniq(list.map(sourceOf)).join(', ')}</td><td>{uniq(list.map((o) => staffName(db, o.doctorId))).join(', ')}</td>
       <td>{dateTimeOf(list.map((o) => String(o.orderedAt || o.createdAt)).sort().pop())}</td>
