@@ -13,7 +13,6 @@ export const administratorMenu: NavItem[] = [
         href: "/admin/hospital",
         subItems: [
           { label: "Hospital Profile", href: "/admin/hospital/profile" },
-          { label: "Branch Management", href: "/admin/hospital/branch" },
           { label: "Building Management", href: "/admin/hospital/buildings" },
           { label: "Floor Management", href: "/admin/hospital/floors" },
           { label: "Ward Management", href: "/admin/hospital/wards" },

@@ -2,7 +2,7 @@
 
 import React, { useRef, useState } from 'react';
 import Link from 'next/link';
-import { Building2, CheckCircle2, Circle, Lock, ArrowRight, Download, Upload, GitBranch, Network, Wallet, Layers, DoorOpen, BedDouble, Users, Receipt, FileText, ClipboardCheck, BarChart3, Database } from 'lucide-react';
+import { Building2, CheckCircle2, Circle, Lock, ArrowRight, Download, Upload, Network, Wallet, Layers, DoorOpen, BedDouble, Users, Receipt, FileText, ClipboardCheck, BarChart3, Database } from 'lucide-react';
 import { useDb, exportJson, importJson, countRows, DbError } from '@/data/db';
 import { computeWorkflow, type StepStatus } from '@/data/workflow';
 import { ADMIN_ROLES } from '@/data/actions';
@@ -34,7 +34,6 @@ export default function HospitalAdministrationHome() {
     { icon: ClipboardCheck, title: 'Approval Management', href: `${BASE}/approvals`, count: `${db.approvalRequests.filter((r) => r.status === 'Pending').length} pending` },
     { icon: Wallet, title: 'Cost Centre Management', href: `${BASE}/cost-centres`, count: db.costCentres.length },
     { icon: Receipt, title: 'Service & Tariff Management', href: `${BASE}/services`, count: `${db.services.length} / ${db.tariffs.length}` },
-    { icon: GitBranch, title: 'Branch Configuration', href: `${BASE}/branches`, count: db.branches.length },
     { icon: BarChart3, title: 'Hospital Operational Reports', href: `${BASE}/reports`, count: 'Live' },
   ];
 

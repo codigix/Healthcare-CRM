@@ -9,7 +9,6 @@ import { ipdMenuItem } from "./ipd";
 export const hospitalAdministrationItems = [
   { label: "Workflow Overview", href: "/admin/hospital-admin" },
   { label: "Hospital Profile", href: "/admin/hospital-admin/profile" },
-  { label: "Branch Configuration", href: "/admin/hospital-admin/branches" },
   { label: "Department Management", href: "/admin/hospital-admin/departments" },
   { label: "Cost Centre Management", href: "/admin/hospital-admin/cost-centres" },
   { label: "Building & Floor Management", href: "/admin/hospital-admin/buildings" },

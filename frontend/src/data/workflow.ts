@@ -26,11 +26,10 @@ export function computeWorkflow(db: Db): { steps: WorkflowStep[]; percent: numbe
 
   const defs: Omit<WorkflowStep, 'status' | 'doneCount' | 'number'>[] = [
     {
-      id: 'setup', title: 'Hospital Setup', purpose: 'Name the hospital and register its branch.', href: `${BASE}/profile`, module: 'Hospital Profile, Branch Configuration',
+      id: 'setup', title: 'Hospital Setup', purpose: 'Name the hospital and enter its registration details.', href: `${BASE}/profile`, module: 'Hospital Profile',
       checks: [
         { label: 'Hospital name entered', done: !!p?.name?.trim(), href: `${BASE}/profile` },
         { label: 'Registration number and address entered', done: !!(p?.registrationNo?.trim() && p?.address?.trim()), href: `${BASE}/profile` },
-        { label: 'At least one branch created', done: db.branches.length > 0, href: `${BASE}/branches` },
       ],
     },
     {
