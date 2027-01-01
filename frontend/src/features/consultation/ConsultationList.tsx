@@ -7,9 +7,10 @@ import { useAuthStore } from '@/lib/store';
 import { useDb } from '@/data/db';
 import { Dialog } from '@/features/ipd/parts';
 import QuickCheckup from './QuickCheckup';
+import { ApproveRxDialog } from './VisitPanels';
 import { EmergencyAlert } from './EmergencyQueue';
 import { ageOf, dateTimeOf, fullName, isWalkIn, patientOf, tokenLabel } from '@/data/receptionActions';
-import { encounterOf, isActive, reserveEncounterNo, startConsultation } from '@/data/consultation';
+import { encounterOf, isActive, isNurseUser, reserveEncounterNo, startConsultation, waitsForDoctor } from '@/data/consultation';
 import { todayStr } from '@/data/slots';
 import { useMounted } from '@/features/admin/ui';
 import { myDoctorId } from '@/features/doctor/DoctorAppointments';
@@ -53,6 +54,7 @@ export default function ConsultationList() {
   const [q, setQ] = useState('');
   const [wErr, setWErr] = useState('');
   const [qcEnc, setQcEnc] = useState(''); const [qcMsg, setQcMsg] = useState<{ bad: boolean; t: string } | null>(null); const [okMsg, setOkMsg] = useState('');
+  const [apprRx, setApprRx] = useState(''); // the prescription the doctor is approving
   const [view, setView] = useState<'all' | 'progress' | 'done'>('all');
   const [date, setDate] = useState('');
 
@@ -66,7 +68,7 @@ export default function ConsultationList() {
 
   if (!mounted) return <div className="evs"><p className="evs-hint">Loading...</p></div>;
 
-  const t = todayStr();
+  const t = todayStr(); const nurse = isNurseUser(user);
   const mine = myDoctorId(db, user);
   const all = db.encounters
     .filter((e) => !mine || e.doctorId === mine)
@@ -76,7 +78,9 @@ export default function ConsultationList() {
     a: db.appointments.find((x) => x.id === e.appointmentId),
     rx: db.prescriptions.filter((r) => r.encounterId === e.id && r.status !== 'Cancelled')[0]
       || db.prescriptions.filter((r) => r.encounterId === e.id)[0],
+    waiting: db.prescriptions.find((r) => r.encounterId === e.id && waitsForDoctor(r)),
   }));
+  if (!nurse) rows.sort((a, b) => Number(!!b.waiting) - Number(!!a.waiting)); // the doctor sees what needs a signature first
   const list = rows.filter(({ e, p, rx }) =>
     (view === 'all' || (view === 'progress' ? isActive(e) : !isActive(e)))
     && (!date || String(e.startedAt).slice(0, 10) === date)
@@ -104,6 +108,7 @@ export default function ConsultationList() {
         <Stat label="In progress" value={inProgress} color="#d98a3a" />
         <Stat label="Completed today" value={completedToday} color="#1d7a43" />
         <Stat label="Rx drafts" value={rxDrafts} color="#1e9bea" />
+        <Stat label="Waiting for doctor" value={rows.filter((r) => r.waiting).length} color="#c62828" />
         <Stat label="With pharmacy" value={withPharmacy} color="#9b59b6" />
       </div>
       <EmergencyAlert />
@@ -139,7 +144,8 @@ export default function ConsultationList() {
       </div>
 
       {okMsg && <div className="fixed top-20 right-6 z-[1000] max-w-md px-4 py-3 rounded-lg text-sm border shadow-xl bg-emerald-50 border-emerald-300 text-emerald-800" role="status" data-testid="qc-toast">✓ {okMsg} <button onClick={() => setOkMsg('')} className="ml-2 underline text-xs">Dismiss</button></div>}
-      {qcEnc && (() => { const e = encounterOf(db, qcEnc); const pt = e ? patientOf(db, e.patientId) : null; if (!e || !pt) return null; return <Dialog title="Quick Checkup" onClose={() => { setQcEnc(''); setQcMsg(null); }} testid="quick-dialog" width={880} center>{qcMsg && <p className={`evs-note ${qcMsg.bad ? 'bad' : 'ok'}`} role={qcMsg.bad ? 'alert' : 'status'}>{qcMsg.t}</p>}<QuickCheckup embedded enc={e} patient={pt} readOnly={!isActive(e)} notify={(m, bad) => setQcMsg({ bad: !!bad, t: m })} doctorName={String(user?.name || 'Doctor')} onDone={() => { setQcEnc(''); setQcMsg(null); setOkMsg('Checkup saved and sent to reception.'); setTimeout(() => setOkMsg(''), 6000); }} /></Dialog>; })()}
+      {apprRx && (() => { const r = db.prescriptions.find((x) => x.id === apprRx); return r && <ApproveRxDialog rx={r} patient={patientOf(db, r.patientId) || undefined} onClose={() => setApprRx('')} onEdit={() => { setApprRx(''); setQcMsg(null); setQcEnc(r.encounterId); }} onApproved={(m) => { setApprRx(''); setOkMsg(m); setTimeout(() => setOkMsg(''), 6000); }} />; })()}
+      {qcEnc && (() => { const e = encounterOf(db, qcEnc); const pt = e ? patientOf(db, e.patientId) : null; if (!e || !pt) return null; return <Dialog title="Quick Checkup" onClose={() => { setQcEnc(''); setQcMsg(null); }} testid="quick-dialog" width={880} center>{qcMsg && <p className={`evs-note ${qcMsg.bad ? 'bad' : 'ok'}`} role={qcMsg.bad ? 'alert' : 'status'}>{qcMsg.t}</p>}<QuickCheckup embedded enc={e} patient={pt} readOnly={!isActive(e)} notify={(m, bad) => setQcMsg({ bad: !!bad, t: m })} doctorName={String(user?.name || 'Doctor')} onDone={(m) => { setQcEnc(''); setQcMsg(null); setOkMsg(m || 'Checkup saved and sent to reception.'); setTimeout(() => setOkMsg(''), 6000); }} /></Dialog>; })()}
 
       {/* Table */}
       <div className="evs-panel" style={{ padding: '10px 14px 18px' }}>
@@ -167,7 +173,7 @@ export default function ConsultationList() {
                   <button type="button" className="inv-top" style={{ fontSize: 11, padding: '3px 14px' }} onClick={() => startWalkIn(a.id)} data-testid={`walkin-start-${a.id}`}>Quick Checkup</button>
                 </td>
               </tr>); })}
-            {list.map(({ e, p, a, rx }) => (
+            {list.map(({ e, p, a, rx, waiting }) => (
               <tr key={e.id} data-enc={e.id}>
                 <td style={{ whiteSpace: 'nowrap' }}>
                   <b>{e.encounterNo}</b>
@@ -187,7 +193,7 @@ export default function ConsultationList() {
                   <b style={{ color: statusColor(e.status), fontSize: 11 }}>{statusLabel(e.status)}</b>
                 </td>
                 <td>
-                  {rx
+                  {waiting ? <b style={{ color: '#c62828', fontSize: 11 }}>{nurse ? 'Waiting for doctor' : 'Needs your approval'}</b> : rx
                     ? <><b style={{ color: statusColor(rx.status), fontSize: 11 }}>{rx.status}</b><div className="evs-sub">{rx.rxNo || 'draft'}</div></>
                     : <span className="evs-sub">None</span>}
                 </td>
@@ -197,6 +203,7 @@ export default function ConsultationList() {
                   </b>
                 </td>
                 <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                  {waiting && !nurse && isActive(e) && <button type="button" className="inv-top" style={{ fontSize: 11, padding: '3px 14px', marginRight: 6, background: '#1d7a43', borderColor: '#155f32' }} onClick={() => setApprRx(waiting.id)} data-testid={`approve-${e.encounterNo}`}>Approve Rx</button>}
                   <button
                     type="button"
                     onClick={() => { setQcMsg(null); setQcEnc(e.id); }}

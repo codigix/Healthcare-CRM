@@ -2,11 +2,11 @@
 
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
-import { Eraser, Plus, Printer, Save, Trash2, FlaskConical } from 'lucide-react';
+import { Eraser, Pencil, Plus, Printer, Save, Send, Trash2, FlaskConical } from 'lucide-react';
 import { useDb, getDb, DbError, type Row } from '@/data/db';
 import { ageOf, dateTimeOf, doctorsOf, fullName, staffName } from '@/data/receptionActions';
 import { todayStr } from '@/data/slots';
-import { ADVICE_FLAGS, FOOD, ROUTES, approvePrescription, blankLine, calcQuantity, diagnosisText, dispatchApproved, ensureDraft, newDraft, discardDraft, prescriptionOfEncounter, removeCertificate, saveAdvice, saveCertificate, saveDraft, stockFor, type Certificate, type RxLine } from '@/data/consultation';
+import { ADVICE_FLAGS, FOOD, ROUTES, approvePrescription, blankLine, calcQuantity, diagnosisText, dispatchApproved, ensureDraft, newDraft, discardDraft, isNurseUser, prescriptionOfEncounter, removeCertificate, saveAdvice, saveCertificate, saveDraft, sendForApproval, stockFor, takeBackFromApproval, waitsForDoctor, type Certificate, type RxLine } from '@/data/consultation';
 import { FREQUENCIES, LAB_TESTS, RADIOLOGY_TESTS } from '@/data/clinical';
 import { createRequest } from '@/data/diagnostics';
 import { buildPrescriptionPdf } from '@/data/prescriptionPdf';
@@ -14,6 +14,8 @@ import { buildCertificatePdf } from '@/data/patientPdf';
 import PdfViewerDialog from '@/features/reception/PdfViewerDialog';
 import { PrescriptionStep } from '@/features/consultation/ConsultationWorkspace';
 import { SearchSelect, type Opt } from '@/features/consultation/SearchSelect';
+import { Dialog } from '@/features/ipd/parts';
+import { useAuthStore } from '@/lib/store';
 
 const errText = (e: unknown) => (e instanceof DbError ? e.message : e instanceof Error ? e.message : 'Something went wrong. Please try again.');
 const dmy = (d?: string) => (d ? String(d).slice(0, 10).split('-').reverse().join('/') : '');
@@ -29,8 +31,8 @@ const routeOf = (s: string) => { const t = s.toLowerCase(); if (/\biv\b|infusion
 const DUR = [['Day', 1], ['Week', 7], ['Month', 30]] as const;
 
 // ---------------------------------------------------------------- prescription medicine (eClinic form + grid)
-/** `direct`: the medicine form opens before a diagnosis is saved. */
-export function RxPanel({ enc, readOnly, notify, onOrder, adviceTextOnly, direct }: P & { onOrder?: () => void; adviceTextOnly?: boolean; direct?: boolean }) {
+/** `direct`: the medicine form opens before a diagnosis is saved. `onTyping`: the page has its own send button for the nurse, and is told while a medicine in the form is not in the list yet. */
+export function RxPanel({ enc, readOnly, notify, onOrder, adviceTextOnly, direct, onTyping }: P & { onOrder?: () => void; adviceTextOnly?: boolean; direct?: boolean; onTyping?: (typing: boolean) => void }) {
   const ready = direct || !!enc.diagnosisSavedAt;
   const db = useDb(); const rx = prescriptionOfEncounter(db, enc.id);
   const asked = useRef(false);
@@ -41,21 +43,58 @@ export function RxPanel({ enc, readOnly, notify, onOrder, adviceTextOnly, direct
   const mine = db.prescriptions.filter((r) => r.encounterId === enc.id).sort((a, b) => String(a.createdAt).localeCompare(String(b.createdAt)));
   const draft = mine.find((r) => r.status === 'Draft'); const done = mine.filter((r) => r.status !== 'Draft').reverse(); const lastLive = done.find((r) => r.status !== 'Cancelled');
   return (<div data-testid="rx-panel">
-    {draft && <RxDraft key={draft.id} enc={enc} rx={draft} readOnly={readOnly} notify={notify} onOrder={onOrder} adviceTextOnly={adviceTextOnly} />}
+    {draft && <RxDraft key={draft.id} enc={enc} rx={draft} readOnly={readOnly} notify={notify} onOrder={onOrder} adviceTextOnly={adviceTextOnly} onTyping={onTyping} />}
     {done.length > 0 && <>{draft && <h3 style={{ marginTop: 18 }}>Prescriptions of this visit</h3>}
       {done.map((r) => <div key={r.id} className="evs-light" style={{ marginTop: 10 }} data-testid="rx-card"><PrescriptionStep enc={enc} rx={r} readOnly={readOnly} showNew={false} onOrder={onOrder ?? (() => {})} onApproved={(m) => notify(m)} /></div>)}</>}
     {!draft && !readOnly && <div style={{ marginTop: 12 }}><button type="button" className="ecl-ibtn evs-save" onClick={() => { try { newDraft(enc.id, lastLive?.id); } catch (e) { notify(errText(e), true); } }} data-testid="rx-another"><Plus size={15} /><span>Write another prescription</span></button></div>}
   </div>);
 }
 
+/** Signs the draft, makes its PDF and sends it to the pharmacy. */
+async function signAndSend(rxId: string, confirmed: boolean, user: Parameters<typeof approvePrescription>[2], notify: P['notify']) {
+  const approved = approvePrescription(rxId, confirmed, user);
+  try { const pdf = await buildPrescriptionPdf(getDb(), approved, 'a4'); dispatchApproved(approved.id, { dataUrl: pdf.dataUrl, fileName: pdf.fileName, size: pdf.size }); notify(`Prescription ${approved.rxNo} approved. The PDF was generated, attached to the patient record and sent to the pharmacy.`); }
+  catch (x) { notify(`Prescription ${approved.rxNo} is approved, but the PDF step failed: ${errText(x)} Open the Consultation tab to retry.`, true); }
+}
+
+/** The doctor reads the medicines a nurse prepared and approves them with one click, or opens them for a change. */
+export function ApproveRxDialog({ rx, patient, onClose, onEdit, onApproved }: { rx: Row; patient?: Row; onClose: () => void; onEdit: () => void; onApproved: (m: string) => void }) {
+  const user = useAuthStore((s) => s.user); const [busy, setBusy] = useState(false); const [err, setErr] = useState('');
+  const approve = async () => { setBusy(true); setErr(''); try { await signAndSend(rx.id, true, user, (m, bad) => (bad ? setErr(m) : onApproved(m))); } catch (x) { setErr(errText(x)); } finally { setBusy(false); } };
+  return (
+    <Dialog title="Approve Prescription" onClose={onClose} testid="rx-approve-dialog" width={760} center>
+      {err && <p className="evs-note bad" role="alert" style={{ margin: '0 0 8px' }}>{err}</p>}
+      <p style={{ fontSize: 13, margin: '0 0 4px' }}><b>{fullName(patient)}</b> <span className="evs-sub">{patient?.uhid} · {patient ? `${ageOf(patient.dob)} / ${patient.gender}` : ''}</span></p>
+      <p className="evs-sub" style={{ margin: '0 0 8px' }}>Diagnosis: {rx.diagnosis || '-'} · Prepared by {rx.sentForApprovalBy || 'the nurse'}, {dateTimeOf(rx.sentForApprovalAt)}</p>
+      <div style={{ overflowX: 'auto' }}><table className="evs-table" data-testid="rx-approve-items"><thead><tr>{['SN', 'Medicine', 'Dosage', 'Frequency', 'Duration', 'Route', 'Total Qty'].map((h) => <th key={h}>{h}</th>)}</tr></thead>
+        <tbody>{(rx.items || []).filter((l: RxLine) => l.medicine).map((l: RxLine, i: number) => <tr key={i}><td>{i + 1}</td><td><b>{l.medicine}</b>{l.strength ? ` ${l.strength}` : ''}{(l.food || l.notes) && <div className="evs-sub">{[l.food, l.notes].filter(Boolean).join(' · ')}</div>}</td><td>{l.dosage}</td><td>{l.frequency}</td><td>{l.duration} day(s)</td><td>{l.route}</td><td>{l.quantity}</td></tr>)}</tbody></table></div>
+      {rx.status === 'Draft' && <div className="evs-approve"><span>By approving, I confirm that I have reviewed every medicine, dosage and quantity. My digital signature will be added.</span>
+        <button type="button" className="ecl-ibtn evs-save" style={{ background: '#6b7480' }} disabled={busy} onClick={onEdit} data-testid="rx-approve-edit"><Pencil size={15} /><span>Edit</span></button>
+        <button type="button" className="ecl-ibtn evs-save" disabled={busy} onClick={approve} data-testid="rx-approve-now"><Save size={15} /><span>{busy ? 'Approving...' : 'Approve and sign'}</span></button></div>}
+    </Dialog>
+  );
+}
+
+/** A list that also offers the saved value when it is not one of the usual choices. */
+const withSaved = (list: string[], v: string) => (v && !list.includes(v) ? [v, ...list] : list);
 const blankForm = { medicine: '', dose: '', unit: 'tablet', frequency: '', days: '', durUnit: 'Day', food: '', route: 'Oral', notes: '' };
-function RxDraft({ enc, rx, readOnly, notify, onOrder, adviceTextOnly }: { enc: Row; rx: Row; readOnly: boolean; notify: (m: string, bad?: boolean) => void; onOrder?: () => void; adviceTextOnly?: boolean }) {
+function RxDraft({ enc, rx, readOnly: closed, notify, onOrder, adviceTextOnly, onTyping }: { enc: Row; rx: Row; readOnly: boolean; notify: (m: string, bad?: boolean) => void; onOrder?: () => void; adviceTextOnly?: boolean; onTyping?: (typing: boolean) => void }) {
   const db = useDb(); const items: RxLine[] = (rx.items || []).filter((l: RxLine) => l.medicine);
+  const user = useAuthStore((s) => s.user); const nurse = isNurseUser(user); const waiting = waitsForDoctor(rx);
+  const readOnly = closed || (nurse && waiting); // what the doctor is reading does not change under them
+  const [edit, setEdit] = useState<number | null>(null); // the medicine being changed in the form
   const [f, setF] = useState({ ...blankForm }); const [confirm, setConfirm] = useState(false); const [busy, setBusy] = useState(false);
   const [newMed, setNewMed] = useState<string | null>(null);
   const [showAdvice, setShowAdvice] = useState(!!(enc.adviceText || enc.followUpDate || (enc.adviceFlags || []).length));
   const set = (k: keyof typeof blankForm) => (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => setF((x) => ({ ...x, [k]: e.target.value }));
   const persist = (next: RxLine[], ok: string) => { try { saveDraft(rx.id, { items: next.length ? next : [blankLine()], advice: rx.advice || '', investigationAdvice: rx.investigationAdvice || '', followUpDate: rx.followUpDate || '' }); if (ok) notify(ok); return true; } catch (e) { notify(errText(e), true); return false; } };
+  const typing = edit !== null || !!f.medicine;
+  useEffect(() => { onTyping?.(typing); return () => onTyping?.(false); }, [typing]); // eslint-disable-line react-hooks/exhaustive-deps
+  const clearForm = () => { setF({ ...blankForm }); setEdit(null); };
+  const startEdit = (i: number) => {
+    const l = items[i]; const [, dose = '', unit = ''] = String(l.dosage || '').trim().match(/^(\d+(?:\.\d+)?)\s*(.*)$/) || [];
+    setF({ medicine: l.medicine, dose, unit: unit || 'tablet', frequency: l.frequency, days: String(l.duration || ''), durUnit: 'Day', food: l.food || '', route: l.route, notes: l.notes || '' }); setEdit(i);
+  };
   const add = () => {
     if (!f.medicine.trim()) return notify('Enter the medicine.', true);
     if (!f.dose.trim()) return notify('Enter the dosage.', true);
@@ -63,19 +102,24 @@ function RxDraft({ enc, rx, readOnly, notify, onOrder, adviceTextOnly }: { enc: 
     if (!(Number(f.days) > 0)) return notify('Enter the number of days.', true);
     const s = db.medicineStock.find((m) => m.name.toLowerCase() === f.medicine.trim().toLowerCase());
     const days = Math.round(Number(f.days) * (DUR.find((d) => d[0] === f.durUnit)?.[1] || 1));
-    const line: RxLine = { ...blankLine(), medicine: f.medicine.trim(), generic: s?.generic || '', strength: s?.strength || '', dosage: `${f.dose.trim()} ${f.unit}`, route: f.route, frequency: f.frequency, duration: String(days), food: f.food, notes: f.notes.trim() };
-    const q = calcQuantity(line); line.quantity = q ?? '';
-    if (persist([...items, line], `${line.medicine} added.`)) setF({ ...blankForm });
+    const old = edit === null ? undefined : items[edit]; const same = old?.medicine === f.medicine.trim();
+    const line: RxLine = { ...blankLine(), ...old, medicine: f.medicine.trim(), generic: (same ? old?.generic : s?.generic) || '', strength: (same ? old?.strength : s?.strength) || '', dosage: `${f.dose.trim()} ${f.unit}`, route: f.route, frequency: f.frequency, duration: String(days), food: f.food, notes: f.notes.trim() };
+    // a quantity typed by hand stays, unless the change makes it wrong
+    if (!old || !same || old.dosage !== line.dosage || old.frequency !== line.frequency || String(old.duration) !== line.duration) line.quantity = calcQuantity(line) ?? '';
+    if (persist(old ? items.map((l, j) => (j === edit ? line : l)) : [...items, line], old ? `${line.medicine} updated.${line.quantity ? '' : ' Enter the total quantity.'}` : `${line.medicine} added.`)) clearForm();
   };
   const del = (i: number) => persist(items.filter((_, j) => j !== i), 'Medicine removed.');
   const setQty = (i: number, v: string) => persist(items.map((l, j) => (j === i ? { ...l, quantity: v } : l)), '');
+  const checkReady = () => {
+    if (edit !== null) throw new DbError('A medicine is still being edited. Click Update medicine or Cancel first.');
+    if (!items.length) throw new DbError('Add at least one medicine');
+  };
+  const send = () => { try { checkReady(); sendForApproval(rx.id, user?.name || 'Nurse'); notify(`Sent to ${staffName(db, rx.doctorId)} for approval.`); } catch (x) { notify(errText(x), true); } };
   const approve = async () => {
     setBusy(true);
     try {
-      if (!items.length) throw new DbError('Add at least one medicine');
-      const approved = approvePrescription(rx.id, confirm);
-      try { const pdf = await buildPrescriptionPdf(getDb(), approved, 'a4'); dispatchApproved(approved.id, { dataUrl: pdf.dataUrl, fileName: pdf.fileName, size: pdf.size }); notify(`Prescription ${approved.rxNo} approved. The PDF was generated, attached to the patient record and sent to the pharmacy.`); }
-      catch (x) { notify(`Prescription ${approved.rxNo} is approved, but the PDF step failed: ${errText(x)} Open the Consultation tab to retry.`, true); }
+      checkReady();
+      await signAndSend(rx.id, confirm, user, notify);
     } catch (x) { notify(errText(x), true); } finally { setBusy(false); }
   };
   const stock = f.medicine ? stockFor(db, { ...blankLine(), medicine: f.medicine }) : undefined;
@@ -88,6 +132,10 @@ function RxDraft({ enc, rx, readOnly, notify, onOrder, adviceTextOnly }: { enc: 
   const pickMed = (v: string) => { const m = db.medicineStock.find((x) => String(x.name).toLowerCase() === v.toLowerCase()); const t = `${v} ${m?.form || ''}`; setF((x) => ({ ...x, medicine: v, unit: unitOf(t) || x.unit, route: routeOf(t) || x.route })); };
   return (<div data-testid="rx-editor">
     <h3>Prescription Medicine {!readOnly && onOrder && <button type="button" className="ecl-ibtn evs-save" onClick={onOrder} data-testid="rx-order-test"><FlaskConical size={15} /><span>Order lab / radiology test</span></button>}</h3>
+    {waiting && !closed && <div className="evs-approve" style={{ margin: '0 0 10px', borderColor: '#f0cf95', background: '#fff8ea' }} role="status" data-testid="rx-waiting">
+      <span>{nurse ? <>Waiting for approval by <b>{staffName(db, rx.doctorId)}</b></> : <>Prepared by <b>{rx.sentForApprovalBy || 'the nurse'}</b> and waiting for your approval</>} · sent {dateTimeOf(rx.sentForApprovalAt)}</span>
+      {nurse && <button type="button" className="ecl-ibtn evs-save" onClick={() => { try { takeBackFromApproval(rx.id); notify('You can change the prescription now. Send it to the doctor again after that.'); } catch (x) { notify(errText(x), true); } }} data-testid="rx-take-back"><Pencil size={15} /><span>Take back to edit</span></button>}
+    </div>}
     {!readOnly && <div className="evs-rxform">
       <F label="Medicine *" className="span2"><SearchSelect value={f.medicine} options={medOpts} onChange={pickMed} placeholder="Select medicine" searchPlaceholder="Search medicine, generic or strength..." emptyText={medOpts.length ? 'Type a medicine name.' : 'No medicines in the Medicine Master yet. Type the name.'} typedNote="not in the Medicine Master" addLabel="Add medicine not in the list" onAddNew={(t) => setNewMed(t)} testId="rx-medicine" /></F>
       {newMed !== null && <div className="span2" style={{ border: '1px solid #9cc3e6', background: '#f3f8fd', padding: '8px 10px' }} data-testid="rx-newmed">
@@ -97,24 +145,26 @@ function RxDraft({ enc, rx, readOnly, notify, onOrder, adviceTextOnly }: { enc: 
         <p className="evs-sub" style={{ margin: '4px 0 0' }}>Goes on this prescription only. The pharmacy adds it to the Medicine Master (with price and stock); until then it shows as not in stock.</p>
       </div>}
       {f.medicine && <p className="evs-stock span2">{stock ? <>Pharmacy stock: <b style={{ color: Number(stock.stock) > 0 ? '#1d7a43' : '#b3261e' }}>{stock.stock}</b> · Rs. {stock.unitPrice} each</> : 'Not in the pharmacy stock list. The pharmacy may mark it unavailable.'}</p>}
-      <F label="Dosage"><span className="flex gap-1.5"><input type="number" min={0} step="0.5" value={f.dose} onChange={set('dose')} style={{ width: 80 }} data-testid="rx-dose" /><select value={f.unit} onChange={set('unit')} data-testid="rx-unit">{UNITS.map((u) => <option key={u}>{u}</option>)}</select></span></F>
-      <F label="Frequency"><select value={f.frequency} onChange={set('frequency')} data-testid="rx-frequency"><option value="">Select</option>{FREQUENCIES.map((x) => <option key={x}>{x}</option>)}</select></F>
+      <F label="Dosage"><span className="flex gap-1.5"><input type="number" min={0} step="0.5" value={f.dose} onChange={set('dose')} style={{ width: 80 }} data-testid="rx-dose" /><select value={f.unit} onChange={set('unit')} data-testid="rx-unit">{withSaved(UNITS, f.unit).map((u) => <option key={u}>{u}</option>)}</select></span></F>
+      <F label="Frequency"><select value={f.frequency} onChange={set('frequency')} data-testid="rx-frequency"><option value="">Select</option>{withSaved(FREQUENCIES, f.frequency).map((x) => <option key={x}>{x}</option>)}</select></F>
       <F label="No. of Days"><span className="flex gap-1.5"><input type="number" min={1} value={f.days} onChange={set('days')} style={{ width: 80 }} data-testid="rx-days" /><select value={f.durUnit} onChange={set('durUnit')}>{DUR.map((d) => <option key={d[0]}>{d[0]}</option>)}</select></span></F>
-      <F label="Food Relation"><select value={f.food} onChange={set('food')} data-testid="rx-food">{FOOD.map((x) => <option key={x} value={x}>{x || 'Select'}</option>)}</select></F>
-      <F label="Route"><select value={f.route} onChange={set('route')} data-testid="rx-route">{ROUTES.map((x) => <option key={x}>{x}</option>)}</select></F><span />
+      <F label="Food Relation"><select value={f.food} onChange={set('food')} data-testid="rx-food">{withSaved(FOOD, f.food).map((x) => <option key={x} value={x}>{x || 'Select'}</option>)}</select></F>
+      <F label="Route"><select value={f.route} onChange={set('route')} data-testid="rx-route">{withSaved(ROUTES, f.route).map((x) => <option key={x}>{x}</option>)}</select></F><span />
       <F label="Instruction" className="span2"><input value={f.notes} onChange={set('notes')} data-testid="rx-notes" /></F>
-      <div className="span2 flex justify-end"><IconBtns onAdd={add} onClear={() => setF({ ...blankForm })} addTitle="Add medicine" testId="rx" /></div>
+      <div className="span2 flex justify-end">{edit === null ? <IconBtns onAdd={add} onClear={clearForm} addTitle="Add medicine" testId="rx" />
+        : <span className="flex gap-1.5"><button type="button" className="ecl-ibtn evs-save" onClick={add} data-testid="rx-update"><Save size={15} /><span>Update medicine</span></button><button type="button" className="ecl-ibtn evs-save" style={{ background: '#6b7480' }} onClick={clearForm} data-testid="rx-edit-cancel"><span>Cancel</span></button></span>}</div>
     </div>}
     <div style={{ overflowX: 'auto' }}><table className="evs-table" data-testid="rx-table"><thead><tr>{['SN', 'Medicine', 'Dosage', 'Frequency', 'Duration', 'Route', 'Total Qty', ''].map((h, i) => <th key={i}>{h}</th>)}</tr></thead>
-      <tbody>{items.map((l, i) => <tr key={i} data-testid="rx-line"><td>{i + 1}</td><td>{l.medicine}{l.strength ? ` ${l.strength}` : ''}{l.food ? <span className="evs-sub"> · {l.food}</span> : null}</td><td>{l.dosage}</td><td>{l.frequency}</td><td>{l.duration} day(s)</td><td>{l.route}</td>
-        <td style={{ width: 90 }}>{readOnly ? l.quantity : <input type="number" min={1} value={l.quantity} onChange={(e) => setQty(i, e.target.value)} style={{ width: 70 }} data-testid={`rx-qty-${i}`} />}</td><td>{!readOnly && <button type="button" onClick={() => del(i)} title="Remove" data-testid={`rx-del-${i}`}><Trash2 size={14} color="#d32f2f" /></button>}</td></tr>)}
+      <tbody>{items.map((l, i) => <tr key={i} data-testid="rx-line" style={edit === i ? { background: '#fff8ea' } : undefined}><td>{i + 1}</td><td>{l.medicine}{l.strength ? ` ${l.strength}` : ''}{l.food ? <span className="evs-sub"> · {l.food}</span> : null}</td><td>{l.dosage}</td><td>{l.frequency}</td><td>{l.duration} day(s)</td><td>{l.route}</td>
+        <td style={{ width: 90 }}>{readOnly ? l.quantity : <input type="number" min={1} value={l.quantity} onChange={(e) => setQty(i, e.target.value)} style={{ width: 70 }} data-testid={`rx-qty-${i}`} />}</td><td style={{ whiteSpace: 'nowrap' }}>{!readOnly && edit === null && <><button type="button" onClick={() => startEdit(i)} title="Edit" aria-label={`Edit ${l.medicine}`} style={{ marginRight: 10 }} data-testid={`rx-edit-${i}`}><Pencil size={14} color="#1b5fa8" /></button><button type="button" onClick={() => del(i)} title="Remove" data-testid={`rx-del-${i}`}><Trash2 size={14} color="#d32f2f" /></button></>}</td></tr>)}
         {!items.length && <tr><td colSpan={8} className="evs-none">No medicine added.</td></tr>}</tbody></table></div>
     <p className="evs-sub" style={{ margin: '8px 0 0' }}>Diagnosis: {rx.diagnosis || diagnosisText(enc.diagnoses || [])}</p>
     <div style={{ margin: '10px 0 4px', display: 'flex', justifyContent: 'flex-end' }}><label style={{ display: 'inline-flex', alignItems: 'center', gap: 5, fontSize: 11.5, padding: 0, margin: 0, width: 'auto', cursor: 'pointer', color: '#33445a' }}><input type="checkbox" style={{ width: 13, height: 13, margin: 0 }} checked={showAdvice} onChange={(e) => setShowAdvice(e.target.checked)} data-testid="rx-add-advice" /> Add advice (optional)</label></div>
     {showAdvice && <div data-testid="rx-advice"><AdvicePanel enc={enc} readOnly={readOnly} notify={notify} textOnly={adviceTextOnly} /></div>}
-    {!readOnly && <div className="evs-approve"><label><input type="checkbox" checked={confirm} onChange={(e) => setConfirm(e.target.checked)} data-testid="rx-confirm" /> I have reviewed every medicine, dosage and quantity and I approve this prescription. My digital signature will be added.</label>
+    {!readOnly && <div className="evs-approve">{nurse ? <span>The doctor reviews and signs this prescription. Then it goes to the pharmacy.{onTyping && <> Click <b>Save &amp; Send to Doctor</b> below.</>}</span> : <label><input type="checkbox" checked={confirm} onChange={(e) => setConfirm(e.target.checked)} data-testid="rx-confirm" /> I have reviewed every medicine, dosage and quantity and I approve this prescription. My digital signature will be added.</label>}
       {!readOnly && <button type="button" className="ecl-ibtn evs-save" style={{ background: '#c62828' }} onClick={() => { try { discardDraft(rx.id); notify('Draft discarded.'); } catch (x) { notify(errText(x), true); } }} data-testid="rx-discard"><Trash2 size={15} /><span>Discard draft</span></button>}
-      <button type="button" className="ecl-ibtn evs-save" disabled={busy} onClick={approve} data-testid="rx-approve"><Save size={15} /><span>{busy ? 'Approving...' : 'Approve and sign'}</span></button></div>}
+      {nurse ? !onTyping && <button type="button" className="ecl-ibtn evs-save" onClick={send} data-testid="rx-send-doctor"><Send size={15} /><span>Send to doctor</span></button>
+        : <button type="button" className="ecl-ibtn evs-save" disabled={busy} onClick={approve} data-testid="rx-approve"><Save size={15} /><span>{busy ? 'Approving...' : 'Approve and sign'}</span></button>}</div>}
   </div>);
 }
 

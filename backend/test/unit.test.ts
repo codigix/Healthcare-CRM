@@ -20,6 +20,19 @@ test('store: rows are merged by id, rows without an id are kept, the input is no
   assert.deepEqual(before.list[0], { id: 1, a: 1 });
 });
 
+test('prescriptions: a nurse prepares them, only the doctor signs', () => {
+  const now = { staff: [], prescriptions: [{ id: 'd', encounterId: 'e', status: 'Draft' }, { id: 's', encounterId: 'e', status: 'Generated' }] };
+  const save = (department: string, row: object) => () => allowedOps({ id: '1', email: '', role: 'staff', department } as any, 'hospital-admin', [{ t: 'rows', k: 'prescriptions', up: [row as any], del: [] }], now);
+  const nurse = 'Nursing & Patient Care';
+  assert.throws(save(nurse, { id: 'd', encounterId: 'e', status: 'Approved' }), /Only the doctor/);
+  assert.throws(save(nurse, { id: 'new', encounterId: 'e', status: 'Generated' }), /Only the doctor/);
+  assert.throws(save(nurse, { id: 's', encounterId: 'e', status: 'Draft' }), /already approved/);
+  assert.doesNotThrow(save(nurse, { id: 'd', encounterId: 'e', status: 'Draft', sentForApprovalAt: 'now' }));
+  assert.doesNotThrow(save(nurse, { id: 's', encounterId: 'e', status: 'Cancelled' }));
+  assert.doesNotThrow(save(nurse, { id: 'ward', encounterId: '', status: 'Generated' }));
+  assert.doesNotThrow(save('Clinical Services', { id: 'd', encounterId: 'e', status: 'Approved' }));
+});
+
 test('store: counters never go down, other keys take the new value', () => {
   const after = applyPatch({ counters: { bill: 9 }, settings: { a: 9, b: 1 } }, [
     { t: 'keys', k: 'counters', up: { bill: 4, grn: 2 }, del: [] },

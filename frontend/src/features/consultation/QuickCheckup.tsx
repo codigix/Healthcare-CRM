@@ -1,12 +1,12 @@
 "use client";
 
 import React, { useState } from 'react';
-import { Save } from 'lucide-react';
+import { Save, Send } from 'lucide-react';
 import { useDb, update, create, DbError, type Row } from '@/data/db';
 import { downloadPdf } from '@/data/prescriptionPdf';
-import { todayStr } from '@/data/slots';
+import { addDays, todayStr } from '@/data/slots';
 import { LAB_TESTS, RADIOLOGY_TESTS, orderTest } from '@/data/clinical';
-import { blankDx, completeConsultation, discardDraft, prescriptionOfEncounter, saveDiagnosis, saveVitals, type Dx } from '@/data/consultation';
+import { blankDx, completeConsultation, discardDraft, isNurseUser, prescriptionOfEncounter, saveDiagnosis, saveVitals, sendForApproval, waitsForDoctor, type Dx } from '@/data/consultation';
 import { CertificatePanel, RxPanel } from '@/features/consultation/VisitPanels';
 import { RequestFormModal } from '@/features/diagnostics/Diagnostics';
 import { Dialog } from '@/features/ipd/parts';
@@ -20,7 +20,7 @@ const DISPOSITIONS = ['Discharge home', 'Admit to IPD', 'Transfer to ICU', 'Emer
 
 const errText = (e: unknown) => (e instanceof DbError ? e.message : e instanceof Error ? e.message : 'Something went wrong. Please try again.');
 
-interface Props { enc: Row; patient: Row; readOnly: boolean; notify: (m: string, bad?: boolean) => void; doctorName: string; onDone: () => void; renderVitals?: () => React.ReactNode; embedded?: boolean }
+interface Props { enc: Row; patient: Row; readOnly: boolean; notify: (m: string, bad?: boolean) => void; doctorName: string; onDone: (message?: string) => void; renderVitals?: () => React.ReactNode; embedded?: boolean }
 
 const OUTLINE: React.CSSProperties = { display: 'inline-block', width: 'auto', minWidth: 160, height: 34, padding: '0 18px', background: '#fff', border: '1px solid #1f8ee3', borderRadius: 3, color: '#1f8ee3', fontSize: 13, fontWeight: 600, whiteSpace: 'nowrap', cursor: 'pointer' };
 /** A titled block of the form: light-blue header, white body. */
@@ -42,10 +42,14 @@ export default function QuickCheckup({ enc, patient, readOnly, notify, doctorNam
   const initial = String(enc.summaryNotes || (enc.diagnoses || []).map((d: Dx) => d.name).filter(Boolean).join(', ') || '');
   const [notes, setNotes] = useState(initial);
   const [vit, setVit] = useState(false); const [cert, setCert] = useState(false);
-  const [mode, setMode] = useState<'none' | 'upload' | 'type'>(readOnly ? (rx ? 'type' : enc.uploadedRx ? 'upload' : 'none') : 'none'); // new checkups open on No Prescription; a finished visit shows what was saved
+  const [mode, setMode] = useState<'none' | 'upload' | 'type'>(readOnly ? (rx ? 'type' : enc.uploadedRx ? 'upload' : 'none') : rx?.status === 'Draft' && (rx.items || []).some((m: Row) => m.medicine) ? 'type' : 'none'); // new checkups open on No Prescription; a draft with medicines shows them; a finished visit shows what was saved
   const [file, setFile] = useState<{ name: string; data: string; size: number; type: string } | null>(null);
   const [fu, setFu] = useState<string>(String(enc.followUpDate || rx?.followUpDate || ''));
   const user = useAuthStore((s) => s.user);
+  const waiting = isNurseUser(user) && waitsForDoctor(rx);
+  const toDoctor = isNurseUser(user) && !waiting && mode === 'type' && rx?.status === 'Draft'; // medicines of a nurse go to the doctor first
+  const [typing, setTyping] = useState(false);
+  const fuBad = !readOnly && !!fu && fu <= todayStr();
   const isEr = db.appointments.find((a) => a.id === enc.appointmentId)?.visitType === 'Emergency';
   const [triage, setTriage] = useState<string>(String(enc.triage || ''));
   const [dispo, setDispo] = useState<string>(String(enc.erDisposition || 'Discharge home'));
@@ -60,12 +64,14 @@ export default function QuickCheckup({ enc, patient, readOnly, notify, doctorNam
   const send = () => {
     if (readOnly) return notify('This visit is read-only.', true);
     try {
+      if (fuBad) throw new DbError('The follow-up date must be after today. Choose a later date or clear it.');
+      if (toDoctor && typing) throw new DbError('A medicine is typed but not in the list yet. Add or update it first, or clear it.');
       if (isEr && !triage) throw new DbError('Choose the emergency priority (Red, Yellow or Green).');
       if (isEr && dispo !== 'Discharge home' && notes.trim().length < 3) throw new DbError('Type the diagnosis / checkup notes first: they go on the admission request.');
       if (isEr && dispo === 'Emergency OT' && surgery.trim().length < 3) throw new DbError('Type the surgery / procedure needed.');
       saveDx();
       if (isEr) {
-        const already = db.ipdAdmissionRequests.some((r) => r.patientId === enc.patientId && r.status === 'Pending' && String(r.notes || '').includes(`(${enc.encounterNo})`));
+        const already = db.ipdAdmissionRequests.some((r) => r.patientId === enc.patientId && ['Pending', 'Accepted'].includes(String(r.status)) && String(r.notes || '').includes(`(${enc.encounterNo})`));
         if (dispo !== 'Discharge home' && !already) {
           const need = dispo === 'Transfer to ICU' ? `${icuType} bed needed` : dispo === 'Emergency OT' ? `Emergency surgery needed: ${surgery.trim()}` : 'Admit to ward';
           createAdmissionRequest({ patientId: enc.patientId, admissionType: 'Emergency', departmentId: String(enc.departmentId || ''), doctorId: String(enc.doctorId || ''), urgency: 'Emergency',
@@ -73,8 +79,12 @@ export default function QuickCheckup({ enc, patient, readOnly, notify, doctorNam
         }
         update('encounters', enc.id, { triage, erDisposition: dispo, erDispositionNote: dispo === 'Transfer to ICU' ? icuType : dispo === 'Emergency OT' ? surgery.trim() : '' });
       }
+      if (toDoctor) {
+        sendForApproval(rx!.id, String(user?.name || 'Nurse')); update('encounters', enc.id, { summaryNotes: notes.trim(), followUpDate: fu });
+        const m = `Checkup saved. The prescription was sent to ${db.staff.find((s) => s.id === rx!.doctorId)?.name || 'the doctor'} for approval.`; notify(m); return onDone(m);
+      }
       const draft = prescriptionOfEncounter(db, enc.id);
-      if (draft && draft.status === 'Draft' && mode !== 'type') {
+      if (draft && draft.status === 'Draft' && !waitsForDoctor(draft) && mode !== 'type') {
         if ((draft.items || []).some((m: any) => String(m?.medicine || '').trim())) throw new DbError('This visit has medicines typed but not approved. Choose Type Medicines to approve them, or remove them first.');
         discardDraft(draft.id); // an empty draft is only leftover: it should not block the checkup
       }
@@ -114,7 +124,7 @@ export default function QuickCheckup({ enc, patient, readOnly, notify, doctorNam
       </div>}
 
       <Block title="1. Consultation">
-        <Line label="Diagnosis / Checkup Notes"><textarea rows={4} value={notes} onChange={(e) => setNotes(e.target.value)} disabled={readOnly} placeholder="Type the diagnosis or checkup notes" data-testid="qc-notes" style={{ width: '100%', minHeight: 84 }} /></Line>
+        <Line label="Diagnosis / Checkup Notes"><textarea rows={4} value={notes} onChange={(e) => setNotes(e.target.value)} onBlur={() => { if (mode === 'type' && notes.trim()) pickMode('type'); /* the open prescription follows the notes */ }} disabled={readOnly} placeholder="Type the diagnosis or checkup notes" data-testid="qc-notes" style={{ width: '100%', minHeight: 84 }} /></Line>
         <Line label="Vitals"><button type="button" style={OUTLINE} onClick={() => setVit(true)} data-testid="qc-vitals">Add vitals</button></Line>
       </Block>
 
@@ -123,7 +133,7 @@ export default function QuickCheckup({ enc, patient, readOnly, notify, doctorNam
           <div className="flex gap-6 flex-wrap text-sm" style={{ paddingTop: 6 }}>{([['upload', 'Upload Photo/PDF'], ['type', 'Type Medicines'], ['none', 'No Prescription']] as const).map(([k, l]) => <label key={k} className="flex items-center gap-1.5" style={{ whiteSpace: 'nowrap' }}><input type="radio" name="qc-rx" checked={mode === k} onChange={() => pickMode(k)} disabled={readOnly} data-testid={`qc-rx-${k}`} />{l}</label>)}</div>
           {mode === 'upload' && readOnly && <div style={{ marginTop: 8, fontSize: 13 }}>{enc.uploadedRx ? (() => { const d: any = db.patientDocuments.find((x) => x.patientId === enc.patientId && x.fileName === enc.uploadedRx); return d?.fileData ? <button type="button" onClick={() => downloadPdf(d.fileData, d.fileName)} style={{ color: '#1f8ee3', textDecoration: 'underline' }}>{enc.uploadedRx}</button> : <span>{enc.uploadedRx}</span>; })() : 'No file was uploaded.'}</div>}
           {mode === 'upload' && !readOnly && <div style={{ marginTop: 8 }}><input type="file" accept="image/*,application/pdf" onChange={(e) => onFile(e.target.files?.[0])} disabled={readOnly} data-testid="qc-file" /></div>}
-          {mode === 'type' && <div style={{ marginTop: 8 }}><RxPanel {...p} /></div>}
+          {mode === 'type' && <div style={{ marginTop: 8 }}><RxPanel {...p} onTyping={setTyping} /></div>}
         </Line>
         {/* always shown: a test can be ordered without a prescription */}
         <Line label="Tests">
@@ -132,11 +142,11 @@ export default function QuickCheckup({ enc, patient, readOnly, notify, doctorNam
       </Block>
 
       <Block title="3. Follow-up & Certificate">
-        <Line label="Follow-up Date"><input type="date" value={fu} min={todayStr()} onChange={(e) => setFu(e.target.value)} disabled={readOnly} data-testid="qc-followup" style={{ width: 200 }} /></Line>
+        <Line label="Follow-up Date"><input type="date" value={fu} min={addDays(todayStr(), 1)} onChange={(e) => setFu(e.target.value)} disabled={readOnly} data-testid="qc-followup" style={{ width: 200, ...(fuBad ? { borderColor: '#c62828' } : {}) }} />{fuBad && <div role="alert" style={{ marginTop: 4, fontSize: 12, color: '#c62828' }} data-testid="qc-followup-bad">Choose a date after today, or <button type="button" onClick={() => setFu('')} style={{ textDecoration: 'underline' }} data-testid="qc-followup-clear">clear it</button>.</div>}</Line>
         <Line label="Medical Certificate"><button type="button" style={OUTLINE} onClick={() => setCert(true)} data-testid="qc-cert">Issue a certificate</button></Line>
       </Block>
 
-      {!readOnly && <div style={{ textAlign: 'right' }}><button type="button" className="ecl-ibtn evs-save" onClick={send} data-testid="qc-send"><Save size={16} /><span>Save &amp; Send to Reception</span></button></div>}
+      {!readOnly && <div style={{ textAlign: 'right' }}><button type="button" className="ecl-ibtn evs-save" onClick={send} disabled={waiting} data-testid="qc-send">{toDoctor ? <Send size={16} /> : <Save size={16} />}<span>{waiting ? "Waiting for doctor's approval" : toDoctor ? 'Save & Send to Doctor' : 'Save & Send to Reception'}</span></button></div>}
 
       {vit && <Dialog title="Vital Signs" onClose={() => setVit(false)} testid="qc-vitals-dialog" width={560} center><SimpleVitals enc={enc} readOnly={readOnly} notify={notify} doctorName={doctorName} onClose={() => setVit(false)} /></Dialog>}
       {cert && <Dialog title="Medical Certificate" onClose={() => setCert(false)} testid="qc-cert-dialog" width={900} center><CertificatePanel {...p} /></Dialog>}

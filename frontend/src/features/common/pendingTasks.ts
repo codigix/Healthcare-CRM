@@ -5,6 +5,7 @@
  */
 import { fullName, patientOf } from '@/data/receptionActions';
 import { isEmergencyPatient } from '@/features/common/ErBadge';
+import { waitsForDoctor } from '@/data/consultation';
 
 export interface PendingTask { key: string; icon: string; title: string; text: string; href: string; count: number; urgent: boolean }
 
@@ -45,6 +46,8 @@ export function pendingTasks(db: any, deptText: string): PendingTask[] {
       (db.ipdDischargeRequests || []).filter((x: any) => x.status === 'Pending'), (x) => x.requestedAt, (x) => x.dischargeType));
   }
   if (r.doctor || r.admin) {
+    out.push(...group(db, 'rx-approve', '✍️', 'prescription(s) waiting for approval', '/doctor/consultations',
+      (db.prescriptions || []).filter(waitsForDoctor), (x) => x.sentForApprovalAt, (x) => x.diagnosis));
     out.push(...group(db, 'results', '🧪', 'lab / radiology result(s) ready to review', '/doctor/orders/laboratory',
       (db.diagnosticOrders || []).filter((x: any) => x.status === 'Completed' && !x.reviewedAt), (x) => x.completedAt, (x) => x.testName));
   }

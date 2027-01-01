@@ -3,6 +3,7 @@
 import React, { useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { CheckCircle2, ClipboardCheck, Download, Eye, FileText, FlaskConical, Pencil, Plus, Printer, Trash2 } from 'lucide-react';
+import { useAuthStore } from '@/lib/store';
 import { useDb, getDb, DbError, type Row } from '@/data/db';
 import { dateTimeOf, fullName, patientOf, staffName } from '@/data/receptionActions';
 import { todayStr } from '@/data/slots';
@@ -47,7 +48,7 @@ function DraftEditor({ enc, rx, onOrder, onApproved }: { enc: Row; rx: Row; onOr
     setErr(''); setBusy(true);
     try {
       if (!doSave()) return;
-      const approved = approvePrescription(rx.id, confirm);
+      const approved = approvePrescription(rx.id, confirm, useAuthStore.getState().user);
       try {
         const pdf = await buildPrescriptionPdf(getDb(), approved, 'a4');
         dispatchApproved(approved.id, { dataUrl: pdf.dataUrl, fileName: pdf.fileName, size: pdf.size });

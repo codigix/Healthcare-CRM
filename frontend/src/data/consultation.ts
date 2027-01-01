@@ -245,8 +245,24 @@ function validateForApproval(rx: Row, db: Db) {
   });
 }
 
+/** A nurse prepares the draft and sends it to the doctor; it stays a draft until the doctor approves it. */
+export function sendForApproval(rxId: string, by: string): Row {
+  const db = getDb(); const rx = db.prescriptions.find((r) => r.id === rxId); if (!rx) throw new DbError('This prescription no longer exists');
+  if (rx.status !== 'Draft') throw new DbError(`This prescription is already ${String(rx.status).toLowerCase()}`);
+  validateForApproval(rx, db);
+  return update('prescriptions', rx.id, { sentForApprovalAt: nowIso(), sentForApprovalBy: by });
+}
+/** The nurse takes the draft back to change it; it has to be sent again. */
+export function takeBackFromApproval(rxId: string): Row {
+  const rx = getDb().prescriptions.find((r) => r.id === rxId); if (!rx) throw new DbError('This prescription no longer exists');
+  if (rx.status !== 'Draft') throw new DbError(`This prescription is already ${String(rx.status).toLowerCase()}`);
+  return update('prescriptions', rx.id, { sentForApprovalAt: '', sentForApprovalBy: '' });
+}
+export const waitsForDoctor = (rx?: Row) => rx?.status === 'Draft' && !!rx.sentForApprovalAt;
+
 /** Doctor approval. Needs the doctor's explicit confirmation; a second click cannot approve twice. */
-export function approvePrescription(rxId: string, confirmed: boolean): Row {
+export function approvePrescription(rxId: string, confirmed: boolean, user?: { role?: string; department?: string } | null): Row {
+  if (isNurseUser(user)) throw new DbError('Only the doctor can approve a prescription. Send it to the doctor.');
   const db = getDb(); const rx = db.prescriptions.find((r) => r.id === rxId); if (!rx) throw new DbError('This prescription no longer exists');
   if (rx.status !== 'Draft') throw new DbError(rx.status === 'Cancelled' ? 'This prescription was cancelled' : `This prescription is already approved (${rx.rxNo})`);
   if (!confirmed) throw new DbError('Confirm that you have reviewed the medicines before approving');
@@ -300,6 +316,7 @@ export function completeConsultation(encId: string, input: { summaryNotes: strin
   const db = getDb(); const e = needEnc(db, encId);
   if (!e.diagnosisSavedAt) throw new DbError('Save the diagnosis before completing the consultation');
   const rx = prescriptionOfEncounter(db, e.id);
+  if (waitsForDoctor(rx)) throw new DbError('The prescription is waiting for the doctor\'s approval. Finish the visit after the doctor has approved it.');
   if (rx && rx.status === 'Draft') throw new DbError('There is an unapproved prescription draft. Approve it or remove the medicines first.');
   const fu = input.followUpDate || rx?.followUpDate || '';
   if (fu && fu <= todayStr()) throw new DbError('The follow-up date must be after today');

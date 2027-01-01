@@ -130,12 +130,24 @@ function checkLabOps(ops: Op[], now: Data) {
   }
 }
 
+/** A nurse prepares a visit's prescription; only the doctor's login may sign it. Ward prescriptions (no visit) are entered under a chosen doctor. */
+function checkNurseOps(ops: Op[], now: Data) {
+  const stored = new Map<string, Data>((now.prescriptions ?? []).map((r: Data) => [String(r.id), r]));
+  const signed = (row?: Data) => Boolean(row) && !['Draft', 'Cancelled'].includes(row!.status);
+  for (const row of ops.flatMap((op) => (op.k === 'prescriptions' && op.t === 'rows' ? op.up : []))) {
+    const old = stored.get(String(row.id));
+    if (row.encounterId && signed(row) && !signed(old)) throw forbidden('Only the doctor can approve a prescription');
+    if (signed(old) && row.status === 'Draft') throw badRequest('The doctor has already approved this prescription');
+  }
+}
+
 /** Checks a patch against the user's rights and puts back the passwords and files the browser never received. */
 export function allowedOps(user: AuthUser, module: string, ops: Op[], now: Data): Op[] {
   if (module !== 'hospital-admin') return ops;
   checkLabOps(ops, now);
   if (isOneDoctor(user)) checkDoctorOps(user.doctorId, ops, now, PATIENT_LISTS);
   const group = groupOf(user);
+  if (group !== 'admin' && /nurs/i.test(`${user.role} ${user.department}`)) checkNurseOps(ops, now);
   const stored = new Map<string, Data>((now.staff ?? []).map((s: Data) => [String(s.id), s]));
   const keepLogin = (row: Data): Data => {
     const old = stored.get(String(row?.id)) ?? {};
