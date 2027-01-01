@@ -20,7 +20,7 @@ export function PerformancePage() {
   const all = cycle ? d.reviews.filter((r) => r.cycleId === cycle.id) : []; const done = all.filter((r) => r.status === 'Completed');
   const avg = done.length ? (done.reduce((a, r) => a + Number(r.managerRating), 0) / done.length).toFixed(1) : '-';
   return (
-    <HrPage title="Performance Review" section="5. People" step={8} testid="hr-perf" info={<><Stat label="Completed" value={`${done.length}/${all.length}`} color="#1d7a43" /><Stat label="Average rating" value={avg} color="#5b4fc7" /></>}>
+    <HrPage title="Performance Review" section="5. People" step={8} onlyStep testid="hr-perf" info={<><Stat label="Completed" value={`${done.length}/${all.length}`} color="#1d7a43" /><Stat label="Average rating" value={avg} color="#5b4fc7" /></>}>
       <Note msg={msg} testid="hr-perf" />
       <Bar q={q} setQ={setQ} placeholder="Search employee" testid="hr-perf" right={<>
         {cycle?.status === 'Open' && <PBtn perm="perf.manage" color="#3d4a5c" onClick={() => act(() => startReviews(cycle.id, user), (n) => `${n} review(s) created. Employees fill the self review next.`)} testid="hr-perf-start"><span>Add eligible employees</span></PBtn>}

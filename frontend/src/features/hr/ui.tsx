@@ -32,19 +32,19 @@ export const STEPS: [string, string][] = [
   ['Employee Registration', '/hr/employees'], ['Document Verification', '/hr/employees/documents'], ['Department Assignment', '/hr/employees/assignment'],
   ['Shift Scheduling', '/hr/time/roster'], ['Attendance', '/hr/time/attendance'], ['Leave', '/hr/time/leave-apply'], ['Payroll', '/hr/payroll/run'], ['Performance Review', '/hr/people/performance'], ['Exit Management', '/hr/people/exit'],
 ];
-function Stepper({ step }: { step: number }) {
+function Stepper({ step, only }: { step: number; only?: boolean }) {
   return (
     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 4, padding: '8px 10px', background: '#f5f8fc', borderBottom: '1px solid #dfe6ee' }} aria-label="HR workflow steps">
       {STEPS.map(([l, href], i) => {
-        const on = i + 1 === step;
+        const on = i + 1 === step; if (only && !on) return null;
         return <Link key={l} href={href} style={{ fontSize: 11, padding: '2px 8px', borderRadius: 10, border: `1px solid ${on ? '#0d59a0' : '#cfd8e3'}`, background: on ? '#0d59a0' : '#fff', color: on ? '#fff' : '#3d4a5c', fontWeight: on ? 700 : 500, textDecoration: 'none', whiteSpace: 'nowrap' }}>{i + 1}. {l}</Link>;
       })}
     </div>
   );
 }
 
-export function HrPage({ title, section, testid, step, info, tabs, tab, onTab, children }: {
-  title: string; section: string; testid: string; step?: number; info?: React.ReactNode; tabs?: [string, string][]; tab?: string; onTab?: (k: string) => void; children: React.ReactNode;
+export function HrPage({ title, section, testid, step, onlyStep, info, tabs, tab, onTab, children }: {
+  title: string; section: string; testid: string; step?: number; /** show only this page's own step */ onlyStep?: boolean; info?: React.ReactNode; tabs?: [string, string][]; tab?: string; onTab?: (k: string) => void; children: React.ReactNode;
 }) {
   const role = useActingRole();
   useEffect(() => { try { syncFromAdmin(); } catch { /* the Department Master is not available: keep HR's own list */ } }, []);
@@ -62,7 +62,7 @@ export function HrPage({ title, section, testid, step, info, tabs, tab, onTab, c
           </select>
         </label>
       </div>
-      {step ? <Stepper step={step} /> : null}
+      {step ? <Stepper step={step} only={onlyStep} /> : null}
       {tabs && <div className="evs-tabs" style={{ gridTemplateColumns: `repeat(${tabs.length}, minmax(0, 1fr))` }} role="tablist">
         {tabs.map(([k, l]) => <button key={k} type="button" role="tab" aria-selected={tab === k} className={`evs-tab ${tab === k ? 'on' : ''}`} style={{ whiteSpace: 'nowrap' }} onClick={() => onTab?.(k)} data-testid={`${testid}-tab-${k}`}>{l}</button>)}
       </div>}
