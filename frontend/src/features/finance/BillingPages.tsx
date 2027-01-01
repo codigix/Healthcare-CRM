@@ -44,13 +44,14 @@ function BillFormPanel({ type, onDone, editId, preset }: { type: 'OPD' | 'IPD'; 
   const admissions = useMemo(() => db.admissions.filter((a) => a.patientId === f.patientId && (a.id === f.admissionId || a.status === 'Admitted' || !stayBill(db, a)?.settled)).sort((a, b) => String(b.admittedAt).localeCompare(String(a.admittedAt))), [db, fin.bills, f.patientId, f.admissionId]);
   const services = useMemo(() => billableServices(db, f.payerType), [db, f.payerType]);
   const t = billTotals(lines, f.discountPct);
+  const svcCol = type === 'OPD'; // the IPD bill shows no charge master column: its charges are loaded from the stay or typed
 
   const pickPatient = (p: Row | null) => {
     setPatient(p); setLines([]); setLoaded(false);
     setF((x) => ({ ...x, patientId: p?.id || '', appointmentId: '', admissionId: '' }));
   };
   const loadCharges = (admissionId = f.admissionId, appointmentId = f.appointmentId) => {
-    const sug = chargeSuggestions(db, { patientId: f.patientId, type, appointmentId, admissionId, payerType: f.payerType });
+    const sug = chargeSuggestions(db, { patientId: f.patientId, type, appointmentId, admissionId, payerType: f.payerType, billId: editId });
     setLines((old) => [...old.filter((l) => l.source === 'Manual' && String(l.name).trim()), ...sug]);
     setLoaded(true);
     setMsg(sug.length ? { t: `${sug.length} charge(s) picked up for this ${type === 'OPD' ? 'visit' : 'admission'}.` } : { t: 'No unbilled charge found. Add the charges by hand.', bad: true });
@@ -136,14 +137,14 @@ function BillFormPanel({ type, onDone, editId, preset }: { type: 'OPD' | 'IPD'; 
         {err.lines && <p className="evs-note bad" role="alert" data-testid="bf-lines-error">{err.lines}</p>}
         <div style={{ overflowX: 'auto' }}>
           <table className="evs-table inv-grid" data-testid="bf-lines">
-            <thead><tr>{['#', 'Service (charge master)', 'Particulars', 'Category', 'Qty', 'Rate', 'Gross', 'GST %', 'GST', 'Amount', ''].map((h) => <th key={h}>{h}</th>)}</tr></thead>
+            <thead><tr>{['#', ...(svcCol ? ['Service (charge master)'] : []), 'Particulars', 'Category', 'Qty', 'Rate', 'Gross', 'GST %', 'GST', 'Amount', ''].map((h) => <th key={h}>{h}</th>)}</tr></thead>
             <tbody>
               {t.rows.map((r: any, i: number) => {
                 const l = lines.find((x) => x.key === (r as ChargeLine).key)!;
                 return (
                   <tr key={l.key} className={err[`line${i}.name`] || err[`line${i}.qty`] ? 'bad' : undefined}>
                     <td>{i + 1}</td>
-                    <td style={{ minWidth: 230 }}><SearchSelect value={l.serviceId} onChange={(v) => pickService(l.key, v)} placeholder="Search a service" testId={`bf-svc-${i}`} options={services.map((s) => ({ value: s.id, label: `${s.code} · ${s.name} · ${rs(s.price)}` }))} /></td>
+                    {svcCol && <td style={{ minWidth: 230 }}><SearchSelect value={l.serviceId} onChange={(v) => pickService(l.key, v)} placeholder="Search a service" testId={`bf-svc-${i}`} options={services.map((s) => ({ value: s.id, label: `${s.code} · ${s.name} · ${rs(s.price)}` }))} /></td>}
                     <td style={{ minWidth: 180 }}><input value={l.name} onChange={(e) => setLine(l.key, { name: e.target.value })} data-testid={`bf-name-${i}`} />{l.source && <div className="evs-sub">{l.source}</div>}</td>
                     <td style={{ width: 130 }}><select value={l.category} onChange={(e) => setLine(l.key, { category: e.target.value, gstPct: GST_DEFAULT[e.target.value] ?? 0 })}>{SERVICE_CATEGORIES.map((c) => <option key={c}>{c}</option>)}</select></td>
                     <td style={{ width: 70 }}><input type="number" min={1} value={l.qty} onChange={(e) => setLine(l.key, { qty: num(e.target.value) })} data-testid={`bf-qty-${i}`} /></td>
@@ -156,12 +157,12 @@ function BillFormPanel({ type, onDone, editId, preset }: { type: 'OPD' | 'IPD'; 
                   </tr>
                 );
               })}
-              {!lines.length && <tr><td colSpan={11} className="evs-none">No charge yet. Load the charges of the visit or add them by hand.</td></tr>}
+              {!lines.length && <tr><td colSpan={svcCol ? 11 : 10} className="evs-none">No charge yet. Load the charges of the visit or add them by hand.</td></tr>}
             </tbody>
             {!!lines.length && <tfoot>
-              <tr><td colSpan={6}>Gross</td><td className="num">{rs(t.gross)}</td><td colSpan={2}></td><td className="num">{rs(t.gross)}</td><td></td></tr>
-              {t.discount > 0 && <tr><td colSpan={6}>Discount ({t.discountPct}%)</td><td className="num">- {rs(t.discount)}</td><td colSpan={2}></td><td className="num">- {rs(t.discount)}</td><td></td></tr>}
-              <tr><td colSpan={6}>Taxable value</td><td className="num">{rs(t.taxable)}</td><td>GST</td><td className="num">{rs(t.tax)}</td><td className="num"><b>{rs(t.net)}</b></td><td></td></tr>
+              <tr><td colSpan={svcCol ? 6 : 5}>Gross</td><td className="num">{rs(t.gross)}</td><td colSpan={2}></td><td className="num">{rs(t.gross)}</td><td></td></tr>
+              {t.discount > 0 && <tr><td colSpan={svcCol ? 6 : 5}>Discount ({t.discountPct}%)</td><td className="num">- {rs(t.discount)}</td><td colSpan={2}></td><td className="num">- {rs(t.discount)}</td><td></td></tr>}
+              <tr><td colSpan={svcCol ? 6 : 5}>Taxable value</td><td className="num">{rs(t.taxable)}</td><td>GST</td><td className="num">{rs(t.tax)}</td><td className="num"><b>{rs(t.net)}</b></td><td></td></tr>
             </tfoot>}
           </table>
         </div>

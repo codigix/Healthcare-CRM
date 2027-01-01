@@ -19,6 +19,8 @@ import { getDb, type Db, type Row } from '../db';
 import { patientLabel } from '../consultation';
 import { isWalkIn } from '../receptionActions';
 import { bedStays, billEstimate, losDays } from '../ipd';
+import { otRoomList } from '../otIcu';
+import { localDate } from '../slots';
 import { getPh } from '../pharmacy/store';
 import { FinError, finCommit, finNo, finUid, getFin, nowIso, today, type FRec, type FinDb } from './store';
 
@@ -30,9 +32,9 @@ export const actorName = (u: FinUser) => u.name;
 export const PAY_MODES = ['Cash', 'Card', 'UPI', 'Net Banking', 'Cheque', 'NEFT / RTGS', 'Insurance / TPA', 'Corporate Credit'];
 export const CASH_MODES = ['Cash'];
 export const PAYER_TYPES = ['General', 'Insurance / TPA', 'Corporate', 'Government Scheme'];
-export const SERVICE_CATEGORIES = ['Consultation', 'Laboratory', 'Radiology', 'Procedure', 'Room', 'Pharmacy', 'Package', 'Other'];
+export const SERVICE_CATEGORIES = ['Consultation', 'Laboratory', 'Radiology', 'Procedure', 'Room', 'OT Room', 'Pharmacy', 'Package', 'Other'];
 /** Healthcare services by a clinical establishment are exempt from GST; only non-clinical supplies are taxed. */
-export const GST_DEFAULT: Record<string, number> = { Consultation: 0, Laboratory: 0, Radiology: 0, Procedure: 0, Room: 0, Package: 0, Pharmacy: 12, Other: 18 };
+export const GST_DEFAULT: Record<string, number> = { Consultation: 0, Laboratory: 0, Radiology: 0, Procedure: 0, Room: 0, 'OT Room': 0, Package: 0, Pharmacy: 12, Other: 18 };
 export const GST_RATES = [0, 5, 12, 18, 28];
 /** A discount above this percentage cannot be given at the counter: it needs an approval. */
 export const DISCOUNT_LIMIT = 10;
@@ -128,11 +130,12 @@ export function visitsToBill(db: Db, patientId: string): Row[] {
  * Charges the hospital has already earned for this patient and has not billed yet: the consultation fee of the
  * visit, every completed laboratory and radiology order, the bed charges of the stay, and the pharmacy bills
  * posted to the in-patient bill. The billing user can add, change or remove any line before saving.
+ * `billId`: the draft being edited; its own charges do not count as billed elsewhere.
  */
-export function chargeSuggestions(db: Db, o: { patientId: string; type: 'OPD' | 'IPD'; appointmentId?: string; admissionId?: string; payerType: string }): ChargeLine[] {
+export function chargeSuggestions(db: Db, o: { patientId: string; type: 'OPD' | 'IPD'; appointmentId?: string; admissionId?: string; payerType: string; billId?: string }): ChargeLine[] {
   const out: ChargeLine[] = [];
-  const fin = getFin();
-  const billedRefs = new Set(fin.bills.filter((b) => b.status !== 'Cancelled').flatMap((b) => b.lines.map((l: FRec) => String(l.ref || ''))).filter(Boolean));
+  const bills = getFin().bills.filter((b) => b.status !== 'Cancelled' && b.id !== o.billId);
+  const billedRefs = new Set(bills.flatMap((b) => b.lines.map((l: FRec) => String(l.ref || ''))).filter(Boolean));
   const push = (l: Omit<ChargeLine, 'key'>) => { if (l.ref && billedRefs.has(l.ref)) return; out.push({ ...l, key: chargeKey('sug') }); };
 
   const apt = o.type === 'OPD' ? db.appointments.find((a) => a.id === o.appointmentId) : undefined;
@@ -172,7 +175,7 @@ export function chargeSuggestions(db: Db, o: { patientId: string; type: 'OPD' | 
         const base = `bed:${adm.id}:${s.bedId}:${String(s.from).slice(0, 10)}`;
         // Days of this bed stay already on a bill (the first bill uses the plain ref; later top-ups use base#d<total days>).
         // A stay that went on after an earlier bill (patient still in the bed) adds only the extra days, never the billed ones again.
-        const billedDays = fin.bills.filter((b) => b.status !== 'Cancelled').flatMap((b) => b.lines || [])
+        const billedDays = bills.flatMap((b) => b.lines || [])
           .filter((l: FRec) => { const r = String(l.ref || ''); return r === base || r.startsWith(`${base}#`); })
           .reduce((n: number, l: FRec) => n + num(l.qty), 0);
         const extra = s.days - billedDays;
@@ -181,6 +184,22 @@ export function chargeSuggestions(db: Db, o: { patientId: string; type: 'OPD' | 
           source: billedDays ? `Bed occupancy · extra day(s) after the earlier bill (${billedDays} day(s) already billed)` : 'Bed occupancy',
           notes: `${String(s.from).slice(0, 10)} to ${String(s.to).slice(0, 10)}${billedDays ? ` · day ${billedDays + 1}${extra > 1 ? `-${s.days}` : ''}` : ''}`,
           ref: billedDays ? `${base}#d${s.days}` : base });
+      }
+      // OT room: every operation that really started, at the room's price per day in the Room Master (each 24 hours started = 1 day, also past midnight). Ref otroom:<id>.
+      // Not added afterwards to a stay that was already invoiced: its procedure is on a final bill, or the patient has left with a final bill.
+      const invoiced = bills.filter((b) => b.admissionId === adm.id && b.status !== 'Draft');
+      for (const r of (db.otRequests || []).filter((x) => x.admissionId === adm.id && ['In Progress', 'Completed'].includes(String(x.status)) && x.startedAt)) {
+        if (invoiced.length && (adm.status === 'Discharged' || invoiced.some((b) => b.lines.some((l: FRec) => l.ref === `ot:${r.id}`)))) continue;
+        const slot = otRoomList(db).find((x) => x.name === r.otRoom); // a theatre room, or one OT table (bed) of it
+        const roomId = db.beds.find((b) => b.id === slot?.id)?.roomId || slot?.id;
+        const rate = num(db.rooms.find((x) => x.id === roomId)?.pricePerDay);
+        if (!rate) continue;
+        const from = new Date(String(r.startedAt)); const to = r.endedAt ? new Date(String(r.endedAt)) : null;
+        const min = to ? Math.max(1, Math.round((to.getTime() - from.getTime()) / 60000)) : 0;
+        const time = (d: Date) => d.toTimeString().slice(0, 5);
+        push({ serviceId: '', name: `OT Room Charges - ${r.otRoom}`, category: 'OT Room', qty: Math.max(1, Math.ceil(min / 1440)), rate, gstPct: 0,
+          source: `OT allocation ${localDate(from)} · ${!to ? 'in progress' : min < 60 ? `${min} min` : `${Math.floor(min / 60)} h ${min % 60} min`} · rate per day`,
+          notes: `${r.otNo} · ${localDate(from)} ${time(from)}${to ? ` to ${time(to)}` : ''}`, ref: `otroom:${r.id}` });
       }
       // OT: only completed, billable procedures of this admission (cancelled ones are never billed). One line per procedure (ref ot:<id>).
       for (const r of (db.otRequests || []).filter((x) => x.admissionId === adm.id && x.status === 'Completed' && x.billable && num(x.chargeAmount) > 0)) {
@@ -311,9 +330,9 @@ export function saveBill(f: BillForm, user: FinUser, opts: { final?: boolean; id
     const existing = opts.id ? d.bills.find((b) => b.id === opts.id) : undefined;
     need(!opts.id || !!existing, 'This bill no longer exists.');
     need(!existing || existing.status === 'Draft', 'A final invoice cannot be changed. Cancel it and raise a new bill.');
-    // OT procedures, ICU service charges and pharmacy bills may be on one bill only (another tab or bill may have taken them meanwhile).
+    // OT rooms and procedures, ICU service charges and pharmacy bills may be on one bill only (another tab or bill may have taken them meanwhile).
     for (const l of lines) {
-      const ref = String(l.ref || ''); if (!/^(ot|icu|phb):/.test(ref)) continue;
+      const ref = String(l.ref || ''); if (!/^(ot|otroom|icu|phb):/.test(ref)) continue;
       const other = d.bills.find((b) => b.id !== existing?.id && b.status !== 'Cancelled' && (b.lines || []).some((x: FRec) => String(x.ref || '') === ref));
       need(!other, `"${l.name}" is already billed on ${other?.no}. Remove it from this bill.`);
       const ph = getPh().bills.find((x: FRec) => `phb:${x.id}` === ref);
