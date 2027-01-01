@@ -41,12 +41,10 @@ export default function QuickCheckup({ enc, patient, readOnly, notify, doctorNam
   const db = useDb(); const rx = prescriptionOfEncounter(db, enc.id);
   const initial = String(enc.summaryNotes || (enc.diagnoses || []).map((d: Dx) => d.name).filter(Boolean).join(', ') || '');
   const [notes, setNotes] = useState(initial);
-  const [vit, setVit] = useState(false); const [cert, setCert] = useState(false); const [order, setOrder] = useState<'' | 'Laboratory' | 'Radiology'>('');
+  const [vit, setVit] = useState(false); const [cert, setCert] = useState(false);
   const [mode, setMode] = useState<'none' | 'upload' | 'type'>(readOnly ? (rx ? 'type' : enc.uploadedRx ? 'upload' : 'none') : 'none'); // new checkups open on No Prescription; a finished visit shows what was saved
   const [file, setFile] = useState<{ name: string; data: string; size: number; type: string } | null>(null);
   const [fu, setFu] = useState<string>(String(enc.followUpDate || rx?.followUpDate || ''));
-  const orderedTests = ((db as any).diagnosticOrders || []).filter((o: any) => o.appointmentId === enc.appointmentId && o.status !== 'Cancelled');
-  const nTests = orderedTests.length;
   const user = useAuthStore((s) => s.user);
   const isEr = db.appointments.find((a) => a.id === enc.appointmentId)?.visitType === 'Emergency';
   const [triage, setTriage] = useState<string>(String(enc.triage || ''));
@@ -129,10 +127,7 @@ export default function QuickCheckup({ enc, patient, readOnly, notify, doctorNam
         </Line>
         {/* always shown: a test can be ordered without a prescription */}
         <Line label="Tests">
-          {!readOnly && <div className="flex flex-wrap gap-2">
-            <button type="button" style={OUTLINE} onClick={() => setOrder('Laboratory')} data-testid="qc-lab">Lab Request</button>
-            <button type="button" style={OUTLINE} onClick={() => setOrder('Radiology')} data-testid="qc-rad">Radiology Request</button></div>}
-          {nTests > 0 ? <ul style={{ margin: '7px 0 0', paddingLeft: 18, fontSize: 12.5, color: '#334155' }} data-testid="qc-test-list">{orderedTests.map((o: any) => <li key={o.id}>{o.testName} <span style={{ color: '#6b7480' }}>· {o.category}{o.status ? ` · ${o.status}` : ''}</span></li>)}</ul> : readOnly && <div style={{ paddingTop: 7, fontSize: 12.5, color: '#6b7480' }}>No tests ordered</div>}
+          <VisitTests enc={{ ...enc, diagnoses: [{ name: notes.trim() }] }} readOnly={readOnly} notify={notify} />
         </Line>
       </Block>
 
@@ -145,7 +140,6 @@ export default function QuickCheckup({ enc, patient, readOnly, notify, doctorNam
 
       {vit && <Dialog title="Vital Signs" onClose={() => setVit(false)} testid="qc-vitals-dialog" width={560} center><SimpleVitals enc={enc} readOnly={readOnly} notify={notify} doctorName={doctorName} onClose={() => setVit(false)} /></Dialog>}
       {cert && <Dialog title="Medical Certificate" onClose={() => setCert(false)} testid="qc-cert-dialog" width={900} center><CertificatePanel {...p} /></Dialog>}
-      {order && <RequestFormModal category={order} enc={{ ...enc, diagnoses: [{ name: notes.trim() }] }} onClose={() => setOrder('')} onDone={notify} />}
     </section>
   );
 }
@@ -244,6 +238,20 @@ function SimpleVitals({ enc, readOnly, notify, doctorName, onClose }: { enc: Row
   );
 }
 /** Order a lab or radiology test: eClinic-style pop-up with a searchable test list that also accepts typed text. */
+/** The tests of one visit: ordered with the same full request forms as Lab & Radiology, and listed below the buttons. */
+export function VisitTests({ enc, readOnly, notify }: { enc: Row; readOnly: boolean; notify: (m: string, bad?: boolean) => void }) {
+  const db = useDb(); const [order, setOrder] = useState<'' | 'Laboratory' | 'Radiology'>('');
+  const orderedTests = ((db as any).diagnosticOrders || []).filter((o: any) => o.appointmentId === enc.appointmentId && o.status !== 'Cancelled');
+  const nTests = orderedTests.length;
+  return (<>
+    {!readOnly && <div className="flex flex-wrap gap-2">
+      <button type="button" style={OUTLINE} onClick={() => setOrder('Laboratory')} data-testid="qc-lab">Lab Request</button>
+      <button type="button" style={OUTLINE} onClick={() => setOrder('Radiology')} data-testid="qc-rad">Radiology Request</button></div>}
+    {nTests > 0 ? <ul style={{ margin: '7px 0 0', paddingLeft: 18, fontSize: 12.5, color: '#334155' }} data-testid="qc-test-list">{orderedTests.map((o: any) => <li key={o.id}>{o.testName} <span style={{ color: '#6b7480' }}>· {o.category}{o.status ? ` · ${o.status}` : ''}</span></li>)}</ul> : readOnly && <div style={{ paddingTop: 7, fontSize: 12.5, color: '#6b7480' }}>No tests ordered</div>}
+    {order && <RequestFormModal category={order} enc={enc} onClose={() => setOrder('')} onDone={notify} />}
+  </>);
+}
+
 export function OrderTestDialog({ enc, onClose, notify }: { enc: Row; onClose: () => void; notify: (m: string, bad?: boolean) => void }) {
   const [category, setCategory] = useState('Laboratory'); const [priority, setPriority] = useState('Routine'); const [test, setTest] = useState(''); const [notes, setNotes] = useState(''); const [err, setErr] = useState(''); const [openL, setOpenL] = useState(false);
   const list: string[] = category === 'Laboratory' ? LAB_TESTS : RADIOLOGY_TESTS;

@@ -19,7 +19,7 @@ import { ProgressStrip } from '@/features/doctor/VisitLinkParts';
 import { diagnosisNames } from '@/data/diagnosisMaster';
 import { blankDx, cancelPrescription, discardDraft, newDraft, saveDiagnosis, type Dx } from '@/data/consultation';
 import { RxPanel } from '@/features/consultation/VisitPanels';
-import { OrderTestDialog } from '@/features/consultation/QuickCheckup';
+import { VisitTests } from '@/features/consultation/QuickCheckup';
 
 const errText = (e: unknown) => (e instanceof DbError ? e.message : e instanceof Error ? e.message : 'Something went wrong. Please try again.');
 type Sec = 'exam' | 'diagnosis' | 'prescription';
@@ -59,7 +59,7 @@ function QuickDiagnosis({ enc, readOnly, notify, doctorName }: { enc: Row; readO
 function InlineWriter({ encId, onClose }: { encId: string; onClose: () => void }) {
   const db = useDb(); const user = useAuthStore((s) => s.user);
   const enc = db.encounters.find((e) => e.id === encId);
-  const [msg, setMsg] = useState<{ t: string; bad: boolean } | null>(null); const [orderOpen, setOrderOpen] = useState(false);
+  const [msg, setMsg] = useState<{ t: string; bad: boolean } | null>(null);
   useEffect(() => { if (!msg) return; const t = setTimeout(() => setMsg(null), 7000); return () => clearTimeout(t); }, [msg]);
   if (!enc) return <p className="evs-note bad">This visit no longer exists.</p>;
   const patient = patientOf(db, enc.patientId)!; const doctor = db.staff.find((s) => s.id === enc.doctorId);
@@ -75,14 +75,16 @@ function InlineWriter({ encId, onClose }: { encId: string; onClose: () => void }
       <div className="evs-bar"><span style={{ fontSize: 15 }}>Prescription Details</span><span className="text-xs">{rx ? `${rx.rxNo || 'Draft'} · ${rx.status}` : 'No prescription yet'}</span></div>
       {readOnly && <p className="evs-note">{enc.status === 'CONSULTATION_COMPLETED' ? 'This visit is complete. It is shown read-only.' : 'This visit belongs to another doctor. It is shown read-only.'}</p>}
       {msg && <p className={`evs-note ${msg.bad ? 'bad' : 'ok'}`} role={msg.bad ? 'alert' : 'status'} data-testid={msg.bad ? 'cr-error' : 'cr-flash'}>{msg.t}</p>}
-      {/* one form: 1. diagnosis name, 2. medicines */}
+      {/* one form: 1. diagnosis name, 2. tests, 3. medicines */}
       <section className="evs-panel" style={{ minHeight: 0 }} data-testid="cr-panel-prescription">
         <QuickDiagnosis enc={enc} readOnly={readOnly} notify={notify} doctorName={p.doctorName} />
         <div style={{ borderTop: '1px solid #dbe3ec', margin: '14px 0 6px' }} />
-        <RxPanel {...p} onOrder={() => setOrderOpen(true)} adviceTextOnly direct />
+        <h3>Lab / Radiology Tests</h3>
+        <VisitTests enc={enc} readOnly={readOnly} notify={notify} />
+        <div style={{ borderTop: '1px solid #dbe3ec', margin: '14px 0 6px' }} />
+        <RxPanel {...p} adviceTextOnly direct />
         {done.prescription && <p className="evs-sub" style={{ marginTop: 12 }} data-testid="cr-next">The prescription is signed and sent to the pharmacy. Advice, certificate and completing the visit are in <Link href={`/doctor/consultation/workspace/${enc.id}?step=complete`} className="evs-link">Patient Visits</Link>.</p>}
       </section>
-      {orderOpen && <OrderTestDialog enc={enc} onClose={() => setOrderOpen(false)} notify={notify} />}
     </div>
   );
 }
